@@ -9,7 +9,7 @@
 // - Hour headings and the trash icon have enough contrast.
 // - Header on Register: "Hi, <Staff member>" and what to do. Other tabs: tab name and what it holds.
 // - Sync status in the header is one word. When offline, a strip under the header says what waits to sync.
-// - Screen text writes "order" in lowercase and uses | as a separator, never a middle dot.
+// - Screen text writes "order", "customer" and "product" in lowercase and uses | as a separator, never a middle dot.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
@@ -234,7 +234,7 @@ function Today({ store }: { store: Store }) {
       </section>
 
       <section className="space-y-3">
-        <SectionHeading>By Product</SectionHeading>
+        <SectionHeading>By product</SectionHeading>
         <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
           {byProduct.map((r) => (
             <li key={r.product.id} className="py-3">

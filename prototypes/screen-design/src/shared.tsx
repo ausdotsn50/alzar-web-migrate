@@ -146,7 +146,7 @@ export function CustomerSearch({ selected, onSelect, autoFocus = false }: { sele
             </button>
           </li>
         ))}
-        {list.length === 0 && <li className="px-3 py-4 text-slate-500">No Customer matches “{q}”.</li>}
+        {list.length === 0 && <li className="px-3 py-4 text-slate-500">No customer matches “{q}”.</li>}
       </ul>
     </div>
   )

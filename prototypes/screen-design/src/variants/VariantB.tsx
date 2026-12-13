@@ -188,7 +188,7 @@ export function OrderSheet({ product, store, onClose, onLogged }: { product: Pro
   const [picking, setPicking] = useState(false)
   const customer = CUSTOMERS.find((c) => c.id === customerId) ?? null
   const total = orderTotal(product.id, type, quantity, store.deliveryFee)
-  const missing = type === 'delivery' && !customerId ? 'Choose a Customer' : null
+  const missing = type === 'delivery' && !customerId ? 'Choose a customer' : null
 
   useEffect(() => {
     document.body.style.overflow = 'hidden'
@@ -267,7 +267,7 @@ export function OrderSheet({ product, store, onClose, onLogged }: { product: Pro
           )}
           {type === 'walk-in' && !customer && !picking && (
             <button className="h-11 font-semibold text-brand" onClick={() => setPicking(true)}>
-              + Add a Customer (optional)
+              + Add a customer (optional)
             </button>
           )}
         </div>
