@@ -21,7 +21,7 @@ One sale of one **Product** in a given quantity, logged at a point in time. It i
 _Avoid_: Transaction, purchase, sale
 
 **Walk-in order**:
-An **Order** that the person buying picks up at the **Station**. It costs the base price per unit. It has a **Customer** only when staff choose one, and most have none.
+An **Order** that the person buying picks up at the **Station**. It costs the base price per unit. Most have no **Customer**. If staff choose one, it has that **Customer**.
 _Avoid_: Pickup
 
 **Delivery order**:
@@ -43,7 +43,7 @@ A person who has their own login to Alzar. Every **Staff member** can do everyth
 _Avoid_: User, account, admin, device
 
 **Change log**:
-The full record of every change to a **Product**, **Customer**, **Order**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when.
+The full record of every change to a **Product**, **Customer**, **Order**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
 _Avoid_: Audit trail, activity feed, history
 
 ## Deleting
