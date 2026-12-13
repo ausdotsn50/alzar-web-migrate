@@ -202,10 +202,10 @@ export function OrderSheet({ product, store, onClose, onLogged }: { product: Pro
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="pb-safe relative flex max-h-[92dvh] flex-col rounded-t-3xl bg-white shadow-2xl">
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" />
-        <div className="flex items-start gap-3 px-4 pb-2 pt-3">
+        <div className="flex items-start gap-3 px-4 pb-4 pt-3">
           <div className="min-w-0 flex-1">
-            <div className="text-xl font-bold leading-snug">{product.name}</div>
-            <div className="text-slate-600 tabular-nums">
+            <div className="text-2xl font-bold leading-tight">{product.name}</div>
+            <div className="mt-1 text-slate-600 tabular-nums">
               {peso(product.price)} each{type === 'delivery' && ` + ${peso(store.deliveryFee)} delivery`}
             </div>
           </div>
