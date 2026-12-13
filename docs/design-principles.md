@@ -27,3 +27,8 @@ Every new or changed screen follows these rules. Every screen also needs the own
 8. Give a card three lines at most. Each line has one job.
 9. Give text a contrast of 4.5:1 or more against its real background. Give icons 3:1 or more.
 10. Before a screen goes to the phones, look at it at 360 px wide.
+
+## Words and symbols
+
+1. In screen text, write "order" in lowercase, for example "8 orders" and "Log an order below". Use a capital letter only at the start of a sentence or a heading. The glossary writes "Order" with a capital letter because there it names a term.
+2. Do not use the middle dot (·) to separate items. Use a vertical bar with one space on each side, for example "7:18 PM | by Ben".
