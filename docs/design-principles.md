@@ -1,0 +1,29 @@
+# Design principles
+
+These rules keep the Alzar screens easy to read. Staff read the screens fast, between Orders, on small phones. The owner approved these rules on 2026-12-13, after a readability review of prototype variant D (Register tab and Today tab).
+
+Every new or changed screen follows these rules. Every screen also needs the owner's approval on real phones before it merges to `main`.
+
+## Type scale
+
+| Role | Size and weight | Use |
+|---|---|---|
+| Main number | 36 px, bold | One per screen only, for example Revenue today |
+| Title | 20 px, bold | Header title and sheet title |
+| Section heading | 18 px, bold, sentence case | For example "By Product" and "Orders" |
+| Body | 16 px, regular or semibold | Names, products, amounts |
+| Secondary | 14 px, regular, gray | Quantity and product, time, who logged the Order |
+| Small | 12 px, semibold | Chips and tab labels only, never text that staff read |
+
+## Rules
+
+1. Use three weights only: regular (400), semibold (600), and bold (700).
+2. Use these spacing steps only: 4, 8, 12, 16, 24, and 32 px.
+3. Give each card 16 px of padding. Put 8 px between items in a list, 16 px between groups, and 32 px between sections.
+4. Make each step down in importance a clear change in size or color. A difference of 2 px is not enough.
+5. Put a label or a unit next to every number, for example "9 sold".
+6. If a name that staff read is too long, wrap it to two lines. Do not cut it off.
+7. If a peso amount is the answer, show it in bold. If it is a reference price, show it in regular gray. Amounts with the same role have the same size.
+8. Give a card three lines at most. Each line has one job.
+9. Give text a contrast of 4.5:1 or more against its real background. Give icons 3:1 or more.
+10. Before a screen goes to the phones, look at it at 360 px wide.
