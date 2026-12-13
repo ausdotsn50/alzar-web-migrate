@@ -10,6 +10,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { peso, STAFF, time, whenText, WIPE_DAYS, type LogLine, type Store } from '../data'
 import { Icon } from '../shared'
+import { SalesReport } from './ExpenseVariants'
 
 type Props = { store: Store; toast: (m: string) => void }
 type Deleted = Store['deleted'][number]
@@ -23,7 +24,7 @@ export function MoreScreen({ variant, ...props }: Props & { variant: string }) {
 const DAY = 86_400_000
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-function useLockScroll() {
+export function useLockScroll() {
   useEffect(() => {
     document.body.style.overflow = 'hidden'
     return () => {
@@ -33,7 +34,7 @@ function useLockScroll() {
 }
 
 /** "Today", "Yesterday", "Friday", or "Dec 4", for day headings. */
-function dayLabel(t: number) {
+export function dayLabel(t: number) {
   const w = whenText(t)
   if (w.startsWith('today')) return 'Today'
   if (w === 'yesterday') return 'Yesterday'
@@ -42,7 +43,7 @@ function dayLabel(t: number) {
 
 // ---------- Shared pieces ----------
 
-function SectionHeading({ children, right }: { children: ReactNode; right?: ReactNode }) {
+export function SectionHeading({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-base font-bold uppercase tracking-wider text-brand-dark">{children}</h2>
@@ -51,7 +52,7 @@ function SectionHeading({ children, right }: { children: ReactNode; right?: Reac
   )
 }
 
-function DayHeading({ children }: { children: ReactNode }) {
+export function DayHeading({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center gap-3">
       <h3 className="text-sm font-semibold text-slate-600">{children}</h3>
@@ -61,7 +62,7 @@ function DayHeading({ children }: { children: ReactNode }) {
 }
 
 /** Headline, one gray line, and a right column. */
-function Row({ name, detail, right }: { name: ReactNode; detail: ReactNode; right?: ReactNode }) {
+export function Row({ name, detail, right }: { name: ReactNode; detail: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex items-center gap-6">
       <div className="min-w-0 flex-1 space-y-1">
@@ -86,11 +87,11 @@ function IconButton({ icon, label, onClick, disabled }: { icon: string; label: s
   )
 }
 
-function List({ children }: { children: ReactNode }) {
+export function List({ children }: { children: ReactNode }) {
   return <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">{children}</ul>
 }
 
-function Note({ children }: { children: ReactNode }) {
+export function Note({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl bg-white p-4 text-slate-600">{children}</p>
 }
 
@@ -106,7 +107,7 @@ function SeeAll({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** A full page over the tabs, with a back button. */
-function SubPage({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
+export function SubPage({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
   useLockScroll()
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-slate-100">
@@ -126,7 +127,7 @@ function SubPage({ title, subtitle, onBack, children }: { title: string; subtitl
   )
 }
 
-function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   useLockScroll()
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
@@ -139,7 +140,7 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
   )
 }
 
-function SheetHeader({ title, sub, onClose }: { title: ReactNode; sub?: ReactNode; onClose: () => void }) {
+export function SheetHeader({ title, sub, onClose }: { title: ReactNode; sub?: ReactNode; onClose: () => void }) {
   return (
     <div className="flex items-start gap-3 px-4 pb-4 pt-3">
       <div className="min-w-0 flex-1">
@@ -215,6 +216,8 @@ function logDetail(l: LogLine) {
   const what =
     l.kind === 'fee'
       ? `${l.from} to ${l.to}`
+      : l.kind === 'expense'
+        ? `${l.to} expense ${l.action === 'create' ? 'logged' : l.action === 'delete' ? 'deleted' : 'restored'}`
       : l.action === 'create'
         ? l.kind === 'order'
           ? 'Order logged'
@@ -234,12 +237,21 @@ const LOG_FILTERS = [
   { key: 'product', label: 'Products' },
   { key: 'customer', label: 'Customers' },
   { key: 'order', label: 'Orders' },
+  { key: 'expense', label: 'Expenses' },
   { key: 'fee', label: 'Fee' },
 ] as const
 
+const PAGE = 50
+
 function ChangeLog({ store, limit }: { store: Store; limit?: number }) {
   const [filter, setFilter] = useState<(typeof LOG_FILTERS)[number]['key']>('all')
-  const lines = store.log.filter((l) => filter === 'all' || l.kind === filter).slice(0, limit)
+  const [shown, setShown] = useState(PAGE)
+  // Ticket #17: the Change log loads only online, like Deleted items. It loads by itself when the internet comes back.
+  if (store.offline) return <Note>You are offline. Connect to the internet to see the Change log.</Note>
+  // The server writes a line only when the change syncs, so lines still waiting on this phone are not here yet.
+  const all = store.log.filter((l) => l.synced !== false && (filter === 'all' || l.kind === filter))
+  const lines = all.slice(0, limit ?? shown)
+  const waiting = store.pending
   const days: { label: string; lines: LogLine[] }[] = []
   for (const l of lines) {
     const label = dayLabel(l.at)
@@ -249,6 +261,11 @@ function ChangeLog({ store, limit }: { store: Store; limit?: number }) {
   }
   return (
     <div className="space-y-4">
+      {!limit && waiting > 0 && (
+        <p className="text-sm text-slate-600">
+          {waiting === 1 ? '1 change on this phone is still syncing. It shows here after it syncs.' : `${waiting} changes on this phone are still syncing. They show here after they sync.`}
+        </p>
+      )}
       {!limit && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {LOG_FILTERS.map((f) => (
@@ -262,7 +279,7 @@ function ChangeLog({ store, limit }: { store: Store; limit?: number }) {
           ))}
         </div>
       )}
-      {days.length === 0 && <Note>No changes here in the last 30 days.</Note>}
+      {days.length === 0 && <Note>{filter === 'all' ? 'No changes yet.' : `No changes to ${LOG_FILTERS.find((f) => f.key === filter)!.label.toLowerCase()}.`}</Note>}
       {days.map((d) => (
         <div key={d.label} className="space-y-2">
           <DayHeading>{d.label}</DayHeading>
@@ -275,6 +292,11 @@ function ChangeLog({ store, limit }: { store: Store; limit?: number }) {
           </List>
         </div>
       ))}
+      {!limit && all.length > lines.length && (
+        <button onClick={() => setShown((n) => n + PAGE)} className="h-12 w-full rounded-xl bg-white font-semibold text-brand shadow-sm active:bg-brand-soft">
+          Show more
+        </button>
+      )}
     </div>
   )
 }
@@ -284,7 +306,7 @@ function ChangeLog({ store, limit }: { store: Store; limit?: number }) {
 const daysLeft = (d: Deleted) => Math.max(1, WIPE_DAYS - Math.floor((Date.now() - d.at) / DAY))
 
 function deletedDetail(d: Deleted) {
-  const kind = d.kind === 'order' ? 'Order' : d.kind === 'product' ? 'Product' : 'Customer'
+  const kind = d.kind === 'order' ? 'Order' : d.kind === 'expense' ? `${peso(d.total ?? 0)} expense` : d.kind === 'product' ? 'Product' : 'Customer'
   return `${kind}${d.orders ? ` and ${plural(d.orders, 'order')}` : ''} | ${plural(daysLeft(d), 'day')} left`
 }
 
@@ -325,7 +347,9 @@ function ConfirmRestore({ item, store, onCancel, onDone }: { item: Deleted; stor
         <div className="space-y-2">
           <div className="text-xl font-bold leading-tight">Restore {item.name}?</div>
           <p>
-            {kind === 'order'
+            {kind === 'expense'
+              ? `This ${peso(item.total ?? 0)} expense counts in net income again on the day it was logged.`
+              : kind === 'order'
               ? `This order counts in revenue again on the day it was logged.`
               : with_.length
                 ? `This also brings back the ${plural(with_.length, 'order')} that went with it, worth ${peso(total)}. ${with_.length === 1 ? 'It counts' : 'They count'} in revenue again.`
@@ -351,6 +375,48 @@ function ConfirmRestore({ item, store, onCancel, onDone }: { item: Deleted; stor
         </div>
       </div>
     </div>
+  )
+}
+
+// ---------- Change password (ticket #16) ----------
+
+function PasswordSheet({ store, onClose, toast }: Props & { onClose: () => void }) {
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const short = a.length > 0 && a.length < 8
+  const differ = b.length > 0 && a !== b
+  const ok = a.length >= 8 && a === b && !store.offline
+  const label = store.offline ? 'Needs internet' : a.length < 8 ? 'Enter a new password' : a !== b ? 'Type it the same twice' : 'Save new password'
+  const field = 'h-14 w-full rounded-xl border-2 border-brand-line bg-white px-3 text-lg outline-none focus:border-brand'
+  return (
+    <Sheet onClose={onClose}>
+      <SheetHeader title="Change password" sub={`For ${STAFF} on every phone`} onClose={onClose} />
+      <div className="space-y-4 px-4 pb-4">
+        <label className="block space-y-2">
+          <span className="text-sm font-semibold text-slate-700">New password</span>
+          <input type="password" autoComplete="new-password" className={field} value={a} onChange={(e) => setA(e.target.value)} />
+          {short && <span className="block text-sm text-slate-600">Use 8 characters or more.</span>}
+        </label>
+        <label className="block space-y-2">
+          <span className="text-sm font-semibold text-slate-700">New password again</span>
+          <input type="password" autoComplete="new-password" className={field} value={b} onChange={(e) => setB(e.target.value)} />
+          {differ && <span className="block text-sm text-danger">The two passwords are not the same.</span>}
+        </label>
+        {store.offline && <p className="text-sm text-slate-600">You are offline. Connect to the internet to change your password.</p>}
+      </div>
+      <div className="border-t border-slate-100 px-4 py-3">
+        <button
+          disabled={!ok}
+          onClick={() => {
+            toast('Password changed')
+            onClose()
+          }}
+          className="h-14 w-full rounded-xl bg-brand text-lg font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          {label}
+        </button>
+      </div>
+    </Sheet>
   )
 }
 
@@ -414,7 +480,7 @@ function useMoreSheets(store: Store, toast: (m: string) => void) {
   return { setSheet, setRestoring, nodes }
 }
 
-const lastChange = (store: Store) => (store.log[0] ? `Last: ${store.log[0].by}, ${whenText(store.log[0].at)}` : 'No changes yet')
+const lastChange = (store: Store) => (store.offline ? 'Needs internet' : store.log[0] ? `Last: ${store.log[0].by}, ${whenText(store.log[0].at)}` : 'No changes yet')
 const deletedSummary = (store: Store) =>
   store.offline ? 'Needs internet' : store.deleted.length ? `${plural(store.deleted.length, 'item')} | kept ${WIPE_DAYS} days` : 'Nothing deleted'
 
@@ -436,13 +502,15 @@ function MenuRow({ icon, name, detail, onClick, danger }: { icon: string; name: 
 }
 
 function MoreA({ store, toast }: Props) {
-  const [page, setPage] = useState<'log' | 'deleted' | null>(null)
+  const [page, setPage] = useState<'log' | 'deleted' | 'report' | null>(null)
+  const [password, setPassword] = useState(false)
   const { setSheet, setRestoring, nodes } = useMoreSheets(store, toast)
   return (
     <div className="space-y-8">
       <section className="space-y-3">
         <SectionHeading>Station</SectionHeading>
         <List>
+          <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
           <MenuRow icon="fee" name="Delivery fee" detail={`${peso(store.deliveryFee)} for each unit`} onClick={() => setSheet('fee')} />
           <MenuRow icon="log" name="Change log" detail={lastChange(store)} onClick={() => setPage('log')} />
           <MenuRow icon="restore" name="Deleted items" detail={deletedSummary(store)} onClick={() => setPage('deleted')} />
@@ -451,9 +519,12 @@ function MoreA({ store, toast }: Props) {
       <section className="space-y-3">
         <SectionHeading>Account</SectionHeading>
         <List>
+          <MenuRow icon="key" name="Change password" detail="For your login only" onClick={() => setPassword(true)} />
           <MenuRow icon="person" name="Sign out" detail={`Signed in as ${STAFF}`} onClick={() => setSheet('signout')} danger />
         </List>
       </section>
+      {page === 'report' && <SalesReport store={store} toast={toast} onBack={() => setPage(null)} />}
+      {password && <PasswordSheet store={store} toast={toast} onClose={() => setPassword(false)} />}
       {page === 'log' && (
         <SubPage title="Change log" subtitle="Every change, newest first" onBack={() => setPage(null)}>
           <ChangeLog store={store} />

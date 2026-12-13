@@ -20,6 +20,10 @@ const paths: Record<string, ReactNode> = {
   log: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />,
   fee: <path d="M3 7h13v10H3zM16 10h3l2 3v4h-5M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />,
   restore: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
+  expense: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3" />,
+  report: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
+  key: <path d="M14.5 4a5.5 5.5 0 1 1-2.2 10.5L10 17H8v2H6v2H3v-3l6.6-6.6A5.5 5.5 0 0 1 14.5 4zM16 8h.01" />,
+  download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
 }
 
 export function Icon({ name, className = 'h-6 w-6' }: { name: keyof typeof paths | string; className?: string }) {

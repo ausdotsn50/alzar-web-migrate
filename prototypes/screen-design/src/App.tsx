@@ -10,11 +10,13 @@ import { VariantD1 } from './variants/VariantD1'
 import { VariantD2 } from './variants/VariantD2'
 import { VariantD3 } from './variants/VariantD3'
 
-// No open question now. Every tab of D is chosen: Products PA, Customers CA, More MA.
-// Older keys (A, B, C, D1, D2, E, PA, PB, PC, CA, CB, CC, MA, MB, MC) still open by URL.
+// Open question (ticket #18): do expenses get their own tab or share a tab with sales?
+// EA own tab, EB shared on Register and Today, EC a Sales | Expenses switch on Today.
+// Older keys (A, B, C, D, D1, D2, D3, E, PA, PB, PC, CA, CB, CC, MA, MB, MC) still open by URL.
 const VARIANTS = [
-  { key: 'D', name: 'Current' },
-  { key: 'D3', name: 'First approved D' },
+  { key: 'EA', name: 'Expenses tab' },
+  { key: 'EB', name: 'Register + Today' },
+  { key: 'EC', name: 'Sales | Expenses' },
 ]
 
 const OLD_VARIANTS = [
@@ -27,7 +29,7 @@ const OLD_VARIANTS = [
   { key: 'E', name: 'Register + summary card' },
 ]
 
-const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'D'
+const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'EA'
 
 export default function App() {
   const store = useStore()
@@ -53,6 +55,7 @@ export default function App() {
       {variant === 'B' && <VariantB store={store} />}
       {variant === 'C' && <VariantC store={store} />}
       {variant === 'D' && <VariantD store={store} />}
+      {variant.startsWith('E') && variant.length === 2 && <VariantD key={variant} store={store} expenseVariant={variant.slice(1)} />}
       {variant === 'D3' && <VariantD3 store={store} />}
       {variant.startsWith('M') && variant.length === 2 && <VariantD key={variant} store={store} initialTab="more" moreVariant={variant.slice(1)} />}
       {variant.startsWith('C') && variant.length === 2 && <VariantD key={variant} store={store} initialTab="customers" customersVariant={variant.slice(1)} />}

@@ -28,8 +28,9 @@ import { OrderSheet } from './VariantB'
 import { ConfirmDelete, EditSheet } from './ProductsVariants'
 import { CustomersScreen } from './CustomersVariants'
 import { MoreScreen } from './MoreVariants'
+import { ExpensesTab, LogExpense, TodayExpenseTiles, TodayExpensesPane, TodayExpensesSection } from './ExpenseVariants'
 
-export type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
+export type Tab = 'register' | 'today' | 'expenses' | 'products' | 'customers' | 'more'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'register', label: 'Register', icon: 'plus' },
@@ -42,11 +43,11 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Short status so the greeting keeps its room. When offline, the strip under the header gives the details. */
-function SyncBadge({ offline }: { offline: boolean }) {
+function SyncBadge({ offline, pending = 0 }: { offline: boolean; pending?: number }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${offline ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
       <span className={`h-2 w-2 rounded-full ${offline ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-      {offline ? 'Offline' : 'Synced'}
+      {offline ? 'Offline' : pending ? 'Syncing' : 'Synced'}
     </span>
   )
 }
@@ -62,7 +63,21 @@ function Logo() {
   )
 }
 
-export function VariantD({ store, initialTab = 'register', customersVariant = 'A', moreVariant = 'A' }: { store: Store; initialTab?: Tab; customersVariant?: string; moreVariant?: string }) {
+export function VariantD({
+  store,
+  initialTab = 'register',
+  customersVariant = 'A',
+  moreVariant = 'A',
+  expenseVariant,
+}: {
+  store: Store
+  initialTab?: Tab
+  customersVariant?: string
+  moreVariant?: string
+  /** Ticket #18: A own tab, B shared on Register and Today, C a Sales | Expenses switch on Today. None: no expenses. */
+  expenseVariant?: string
+}) {
+  const tabs = expenseVariant === 'A' ? [TABS[0], TABS[1], { key: 'expenses' as Tab, label: 'Expenses', icon: 'expense' }, ...TABS.slice(2)] : TABS
   const [tab, setTab] = useState<Tab>(initialTab)
   const [product, setProduct] = useState<Product | null>(null)
   const toast = useToast()
@@ -72,6 +87,7 @@ export function VariantD({ store, initialTab = 'register', customersVariant = 'A
   const HEADINGS: Record<Tab, { title: string; subtitle: string }> = {
     register: { title: `Hi, ${STAFF}`, subtitle: 'Log an order below' },
     today: { title: 'Today', subtitle: longDay(Date.now()) },
+    expenses: { title: 'Expenses', subtitle: 'Money the station spends' },
     products: { title: 'Products', subtitle: 'Items and prices' },
     customers: { title: 'Customers', subtitle: 'Names and addresses' },
     more: { title: 'More', subtitle: 'Settings and records' },
@@ -87,7 +103,7 @@ export function VariantD({ store, initialTab = 'register', customersVariant = 'A
             <div className="truncate text-xl font-bold leading-tight text-brand-dark">{title}</div>
             <div className="text-sm leading-snug text-slate-600">{subtitle}</div>
           </div>
-          <SyncBadge offline={store.offline} />
+          <SyncBadge offline={store.offline} pending={store.pending} />
         </div>
         {store.offline && (
           <div className="px-safe border-t border-amber-200 bg-amber-50 py-2 text-sm text-amber-900">
@@ -124,17 +140,23 @@ export function VariantD({ store, initialTab = 'register', customersVariant = 'A
                 </button>
               ))}
             </div>
+            {expenseVariant === 'B' && (
+              <div className="pt-4">
+                <LogExpense store={store} toast={toast.show} secondary />
+              </div>
+            )}
           </div>
         )}
-        {tab === 'today' && <Today store={store} />}
+        {tab === 'today' && <Today store={store} expenseVariant={expenseVariant} toast={toast.show} />}
+        {tab === 'expenses' && <ExpensesTab store={store} toast={toast.show} />}
         {tab === 'products' && <ProductsList store={store} toast={toast.show} />}
         {tab === 'customers' && <CustomersScreen variant={customersVariant} store={store} toast={toast.show} />}
         {tab === 'more' && <MoreScreen variant={moreVariant} store={store} toast={toast.show} />}
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
-        <div className="grid grid-cols-5">
-          {TABS.map((t) => {
+        <div className={`grid ${tabs.length === 6 ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          {tabs.map((t) => {
             const active = t.key === tab
             return (
               <button
@@ -143,9 +165,9 @@ export function VariantD({ store, initialTab = 'register', customersVariant = 'A
                   setTab(t.key)
                   window.scrollTo(0, 0)
                 }}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? 'text-brand-dark' : 'text-slate-600'}`}
+                className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ${tabs.length === 6 ? 'tracking-tight' : ''} ${active ? 'text-brand-dark' : 'text-slate-600'}`}
               >
-                <span className={`grid h-8 w-12 place-items-center rounded-full ${active ? 'bg-brand-soft text-brand' : ''}`}>
+                <span className={`grid h-8 ${tabs.length === 6 ? 'w-11' : 'w-12'} place-items-center rounded-full ${active ? 'bg-brand-soft text-brand' : ''}`}>
                   <Icon name={t.icon} className="h-5 w-5" />
                 </span>
                 <span className="leading-tight">{t.label}</span>
@@ -200,7 +222,28 @@ function Row({ name, detail, amount, meta }: { name: string; detail: ReactNode; 
   )
 }
 
-function Today({ store }: { store: Store }) {
+function Today({ store, expenseVariant, toast }: { store: Store; expenseVariant?: string; toast: (m: string) => void }) {
+  const [pane, setPane] = useState<'sales' | 'expenses'>('sales')
+  if (expenseVariant !== 'C') return <TodaySales store={store} expenseVariant={expenseVariant} toast={toast} />
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
+        {(['sales', 'expenses'] as const).map((p) => (
+          <button
+            key={p}
+            onClick={() => setPane(p)}
+            className={`h-11 rounded-lg text-sm font-semibold ${pane === p ? 'bg-white text-brand-dark shadow-sm' : 'text-slate-700'}`}
+          >
+            {p === 'sales' ? 'Sales' : `Expenses${store.todaysExpenses.length ? ` (${store.todaysExpenses.length})` : ''}`}
+          </button>
+        ))}
+      </div>
+      {pane === 'sales' ? <TodaySales store={store} toast={toast} /> : <TodayExpensesPane store={store} revenue={store.summary.revenue} toast={toast} />}
+    </div>
+  )
+}
+
+function TodaySales({ store, expenseVariant, toast }: { store: Store; expenseVariant?: string; toast: (m: string) => void }) {
   const { orders, summary } = store
   const [filter, setFilter] = useState<Filter>('all')
   const [open, setOpen] = useState<Order | null>(null)
@@ -247,6 +290,7 @@ function Today({ store }: { store: Store }) {
           <StatTile label="Walk-in" count={walkins.length} amount={sum(walkins)} tone="walkin" />
           <StatTile label="Delivery" count={deliveries.length} amount={sum(deliveries)} tone="delivery" />
         </div>
+        {expenseVariant === 'B' && <TodayExpenseTiles store={store} revenue={summary.revenue} />}
       </section>
 
       <section className="space-y-3">
@@ -293,6 +337,7 @@ function Today({ store }: { store: Store }) {
           ))}
         </div>
       </section>
+      {expenseVariant === 'B' && <TodayExpensesSection store={store} toast={toast} />}
       {open && (
         <OrderDetail
           order={open}
