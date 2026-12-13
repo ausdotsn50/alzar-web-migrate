@@ -436,12 +436,6 @@ export function SalesReport({ store, onBack }: { store: Store; toast: (m: string
     })
   }
 
-  const syncNote = store.offline
-    ? `Offline. This shows what this phone had at ${time(store.lastSync)}. Orders from other phones after that are not in yet.`
-    : store.pending
-      ? 'Syncing. Orders from other phones may still come in.'
-      : 'Up to date with every phone.'
-
   return (
     <SubPage title="Sales report" subtitle={rangeText(from, to)} onBack={onBack}>
       <div className="space-y-8 pb-40">
@@ -481,10 +475,8 @@ export function SalesReport({ store, onBack }: { store: Store; toast: (m: string
               ))}
             </div>
           )}
-          <p className="text-sm text-slate-600">{syncNote}</p>
-        </section>
-
-        <section className="space-y-2">
+          {/* No sync line here: the owner chose to rely on the sync status that the app shows elsewhere. */}
+          <div className="space-y-2">
           <div className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
             <div className="text-sm text-white/90">Net income</div>
             <div className="mt-1 text-4xl font-bold tabular-nums">{signedPeso(net)}</div>
@@ -513,6 +505,7 @@ export function SalesReport({ store, onBack }: { store: Store; toast: (m: string
                 <div className="mt-1 text-sm text-slate-600">{plural(t.list.length, 'order')}</div>
               </div>
             ))}
+          </div>
           </div>
         </section>
 
