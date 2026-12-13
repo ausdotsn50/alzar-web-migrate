@@ -10,8 +10,10 @@ The owner approved D (closed issue #10).
 Round 2 (decided): three variants of the Products tab, `?variant=PA|PB|PC`. The owner chose PA,
 then a card revision of D (`?variant=D`, the approved first D is `?variant=D3`).
 
-Round 3 (open): three variants of the Customers tab inside D, `?variant=CA|CB|CC`.
-The bar at the bottom switches between them.
+Round 3 (decided): three variants of the Customers tab, `?variant=CA|CB|CC`. The owner chose CA.
+
+Round 4 (open): three variants of the More tab inside D, `?variant=MA|MB|MC`.
+The bar at the bottom switches between them. Its Online button switches the phone offline.
 All data is made up and lives in memory. A reload resets it.
 
 Run it so phones on the same Wi-Fi can open it:

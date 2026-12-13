@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react'
 
 export type OrderType = 'walk-in' | 'delivery'
 
-export type Product = { id: string; name: string; price: number; changedBy: string; changedAt: number; deletedAt?: number }
-export type Customer = { id: string; name: string; address: string; changedBy: string; changedAt: number; deletedAt?: number }
+export type Product = { id: string; name: string; price: number; changedBy: string; changedAt: number; deletedAt?: number; deletedBy?: string }
+export type Customer = { id: string; name: string; address: string; changedBy: string; changedAt: number; deletedAt?: number; deletedBy?: string }
 export type Order = {
   id: string
   productId: string
@@ -17,7 +17,29 @@ export type Order = {
   loggedAt: number
   loggedBy: string
   deleted: boolean
+  deletedAt?: number
+  deletedBy?: string
+  /** The Product or Customer whose Delete took this Order with it (data model rule 2). */
+  deletedWith?: string
 }
+
+/** One line of the Change log (data model rule 8). */
+export type LogLine = {
+  id: string
+  at: number
+  by: string
+  record: string
+  kind: 'product' | 'customer' | 'order' | 'fee'
+  action: 'create' | 'edit' | 'delete' | 'restore'
+  field?: string
+  from?: string
+  to?: string
+  /** For a Delete or Restore of a Product or Customer: how many Orders went with it. */
+  orders?: number
+}
+
+/** A Delete older than this is wiped for good (glossary: Wipe). */
+export const WIPE_DAYS = 30
 
 export const STAFF = 'Mara'
 
@@ -30,6 +52,7 @@ export const PRODUCTS: Product[] = [
   { id: 'p3', name: '1-liter bottle', price: 10, changedBy: 'Ben', changedAt: Date.now() - 20 * DAY },
   { id: 'p4', name: 'New round gallon with water', price: 200, changedBy: 'Mara', changedAt: Date.now() - 1 * DAY },
   { id: 'p5', name: 'Small 3-gallon refill with cap', price: 18, changedBy: 'Ben', changedAt: Date.now() - 4 * DAY },
+  { id: 'p6', name: 'Water dispenser rental', price: 50, changedBy: 'Ben', changedAt: Date.now() - 40 * DAY, deletedAt: Date.now() - 3 * DAY, deletedBy: 'Ben' },
 ]
 
 // The Customers prototype changes this list in place, so customerOf() sees the changes.
@@ -90,6 +113,19 @@ const SEED: Order[] = [
   makeOrder('p1', 'c5', 'delivery', 6, 9 * 1440, 5),
   makeOrder('p2', 'c7', 'delivery', 3, 4 * 1440 + 40, 5, 'Mara'),
   makeOrder('p1', 'c3', 'walk-in', 2, 5 * 1440, 5),
+  // Deleted: two Orders that went with the Water dispenser rental, and one Order deleted on its own.
+  { ...makeOrder('p6', 'c5', 'delivery', 1, 12 * 1440, 5), deleted: true, deletedAt: Date.now() - 3 * DAY, deletedBy: 'Ben', deletedWith: 'p6' },
+  { ...makeOrder('p6', 'c2', 'delivery', 1, 8 * 1440, 5), deleted: true, deletedAt: Date.now() - 3 * DAY, deletedBy: 'Ben', deletedWith: 'p6' },
+  { ...makeOrder('p3', null, 'walk-in', 4, 1 * 1440 + 200, 5, 'Mara'), deleted: true, deletedAt: Date.now() - 1 * DAY, deletedBy: 'Mara' },
+]
+
+const SEED_LOG: LogLine[] = [
+  { id: 'l1', at: Date.now() - 1 * DAY, by: 'Mara', record: '4 × 1-liter bottle', kind: 'order', action: 'delete' },
+  { id: 'l2', at: Date.now() - 1 * DAY - 3_600_000, by: 'Mara', record: 'New round gallon with water', kind: 'product', action: 'edit', field: 'price', from: '₱190.00', to: '₱200.00' },
+  { id: 'l3', at: Date.now() - 2 * DAY, by: 'Ben', record: 'Round gallon refill', kind: 'product', action: 'edit', field: 'price', from: '₱22.00', to: '₱25.00' },
+  { id: 'l4', at: Date.now() - 2 * DAY - 7_200_000, by: 'Ben', record: 'Carlo Mendoza', kind: 'customer', action: 'create' },
+  { id: 'l5', at: Date.now() - 3 * DAY, by: 'Ben', record: 'Water dispenser rental', kind: 'product', action: 'delete', orders: 2 },
+  { id: 'l6', at: Date.now() - 10 * DAY, by: 'Mara', record: 'Delivery fee', kind: 'fee', action: 'edit', from: '₱4.00', to: '₱5.00' },
 ]
 
 const manilaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' })
@@ -126,7 +162,9 @@ export type NewOrder = { productId: string; customerId: string | null; type: Ord
 export function useStore() {
   const [orders, setOrders] = useState<Order[]>(SEED)
   const [, setVersion] = useState(0)
-  const [deliveryFee] = useState(5)
+  const [deliveryFee, setFee] = useState(5)
+  const [feeChange, setFeeChange] = useState({ by: 'Mara', at: Date.now() - 10 * DAY })
+  const [log, setLog] = useState<LogLine[]>(SEED_LOG)
   const [offline, setOfflineRaw] = useState(false)
   const [pending, setPending] = useState(0)
 
@@ -153,49 +191,98 @@ export function useStore() {
     return { revenue, walkins, deliveries, top }
   }, [todays])
 
+  const add = (l: Omit<LogLine, 'id' | 'at' | 'by'>) => setLog((prev) => [{ id: `l${nextId++}`, at: Date.now(), by: STAFF, ...l }, ...prev])
+  const touch = () => {
+    setVersion((v) => v + 1)
+    if (offline) setPending((x) => x + 1)
+  }
+  const orderName = (o: Order) => `${o.quantity} × ${productOf(o).name}`
+
   function logOrder(n: NewOrder) {
     const o = makeOrder(n.productId, n.customerId, n.type, n.quantity, 0, deliveryFee, STAFF)
     setOrders((prev) => [o, ...prev])
-    if (offline) setPending((x) => x + 1)
+    add({ record: orderName(o), kind: 'order', action: 'create' })
+    touch()
     return o
   }
 
   function deleteOrder(id: string) {
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, deleted: true } : o)))
-    if (offline) setPending((x) => x + 1)
+    const o = orders.find((x) => x.id === id)
+    setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, deleted: true, deletedAt: Date.now(), deletedBy: STAFF } : x)))
+    if (o) add({ record: orderName(o), kind: 'order', action: 'delete' })
+    touch()
   }
 
   function saveProduct(d: ProductDraft) {
     const existing = d.id ? PRODUCTS.find((p) => p.id === d.id) : undefined
-    if (existing) Object.assign(existing, { name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
-    else PRODUCTS.push({ id: `p${nextId++}`, name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
-    setVersion((v) => v + 1)
-    if (offline) setPending((x) => x + 1)
+    if (existing) {
+      if (existing.name !== d.name) add({ record: d.name, kind: 'product', action: 'edit', field: 'name', from: existing.name, to: d.name })
+      if (existing.price !== d.price) add({ record: d.name, kind: 'product', action: 'edit', field: 'price', from: peso(existing.price), to: peso(d.price) })
+      Object.assign(existing, { name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
+    } else {
+      PRODUCTS.push({ id: `p${nextId++}`, name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
+      add({ record: d.name, kind: 'product', action: 'create' })
+    }
+    touch()
   }
 
-  /** A Delete takes every Order of the Product with it. */
+  /** A Delete takes every live Order of the item with it, and marks them so a Restore brings back only those. */
+  function takeOrders(match: (o: Order) => boolean, withId: string) {
+    const n = orders.filter((o) => match(o) && !o.deleted).length
+    setOrders((prev) => prev.map((o) => (match(o) && !o.deleted ? { ...o, deleted: true, deletedAt: Date.now(), deletedBy: STAFF, deletedWith: withId } : o)))
+    return n
+  }
+
   function deleteProduct(id: string) {
-    const p = PRODUCTS.find((x) => x.id === id)
-    if (p) p.deletedAt = Date.now()
-    setOrders((prev) => prev.map((o) => (o.productId === id && !o.deleted ? { ...o, deleted: true } : o)))
-    setVersion((v) => v + 1)
-    if (offline) setPending((x) => x + 1)
+    const p = PRODUCTS.find((x) => x.id === id)!
+    Object.assign(p, { deletedAt: Date.now(), deletedBy: STAFF })
+    const n = takeOrders((o) => o.productId === id, id)
+    add({ record: p.name, kind: 'product', action: 'delete', orders: n })
+    touch()
   }
 
   function saveCustomer(d: { id?: string; name: string; address: string }) {
     const existing = d.id ? CUSTOMERS.find((c) => c.id === d.id) : undefined
-    if (existing) Object.assign(existing, { name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
-    else CUSTOMERS.push({ id: `c${nextId++}`, name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
-    setVersion((v) => v + 1)
-    if (offline) setPending((x) => x + 1)
+    if (existing) {
+      if (existing.name !== d.name) add({ record: d.name, kind: 'customer', action: 'edit', field: 'name', from: existing.name, to: d.name })
+      if (existing.address !== d.address) add({ record: d.name, kind: 'customer', action: 'edit', field: 'address', from: existing.address, to: d.address })
+      Object.assign(existing, { name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
+    } else {
+      CUSTOMERS.push({ id: `c${nextId++}`, name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
+      add({ record: d.name, kind: 'customer', action: 'create' })
+    }
+    touch()
   }
 
-  /** A Delete takes every Order of the Customer with it. */
   function deleteCustomer(id: string) {
-    const c = CUSTOMERS.find((x) => x.id === id)
-    if (c) c.deletedAt = Date.now()
-    setOrders((prev) => prev.map((o) => (o.customerId === id && !o.deleted ? { ...o, deleted: true } : o)))
+    const c = CUSTOMERS.find((x) => x.id === id)!
+    Object.assign(c, { deletedAt: Date.now(), deletedBy: STAFF })
+    const n = takeOrders((o) => o.customerId === id, id)
+    add({ record: c.name, kind: 'customer', action: 'delete', orders: n })
+    touch()
+  }
+
+  /** Restore is online only (ADR 0002). It brings back the item and only the Orders its own Delete took. */
+  function restore(kind: 'product' | 'customer' | 'order', id: string) {
+    if (kind === 'order') {
+      const o = orders.find((x) => x.id === id)!
+      setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, deleted: false, deletedAt: undefined, deletedBy: undefined } : x)))
+      add({ record: orderName(o), kind: 'order', action: 'restore' })
+    } else {
+      const item = (kind === 'product' ? PRODUCTS : CUSTOMERS).find((x) => x.id === id)!
+      item.deletedAt = undefined
+      item.deletedBy = undefined
+      const n = orders.filter((o) => o.deletedWith === id).length
+      setOrders((prev) => prev.map((o) => (o.deletedWith === id ? { ...o, deleted: false, deletedAt: undefined, deletedBy: undefined, deletedWith: undefined } : o)))
+      add({ record: item.name, kind, action: 'restore', orders: n })
+    }
     setVersion((v) => v + 1)
+  }
+
+  function setDeliveryFee(n: number) {
+    add({ record: 'Delivery fee', kind: 'fee', action: 'edit', from: peso(deliveryFee), to: peso(n) })
+    setFee(n)
+    setFeeChange({ by: STAFF, at: Date.now() })
     if (offline) setPending((x) => x + 1)
   }
 
@@ -203,12 +290,41 @@ export function useStore() {
   const products = PRODUCTS.filter((p) => !p.deletedAt)
   const liveOrders = orders.filter((o) => !o.deleted)
 
+  /** Deleted items within the 30 days before the Wipe. Orders that went with a Product or Customer sit under it. */
+  const deleted = [
+    ...PRODUCTS.filter((p) => p.deletedAt).map((p) => ({ kind: 'product' as const, id: p.id, name: p.name, at: p.deletedAt!, by: p.deletedBy ?? '', orders: orders.filter((o) => o.deletedWith === p.id).length })),
+    ...CUSTOMERS.filter((c) => c.deletedAt).map((c) => ({ kind: 'customer' as const, id: c.id, name: c.name, at: c.deletedAt!, by: c.deletedBy ?? '', orders: orders.filter((o) => o.deletedWith === c.id).length })),
+    ...orders.filter((o) => o.deleted && !o.deletedWith && o.deletedAt).map((o) => ({ kind: 'order' as const, id: o.id, name: orderName(o), at: o.deletedAt!, by: o.deletedBy ?? '', orders: 0, total: o.total })),
+  ].sort((a, b) => b.at - a.at)
+
   function setOffline(v: boolean) {
     setOfflineRaw(v)
     if (!v) setPending(0)
   }
 
-  return { orders: todays, allOrders: liveOrders, products, customers, saveCustomer, deleteCustomer, summary, deliveryFee, offline, pending, setOffline, logOrder, deleteOrder, saveProduct, deleteProduct }
+  return {
+    orders: todays,
+    allOrders: liveOrders,
+    products,
+    customers,
+    summary,
+    deliveryFee,
+    feeChange,
+    log,
+    deleted,
+    allOrdersDeletedWith: (id: string) => orders.filter((o) => o.deletedWith === id),
+    offline,
+    pending,
+    setOffline,
+    logOrder,
+    deleteOrder,
+    saveProduct,
+    deleteProduct,
+    saveCustomer,
+    deleteCustomer,
+    restore,
+    setDeliveryFee,
+  }
 }
 
 export type Store = ReturnType<typeof useStore>

@@ -27,6 +27,7 @@ import { Icon, NotDesignedYet, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
 import { ConfirmDelete, EditSheet } from './ProductsVariants'
 import { CustomersScreen } from './CustomersVariants'
+import { MoreScreen } from './MoreVariants'
 
 export type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
@@ -61,7 +62,7 @@ function Logo() {
   )
 }
 
-export function VariantD({ store, initialTab = 'register', customersVariant = 'A' }: { store: Store; initialTab?: Tab; customersVariant?: string }) {
+export function VariantD({ store, initialTab = 'register', customersVariant = 'A', moreVariant = 'A' }: { store: Store; initialTab?: Tab; customersVariant?: string; moreVariant?: string }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [product, setProduct] = useState<Product | null>(null)
   const toast = useToast()
@@ -128,9 +129,7 @@ export function VariantD({ store, initialTab = 'register', customersVariant = 'A
         {tab === 'today' && <Today store={store} />}
         {tab === 'products' && <ProductsList store={store} toast={toast.show} />}
         {tab === 'customers' && <CustomersScreen variant={customersVariant} store={store} toast={toast.show} />}
-        {tab === 'more' && (
-          <NotDesignedYet title="More" rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]} />
-        )}
+        {tab === 'more' && <MoreScreen variant={moreVariant} store={store} toast={toast.show} />}
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
