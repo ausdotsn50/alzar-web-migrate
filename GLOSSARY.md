@@ -33,8 +33,26 @@ The extra amount added to each unit of a **Delivery order**, set by staff for th
 _Avoid_: Delivery charge, shipping
 
 **Business day**:
-The period from midnight to midnight, Philippine time, to which an **Order** belongs by the time staff logged it.
+The period from midnight to midnight, Philippine time, to which an **Order** or an **Expense** belongs by the time staff logged it.
 _Avoid_: Date, shift
+
+## Money
+
+**Revenue**:
+The total price of the **Orders** in a period that are not deleted. Every **Order** counts as paid.
+_Avoid_: Sales, gross income, income
+
+**Expense**:
+Money the **Station** spends, logged by staff with a title, an amount in pesos, and the time of logging. Like an **Order**, it never changes after staff log it. To correct one, staff **Delete** it and log it again.
+_Avoid_: Cost, outflow, transaction
+
+**Net income**:
+**Revenue** minus **Expenses** for the same period. It can be below zero.
+_Avoid_: Profit, earnings
+
+**Sales report**:
+The page that shows **Revenue**, **Expenses**, and **Net income** for a date range that staff choose, and exports them as a file.
+_Avoid_: Report, summary, ledger
 
 ## Access
 
@@ -43,13 +61,13 @@ A person who has their own login to Alzar. Every **Staff member** can do everyth
 _Avoid_: User, account, admin, device
 
 **Change log**:
-The full record of every change to a **Product**, **Customer**, **Order**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
+The full record of every change to a **Product**, **Customer**, **Order**, **Expense**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
 _Avoid_: Audit trail, activity feed, history
 
 ## Deleting
 
 **Delete**:
-Hiding a **Product**, **Customer**, or **Order** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted **Order** does not count in revenue, and deleting a **Customer** or a **Product** also deletes all of its **Orders**.
+Hiding a **Product**, **Customer**, **Order**, or **Expense** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted **Order** does not count in **Revenue**, a deleted **Expense** does not count in **Net income**, and deleting a **Customer** or a **Product** also deletes all of its **Orders**.
 _Avoid_: Remove, archive, soft delete
 
 **Restore**:
