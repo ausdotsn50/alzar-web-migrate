@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 
 export type OrderType = 'walk-in' | 'delivery'
 
-export type Product = { id: string; name: string; price: number }
+export type Product = { id: string; name: string; price: number; changedBy: string; changedAt: number; deletedAt?: number }
 export type Customer = { id: string; name: string; address: string }
 export type Order = {
   id: string
@@ -21,12 +21,15 @@ export type Order = {
 
 export const STAFF = 'Mara'
 
+const DAY = 86_400_000
+
+// The Products prototype changes this list in place, so productOf() and orderTotal() see the changes.
 export const PRODUCTS: Product[] = [
-  { id: 'p1', name: 'Round gallon refill', price: 25 },
-  { id: 'p2', name: 'Slim gallon refill', price: 25 },
-  { id: 'p3', name: '1-liter bottle', price: 10 },
-  { id: 'p4', name: 'New round gallon with water', price: 200 },
-  { id: 'p5', name: 'Small 3-gallon refill with cap', price: 18 },
+  { id: 'p1', name: 'Round gallon refill', price: 25, changedBy: 'Ben', changedAt: Date.now() - 2 * DAY },
+  { id: 'p2', name: 'Slim gallon refill', price: 25, changedBy: 'Mara', changedAt: Date.now() - 9 * DAY },
+  { id: 'p3', name: '1-liter bottle', price: 10, changedBy: 'Ben', changedAt: Date.now() - 20 * DAY },
+  { id: 'p4', name: 'New round gallon with water', price: 200, changedBy: 'Mara', changedAt: Date.now() - 1 * DAY },
+  { id: 'p5', name: 'Small 3-gallon refill with cap', price: 18, changedBy: 'Ben', changedAt: Date.now() - 4 * DAY },
 ]
 
 export const CUSTOMERS: Customer[] = [
@@ -91,6 +94,20 @@ export const time = (t: number) => timeFmt.format(t)
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' })
 export const longDay = (t: number) => dayFmt.format(t)
 
+const weekdayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long' })
+const shortDayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' })
+/** "today at 3:10 PM", "yesterday", "on Friday", or "on Dec 2". */
+export function whenText(t: number) {
+  const nb = (x: string) => x.replace(/ /g, '\u00a0') // keep "Dec 4" and "7:56 PM" on one line
+  const days = Math.round((Date.parse(businessDay(Date.now())) - Date.parse(businessDay(t))) / DAY)
+  if (days === 0) return `today at ${nb(time(t))}`
+  if (days === 1) return 'yesterday'
+  if (days < 7) return `on ${weekdayFmt.format(t)}`
+  return `on ${nb(shortDayFmt.format(t))}`
+}
+
+export type ProductDraft = { id?: string; name: string; price: number }
+
 export const productOf = (o: Order) => PRODUCTS.find((p) => p.id === o.productId)!
 export const customerOf = (o: Order) => CUSTOMERS.find((c) => c.id === o.customerId) ?? null
 
@@ -98,6 +115,7 @@ export type NewOrder = { productId: string; customerId: string | null; type: Ord
 
 export function useStore() {
   const [orders, setOrders] = useState<Order[]>(SEED)
+  const [, setVersion] = useState(0)
   const [deliveryFee] = useState(5)
   const [offline, setOfflineRaw] = useState(false)
   const [pending, setPending] = useState(0)
@@ -137,12 +155,32 @@ export function useStore() {
     if (offline) setPending((x) => x + 1)
   }
 
+  function saveProduct(d: ProductDraft) {
+    const existing = d.id ? PRODUCTS.find((p) => p.id === d.id) : undefined
+    if (existing) Object.assign(existing, { name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
+    else PRODUCTS.push({ id: `p${nextId++}`, name: d.name, price: d.price, changedBy: STAFF, changedAt: Date.now() })
+    setVersion((v) => v + 1)
+    if (offline) setPending((x) => x + 1)
+  }
+
+  /** A Delete takes every Order of the Product with it. */
+  function deleteProduct(id: string) {
+    const p = PRODUCTS.find((x) => x.id === id)
+    if (p) p.deletedAt = Date.now()
+    setOrders((prev) => prev.map((o) => (o.productId === id && !o.deleted ? { ...o, deleted: true } : o)))
+    setVersion((v) => v + 1)
+    if (offline) setPending((x) => x + 1)
+  }
+
+  const products = PRODUCTS.filter((p) => !p.deletedAt)
+  const liveOrders = orders.filter((o) => !o.deleted)
+
   function setOffline(v: boolean) {
     setOfflineRaw(v)
     if (!v) setPending(0)
   }
 
-  return { orders: todays, summary, deliveryFee, offline, pending, setOffline, logOrder, deleteOrder }
+  return { orders: todays, allOrders: liveOrders, products, summary, deliveryFee, offline, pending, setOffline, logOrder, deleteOrder, saveProduct, deleteProduct }
 }
 
 export type Store = ReturnType<typeof useStore>

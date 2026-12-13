@@ -14,11 +14,12 @@
 // - Revenue card: order and unit counts on its right, so the card has no empty side.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
-import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
+import { CUSTOMERS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
 import { Icon, NotDesignedYet, TypeChip, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
+import { ProductsScreen } from './ProductsVariants'
 
-type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
+export type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'register', label: 'Register', icon: 'plus' },
@@ -51,8 +52,8 @@ function Logo() {
   )
 }
 
-export function VariantD({ store }: { store: Store }) {
-  const [tab, setTab] = useState<Tab>('register')
+export function VariantD({ store, productsVariant = 'A', initialTab = 'register' }: { store: Store; productsVariant?: string; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [product, setProduct] = useState<Product | null>(null)
   const toast = useToast()
   const { summary } = store
@@ -99,7 +100,7 @@ export function VariantD({ store }: { store: Store }) {
               <Icon name="chevron" className="h-4 w-4 text-slate-500" />
             </button>
             <div className="grid grid-cols-2 gap-2">
-              {PRODUCTS.map((p) => (
+              {store.products.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setProduct(p)}
@@ -116,7 +117,7 @@ export function VariantD({ store }: { store: Store }) {
           </div>
         )}
         {tab === 'today' && <Today store={store} />}
-        {tab === 'products' && <NotDesignedYet title="Products" rows={PRODUCTS.map((p) => ({ a: p.name, b: peso(p.price) }))} />}
+        {tab === 'products' && <ProductsScreen variant={productsVariant} store={store} toast={toast.show} />}
         {tab === 'customers' && <NotDesignedYet title="Customers" rows={CUSTOMERS.map((c) => ({ a: c.name, b: c.address }))} />}
         {tab === 'more' && (
           <NotDesignedYet title="More" rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]} />
@@ -200,7 +201,7 @@ function Today({ store }: { store: Store }) {
   const deliveries = orders.filter((o) => o.type === 'delivery')
   const sum = (list: Order[]) => list.reduce((s, o) => s + o.total, 0)
 
-  const byProduct = PRODUCTS.map((p) => {
+  const byProduct = store.products.map((p) => {
     const list = orders.filter((o) => o.productId === p.id)
     return {
       product: p,
