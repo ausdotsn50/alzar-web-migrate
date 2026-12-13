@@ -57,5 +57,15 @@ Undoing a **Delete** within 30 days, which brings back the item together with th
 _Avoid_: Undelete, recover
 
 **Wipe**:
-The permanent removal of a deleted item, its deleted **Orders**, and their lines in the **Change log**, 30 days after the **Delete**.
+The permanent removal of a deleted item, its deleted **Orders**, and their lines in the **Change log**, 30 days after the **Delete**. A wiped item stays in **Backups** until they expire, at most 30 days later.
 _Avoid_: Purge, hard delete
+
+## Backups
+
+**Backup**:
+A nightly copy of all of the **Station**'s data, deleted items included, kept outside the app for 30 days. It exists to rebuild the data after a failure, not to undo a single **Delete**.
+_Avoid_: Snapshot, export
+
+**Rebuild from backup**:
+Loading the latest **Backup** into a new, empty shared database after the old one is lost or damaged. The app then moves to the new database. **Orders** that reached the shared database after that **Backup** are lost, and staff log them again.
+_Avoid_: Restore, recover, rollback
