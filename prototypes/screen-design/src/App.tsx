@@ -1,15 +1,18 @@
-// PROTOTYPE: three variants of the app frame, Home, and Log order, switchable via ?variant=A|B|C.
+// PROTOTYPE: variants of the app frame, Home, and Log order, switchable via ?variant=A..E.
 import { useEffect, useState } from 'react'
 import { useStore } from './data'
 import { PrototypeSwitcher } from './PrototypeSwitcher'
 import { VariantA } from './variants/VariantA'
 import { VariantB } from './variants/VariantB'
 import { VariantC } from './variants/VariantC'
+import { VariantD } from './variants/VariantD'
 
 const VARIANTS = [
   { key: 'A', name: 'Tabs and form' },
   { key: 'B', name: 'Register' },
   { key: 'C', name: 'List with steps' },
+  { key: 'D', name: 'Register tab + Today tab' },
+  { key: 'E', name: 'Register + summary card' },
 ]
 
 const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'A'
@@ -37,6 +40,8 @@ export default function App() {
       {variant === 'A' && <VariantA store={store} />}
       {variant === 'B' && <VariantB store={store} />}
       {variant === 'C' && <VariantC store={store} />}
+      {variant === 'D' && <VariantD store={store} />}
+      {variant === 'E' && <VariantB store={store} richHeader />}
       <PrototypeSwitcher
         variants={VARIANTS}
         current={variant}

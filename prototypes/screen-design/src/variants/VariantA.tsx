@@ -85,7 +85,7 @@ export function VariantA({ store }: { store: Store }) {
   )
 }
 
-function Home({ store }: { store: Store }) {
+export function Home({ store }: { store: Store }) {
   const { summary, orders } = store
   return (
     <>

@@ -17,7 +17,7 @@ const MENU: { key: Screen; label: string; icon: string }[] = [
   { key: 'deleted', label: 'Deleted items', icon: 'restore' },
 ]
 
-export function VariantB({ store }: { store: Store }) {
+export function VariantB({ store, richHeader = false }: { store: Store; richHeader?: boolean }) {
   const [screen, setScreen] = useState<Screen>('register')
   const [menuOpen, setMenuOpen] = useState(false)
   const [product, setProduct] = useState<Product | null>(null)
@@ -35,7 +35,31 @@ export function VariantB({ store }: { store: Store }) {
           <span className={`h-3 w-3 rounded-full ring-2 ring-white/40 ${store.offline ? 'bg-amber-400' : 'bg-emerald-400'}`} aria-label={syncText(store.offline, store.pending)} />
         </div>
         {store.offline && <div className="px-safe bg-amber-400 py-1 text-sm font-semibold text-black">{syncText(store.offline, store.pending)}</div>}
-        {screen === 'register' && (
+        {screen === 'register' && richHeader && (
+          <button onClick={() => setScreen('orders')} className="px-safe block w-full bg-brand pb-3 pt-2 text-left">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs text-white/80">Today · {longDay(Date.now())}</span>
+              <span className="flex items-center text-xs font-semibold text-white/80">
+                Orders <Icon name="chevron" className="h-3.5 w-3.5" />
+              </span>
+            </div>
+            <div className="mt-0.5 flex items-end gap-2">
+              <span className="flex-1 text-3xl font-bold tabular-nums">{peso(summary.revenue)}</span>
+              <span className="w-20 rounded-lg bg-white/15 px-2 py-1 text-center">
+                <span className="block text-lg font-bold leading-tight tabular-nums">{summary.deliveries}</span>
+                <span className="block text-[11px] text-white/85">Delivery</span>
+              </span>
+              <span className="w-20 rounded-lg bg-white/15 px-2 py-1 text-center">
+                <span className="block text-lg font-bold leading-tight tabular-nums">{summary.walkins}</span>
+                <span className="block text-[11px] text-white/85">Walk-in</span>
+              </span>
+            </div>
+            <div className="mt-1.5 truncate text-xs text-white/85">
+              Top Customer: <span className="font-semibold text-white">{summary.top ? `${summary.top.customer.name} · ${peso(summary.top.total)}` : 'None yet'}</span>
+            </div>
+          </button>
+        )}
+        {screen === 'register' && !richHeader && (
           <button onClick={() => setScreen('orders')} className="px-safe flex w-full items-center gap-4 bg-brand py-2 text-left text-sm">
             <span className="text-lg font-bold tabular-nums">{peso(summary.revenue)}</span>
             <span className="text-white/85">{summary.deliveries} Delivery</span>
@@ -53,9 +77,9 @@ export function VariantB({ store }: { store: Store }) {
                 <button
                   key={p.id}
                   onClick={() => setProduct(p)}
-                  className="flex min-h-32 flex-col justify-between rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
+                  className={`flex flex-col justify-between rounded-2xl bg-white text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft ${richHeader ? 'min-h-20 p-3' : 'min-h-32 p-4'}`}
                 >
-                  <Icon name="bottle" className="h-7 w-7 text-brand" />
+                  {!richHeader && <Icon name="bottle" className="h-7 w-7 text-brand" />}
                   <div>
                     <div className="font-bold leading-snug">{p.name}</div>
                     <div className="text-slate-600 tabular-nums">{peso(p.price)}</div>
@@ -157,7 +181,7 @@ export function VariantB({ store }: { store: Store }) {
   )
 }
 
-function OrderSheet({ product, store, onClose, onLogged }: { product: Product; store: Store; onClose: () => void; onLogged: (total: number) => void }) {
+export function OrderSheet({ product, store, onClose, onLogged }: { product: Product; store: Store; onClose: () => void; onLogged: (total: number) => void }) {
   const [type, setType] = useState<OrderType>('walk-in')
   const [quantity, setQuantity] = useState(1)
   const [customerId, setCustomerId] = useState<string | null>(null)
