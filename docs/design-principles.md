@@ -41,6 +41,7 @@ These rules come from a review of list and card guidance (Nielsen Norman Group, 
 5. Keep at least 24 px between the text on the left and the column on the right.
 6. Show in a row only what tells it apart from the other rows. Put details that staff rarely need in a sheet that opens when they tap the row, for example who logged an order.
 7. Put each part in the same place on every tile. On a Register tile, the icon and the name are at the top and the price is at the bottom.
+8. Give each action one place on a screen. If a row has an edit icon or a delete icon, the sheet that opens from the row does not repeat that action. For example, Delete for a product or a customer is only the trash icon on its row.
 
 ## Words and symbols
 
