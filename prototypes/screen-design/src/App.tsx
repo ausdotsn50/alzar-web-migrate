@@ -10,7 +10,7 @@ import { VariantD1 } from './variants/VariantD1'
 import { VariantD2 } from './variants/VariantD2'
 import { VariantD3 } from './variants/VariantD3'
 
-// Open question (ticket #18): do expenses get their own tab or share a tab with sales?
+// Decided (ticket #18): the owner chose EC. Do expenses get their own tab or share a tab with sales?
 // EA own tab, EB shared on Register and Today, EC a Sales | Expenses switch on Today.
 // Older keys (A, B, C, D, D1, D2, D3, E, PA, PB, PC, CA, CB, CC, MA, MB, MC) still open by URL.
 const VARIANTS = [
