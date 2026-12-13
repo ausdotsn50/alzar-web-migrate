@@ -30,6 +30,18 @@ Every new or changed screen follows these rules. Every screen also needs the own
 9. Give text a contrast of 4.5:1 or more against its real background. Give icons 3:1 or more.
 10. Before a screen goes to the phones, look at it at 360 px wide.
 
+## Cards and lists
+
+These rules come from a review of list and card guidance (Nielsen Norman Group, Material Design, Shopify Polaris). The owner approved them on 2026-12-13.
+
+1. Use a card only for a summary figure, such as Revenue today, or for a tile that staff tap, such as a product on Register.
+2. Put items of one kind, such as orders, products, and By product, in one list for each group. Separate the rows with a thin line.
+3. Give every row the same parts: a bold headline, one gray line under it, and one column on the right.
+4. In the right column, show the amount over its time, or show action icons. Do not show both.
+5. Keep at least 24 px between the text on the left and the column on the right.
+6. Show in a row only what tells it apart from the other rows. Put details that staff rarely need in a sheet that opens when they tap the row, for example who logged an order.
+7. Put each part in the same place on every tile. On a Register tile, the icon and the name are at the top and the price is at the bottom.
+
 ## Words and symbols
 
 1. In screen text, write "order", "customer", and "product" in lowercase, for example "8 orders" and "Choose a customer". Use a capital letter only at the start of a sentence, a heading, or a tab name. The glossary writes these words with a capital letter because there they name terms.
