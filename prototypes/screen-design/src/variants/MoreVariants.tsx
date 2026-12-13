@@ -3,6 +3,7 @@
 // MA: a short menu. Each row opens its own page (the fee opens a sheet).
 // MB: one page with every part in a section, short previews, and "See all" pages.
 // MC: a switch at the top between Change log, Deleted, and Settings. No pages under it.
+// The owner chose MA. D's More tab uses it by default.
 // All follow docs/design-principles.md. The pieces (fee sheet, log list, deleted list, sign out) are shared.
 // Rules from the glossary and ADR 0002: Restore works only online and brings back the Orders its Delete took.
 // A Wipe removes a deleted item 30 days after the Delete. A new Delivery fee applies only to new Orders.
