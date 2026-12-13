@@ -55,7 +55,7 @@ export function LogExpenseSheet({ store, onClose, onLogged }: { store: Store; on
                       setTitle(t)
                       ;(document.getElementById('expense-amount') as HTMLInputElement | null)?.focus()
                     }}
-                    className="min-h-11 rounded-full bg-white px-4 py-2 text-left font-semibold text-brand-dark ring-1 ring-brand-line active:bg-brand-soft"
+                    className="h-9 rounded-full bg-white px-3 text-sm font-semibold text-brand-dark ring-1 ring-brand-line active:bg-brand-soft"
                   >
                     {t}
                   </button>
@@ -540,12 +540,11 @@ export function SalesReport({ store, onBack }: { store: Store; toast: (m: string
                 <div className="flex items-baseline gap-6">
                   <div className="min-w-0 flex-1 font-semibold leading-snug">{rowFmt.format(utc(d.day))}</div>
                   <div className="shrink-0 tabular-nums">
-                    <span className={`font-bold ${d.revenue - d.spent < 0 ? 'text-danger' : ''}`}>{signedPeso(d.revenue - d.spent)}</span>{' '}
-                    <span className="text-sm text-slate-600">net</span>
+                    <span className={`font-bold ${d.revenue - d.spent < 0 ? 'text-danger' : ''}`}>{signedPeso(d.revenue - d.spent)}</span>
                   </div>
                 </div>
                 <div className="text-sm text-slate-600 tabular-nums">
-                  Revenue {peso(d.revenue)} | Expenses {peso(d.spent)}
+                  Rev: {peso(d.revenue)} | Exp: {peso(d.spent)}
                 </div>
               </li>
             ))}
