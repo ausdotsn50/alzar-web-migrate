@@ -11,7 +11,8 @@ Every new or changed screen follows these rules. Every screen also needs the own
 | Main number | 36 px, bold | One per screen only, for example Revenue today |
 | Sheet title | 24 px, bold for the name, regular gray for the price | The product name and its price at the top of the Log order sheet, so staff can read both before they log |
 | Title | 20 px, bold | Header title |
-| Section heading | 18 px, bold, sentence case | For example "By product" and "Orders" |
+| Section heading | 16 px, bold, all capitals, wide letter spacing | For example "BY PRODUCT" and "ORDERS". Write the words in sentence case and let the style show them in capitals, so screen readers read words |
+| Hour heading | 14 px, semibold, gray, on a thin line | For example "7 PM". The line runs to the right edge and the text lines up with the cards |
 | Body | 16 px, regular or semibold | Names, products, amounts |
 | Secondary | 14 px, regular, gray | Quantity and product, time, who logged the order |
 | Small | 12 px, semibold | Chips and tab labels only, never text that staff read |
@@ -31,5 +32,5 @@ Every new or changed screen follows these rules. Every screen also needs the own
 
 ## Words and symbols
 
-1. In screen text, write "order", "customer", and "product" in lowercase, for example "8 orders", "Choose a customer", and "By product". Use a capital letter only at the start of a sentence, a heading, or a tab name. The glossary writes these words with a capital letter because there they name terms.
+1. In screen text, write "order", "customer", and "product" in lowercase, for example "8 orders" and "Choose a customer". Use a capital letter only at the start of a sentence, a heading, or a tab name. The glossary writes these words with a capital letter because there they name terms.
 2. Do not use the middle dot (·) to separate items. Use a vertical bar with one space on each side, for example "7:18 PM | by Ben".
