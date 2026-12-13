@@ -7,10 +7,12 @@
 // - Order cards: Walk-in/Delivery chip moved to the time line, trash moved away from the amount.
 // - Product tiles: name sits right under the icon, so names line up.
 // - Hour headings and the trash icon have enough contrast.
+// - Header on Register: "Hi, <Staff member>" and what to do. Other tabs: tab name and what it holds.
+// - Sync status in the header is one word. When offline, a strip under the header says what waits to sync.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
-import { Icon, NotDesignedYet, SyncDot, TypeChip, useToast } from '../shared'
+import { Icon, NotDesignedYet, TypeChip, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
 
 type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
@@ -24,6 +26,16 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ]
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Short status so the greeting keeps its room. When offline, the strip under the header gives the details. */
+function SyncBadge({ offline }: { offline: boolean }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${offline ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+      <span className={`h-2 w-2 rounded-full ${offline ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+      {offline ? 'Offline' : 'Synced'}
+    </span>
+  )
+}
 
 function Logo() {
   // Placeholder logo. The owner can replace it with a drawn one.
@@ -42,20 +54,36 @@ export function VariantD({ store }: { store: Store }) {
   const toast = useToast()
   const { summary } = store
 
-  const title = tab === 'register' ? 'Alzar' : TABS.find((t) => t.key === tab)!.label
-  const subtitle = tab === 'today' ? longDay(Date.now()) : `Hi, ${STAFF}`
+  // Register greets the Staff member and says what to do. Other tabs name the tab and say what it holds.
+  const HEADINGS: Record<Tab, { title: string; subtitle: string }> = {
+    register: { title: `Hi, ${STAFF}`, subtitle: 'Log an Order below' },
+    today: { title: 'Today', subtitle: longDay(Date.now()) },
+    products: { title: 'Products', subtitle: 'Items and prices' },
+    customers: { title: 'Customers', subtitle: 'Names and addresses' },
+    more: { title: 'More', subtitle: 'Settings and records' },
+  }
+  const { title, subtitle } = HEADINGS[tab]
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100">
       <header className="pt-safe sticky top-0 z-20 border-b border-slate-200 bg-white">
-        <div className="px-safe flex h-16 items-center gap-3">
+        <div className="px-safe flex min-h-16 items-center gap-3 py-2">
           <Logo />
           <div className="min-w-0 flex-1">
             <div className="truncate text-xl font-bold leading-tight text-brand-dark">{title}</div>
-            <div className="truncate text-sm text-slate-600">{subtitle}</div>
+            <div className="text-sm leading-snug text-slate-600">{subtitle}</div>
           </div>
-          <SyncDot offline={store.offline} pending={store.pending} />
+          <SyncBadge offline={store.offline} />
         </div>
+        {store.offline && (
+          <div className="px-safe border-t border-amber-200 bg-amber-50 py-2 text-sm text-amber-900">
+            {store.pending
+              ? store.pending === 1
+                ? '1 change waits on this phone. It syncs when you are back online.'
+                : `${store.pending} changes wait on this phone. They sync when you are back online.`
+              : 'New Orders save on this phone. They sync when you are back online.'}
+          </div>
+        )}
       </header>
 
       <main className="px-safe flex-1 pb-[calc(env(safe-area-inset-bottom)+150px)] pt-4">
