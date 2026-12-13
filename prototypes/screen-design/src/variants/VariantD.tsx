@@ -1,10 +1,13 @@
-// PROTOTYPE Variant D (revised): Register tab + Today tab.
-// Changes from D1 after the evaluation:
-// - Header: logo, "Alzar", "Hi, <Staff member>", sync status.
-// - Today: revenue card, equal Walk-in and Delivery tiles, By Product, a small Top Customer line,
-//   and Orders as separate cards under hour headings with filter chips.
-// - Larger tab labels and stronger text contrast on blue.
-import { useState } from 'react'
+// PROTOTYPE Variant D: Register tab + Today tab, following docs/design-principles.md.
+// Changes from D2:
+// - One type scale: 36 main number, 20 title, 18 section heading, 16 body, 14 secondary, 12 chips and tabs.
+// - Three weights only. Spacing steps 4/8/12/16/24/32: cards 16 padding, items 8 apart, groups 16, sections 32.
+// - Every number has a label ("5 Orders", "9 sold"). Names wrap instead of being cut off.
+// - One row pattern on Today: name, detail line, bold amount on the right.
+// - Order cards: Walk-in/Delivery chip moved to the time line, trash moved away from the amount.
+// - Product tiles: name sits right under the icon, so names line up.
+// - Hour headings and the trash icon have enough contrast.
+import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
 import { Icon, NotDesignedYet, SyncDot, TypeChip, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
@@ -18,6 +21,8 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'customers', label: 'Customers', icon: 'person' },
   { key: 'more', label: 'More', icon: 'more' },
 ]
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function Logo() {
   // Placeholder logo. The owner can replace it with a drawn one.
@@ -36,25 +41,17 @@ export function VariantD({ store }: { store: Store }) {
   const toast = useToast()
   const { summary } = store
 
+  const title = tab === 'register' ? 'Alzar' : TABS.find((t) => t.key === tab)!.label
+  const subtitle = tab === 'today' ? longDay(Date.now()) : `Hi, ${STAFF}`
+
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100">
       <header className="pt-safe sticky top-0 z-20 border-b border-slate-200 bg-white">
         <div className="px-safe flex h-16 items-center gap-3">
           <Logo />
           <div className="min-w-0 flex-1">
-            {tab === 'register' ? (
-              <>
-                <div className="text-lg font-bold leading-tight text-brand-dark">Alzar</div>
-                <div className="truncate text-sm text-slate-600">Hi, {STAFF}</div>
-              </>
-            ) : (
-              <>
-                <div className="truncate text-lg font-bold leading-tight text-brand-dark">{TABS.find((t) => t.key === tab)!.label}</div>
-                <div className="truncate text-sm text-slate-600">
-                  {tab === 'today' ? longDay(Date.now()) : `Hi, ${STAFF}`}
-                </div>
-              </>
-            )}
+            <div className="truncate text-xl font-bold leading-tight text-brand-dark">{title}</div>
+            <div className="truncate text-sm text-slate-600">{subtitle}</div>
           </div>
           <SyncDot offline={store.offline} pending={store.pending} />
         </div>
@@ -62,41 +59,35 @@ export function VariantD({ store }: { store: Store }) {
 
       <main className="px-safe flex-1 pb-[calc(env(safe-area-inset-bottom)+150px)] pt-4">
         {tab === 'register' && (
-          <>
-            <button
-              onClick={() => setTab('today')}
-              className="mb-4 flex w-full items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-left text-sm shadow-sm"
-            >
-              <span className="text-slate-600">Today</span>
-              <span className="text-lg font-bold tabular-nums text-brand-dark">{peso(summary.revenue)}</span>
-              <span className="ml-auto text-slate-600">{summary.deliveries + summary.walkins} Orders</span>
-              <Icon name="chevron" className="h-4 w-4 text-slate-400" />
+          <div className="space-y-4">
+            <button onClick={() => setTab('today')} className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm">
+              <span className="text-sm text-slate-600">Today</span>
+              <span className="font-bold tabular-nums text-brand-dark">{peso(summary.revenue)}</span>
+              <span className="ml-auto text-sm text-slate-600">{plural(summary.deliveries + summary.walkins, 'Order')}</span>
+              <Icon name="chevron" className="h-4 w-4 text-slate-500" />
             </button>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {PRODUCTS.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setProduct(p)}
-                  className="flex min-h-32 flex-col justify-between rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
+                  className="flex min-h-32 flex-col items-start gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
                 >
                   <Icon name="bottle" className="h-7 w-7 text-brand" />
-                  <div>
-                    <div className="font-bold leading-snug">{p.name}</div>
+                  <div className="space-y-1">
+                    <div className="font-semibold leading-snug">{p.name}</div>
                     <div className="text-slate-600 tabular-nums">{peso(p.price)}</div>
                   </div>
                 </button>
               ))}
             </div>
-          </>
+          </div>
         )}
         {tab === 'today' && <Today store={store} />}
         {tab === 'products' && <NotDesignedYet title="Products" rows={PRODUCTS.map((p) => ({ a: p.name, b: peso(p.price) }))} />}
         {tab === 'customers' && <NotDesignedYet title="Customers" rows={CUSTOMERS.map((c) => ({ a: c.name, b: c.address }))} />}
         {tab === 'more' && (
-          <NotDesignedYet
-            title="More"
-            rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]}
-          />
+          <NotDesignedYet title="More" rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]} />
         )}
       </main>
 
@@ -111,7 +102,7 @@ export function VariantD({ store }: { store: Store }) {
                   setTab(t.key)
                   window.scrollTo(0, 0)
                 }}
-                className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active ? 'text-brand-dark' : 'text-slate-600'}`}
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? 'text-brand-dark' : 'text-slate-600'}`}
               >
                 <span className={`grid h-8 w-12 place-items-center rounded-full ${active ? 'bg-brand-soft text-brand' : ''}`}>
                   <Icon name={t.icon} className="h-5 w-5" />
@@ -139,9 +130,33 @@ export function VariantD({ store }: { store: Store }) {
   )
 }
 
-const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric' })
+const hourFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila',
+  hour: 'numeric',
+})
 
 type Filter = 'all' | 'walk-in' | 'delivery'
+
+/** 18 px section heading. The gap under it is 12 px everywhere. */
+function SectionHeading({ children }: { children: ReactNode }) {
+  return <h2 className="text-lg font-bold text-brand-dark">{children}</h2>
+}
+
+/** The one row pattern on Today: name, a detail line, a bold amount on the right. */
+function Row({ name, muted = false, detail, amount, aside }: { name: string; muted?: boolean; detail: ReactNode; amount: number; aside?: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className={`font-semibold leading-snug ${muted ? 'text-slate-500' : ''}`}>{name}</div>
+        {detail}
+      </div>
+      <div className="flex shrink-0 flex-col items-end justify-between">
+        <div className="font-bold leading-snug tabular-nums">{peso(amount)}</div>
+        {aside}
+      </div>
+    </div>
+  )
+}
 
 function Today({ store }: { store: Store }) {
   const { orders, summary } = store
@@ -154,7 +169,11 @@ function Today({ store }: { store: Store }) {
 
   const byProduct = PRODUCTS.map((p) => {
     const list = orders.filter((o) => o.productId === p.id)
-    return { product: p, units: list.reduce((s, o) => s + o.quantity, 0), total: sum(list) }
+    return {
+      product: p,
+      units: list.reduce((s, o) => s + o.quantity, 0),
+      total: sum(list),
+    }
   })
     .filter((r) => r.units > 0)
     .sort((a, b) => b.units - a.units)
@@ -169,43 +188,44 @@ function Today({ store }: { store: Store }) {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3">
+    <div className="space-y-8">
+      <section className="space-y-2">
         <div className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
-          <div className="text-sm font-medium text-white/90">Revenue today</div>
-          <div className="mt-0.5 text-4xl font-bold tabular-nums">{peso(summary.revenue)}</div>
+          <div className="text-sm text-white/90">Revenue today</div>
+          <div className="mt-1 text-4xl font-bold tabular-nums">{peso(summary.revenue)}</div>
           <div className="mt-1 text-sm text-white/90">
-            {orders.length} Orders · {units} units
+            {plural(orders.length, 'Order')} · {units} units
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2">
           <StatTile label="Walk-in" count={walkins.length} amount={sum(walkins)} tone="walkin" />
           <StatTile label="Delivery" count={deliveries.length} amount={sum(deliveries)} tone="delivery" />
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-600">By Product</h2>
-        <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
-          {byProduct.map((r) => (
-            <li key={r.product.id} className="flex items-center gap-3 py-3">
-              <span className="min-w-0 flex-1 font-medium">{r.product.name}</span>
-              <span className="w-16 text-right font-bold tabular-nums">{r.units}</span>
-              <span className="w-24 text-right text-slate-600 tabular-nums">{peso(r.total)}</span>
-            </li>
-          ))}
-          {byProduct.length === 0 && <li className="py-3 text-slate-500">Nothing sold yet today.</li>}
-        </ul>
-        <p className="mt-2 px-1 text-sm text-slate-600">
-          Top Customer:{' '}
-          <span className="font-semibold text-slate-900">{summary.top ? `${summary.top.customer.name} · ${peso(summary.top.total)}` : 'None yet'}</span>
-        </p>
+      <section className="space-y-3">
+        <SectionHeading>By Product</SectionHeading>
+        <div className="space-y-4">
+          <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
+            {byProduct.map((r) => (
+              <li key={r.product.id} className="py-3">
+                <Row name={r.product.name} detail={<div className="text-sm text-slate-600">{r.units} sold</div>} amount={r.total} />
+              </li>
+            ))}
+            {byProduct.length === 0 && <li className="py-4 text-slate-600">Nothing sold yet today.</li>}
+          </ul>
+          {summary.top && (
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <Row name={summary.top.customer.name} detail={<div className="text-sm text-slate-600">Top Customer today</div>} amount={summary.top.total} />
+            </div>
+          )}
+        </div>
       </section>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600">Orders</h2>
-          <div className="flex gap-1.5">
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <SectionHeading>Orders</SectionHeading>
+          <div className="flex gap-2">
             {(['all', 'walk-in', 'delivery'] as Filter[]).map((f) => (
               <button
                 key={f}
@@ -217,11 +237,11 @@ function Today({ store }: { store: Store }) {
             ))}
           </div>
         </div>
-        {groups.length === 0 && <p className="rounded-2xl bg-white p-4 text-slate-500">No Orders here yet today.</p>}
-        <div className="space-y-5">
+        {groups.length === 0 && <p className="rounded-2xl bg-white p-4 text-slate-600">No Orders here yet today.</p>}
+        <div className="space-y-4">
           {groups.map((g) => (
-            <div key={g.hour}>
-              <h3 className="mb-2 px-1 text-sm font-semibold text-slate-500">{g.hour}</h3>
+            <div key={g.hour} className="space-y-2">
+              <h3 className="px-1 text-sm font-semibold text-slate-600">{g.hour}</h3>
               <ul className="space-y-2">
                 {g.list.map((o) => (
                   <OrderCard key={o.id} order={o} onDelete={store.deleteOrder} />
@@ -236,14 +256,15 @@ function Today({ store }: { store: Store }) {
 }
 
 function StatTile({ label, count, amount, tone }: { label: string; count: number; amount: number; tone: 'walkin' | 'delivery' }) {
+  // Same order as the Revenue card: label, amount, count.
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+      <div className="flex items-center gap-2 text-sm text-slate-600">
         <span className={`h-2.5 w-2.5 rounded-full ${tone === 'walkin' ? 'bg-walkin' : 'bg-delivery'}`} />
         {label}
       </div>
-      <div className="mt-1 text-3xl font-bold tabular-nums">{count}</div>
-      <div className="text-sm text-slate-600 tabular-nums">{peso(amount)}</div>
+      <div className="mt-1 text-xl font-bold tabular-nums">{peso(amount)}</div>
+      <div className="mt-1 text-sm text-slate-600">{plural(count, 'Order')}</div>
     </div>
   )
 }
@@ -252,29 +273,36 @@ function OrderCard({ order, onDelete }: { order: Order; onDelete: (id: string) =
   const c = customerOf(order)
   const p = productOf(order)
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-white p-3 pr-1 shadow-sm">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className={`truncate font-semibold ${c ? '' : 'text-slate-500'}`}>{c ? c.name : 'No customer'}</span>
-          <TypeChip type={order.type} />
-        </div>
-        <div className="truncate text-sm text-slate-700">
-          {order.quantity} × {p.name}
-        </div>
-        <div className="text-xs text-slate-500">
-          {time(order.loggedAt)} · by {order.loggedBy}
-        </div>
-      </div>
-      <div className="text-right font-bold tabular-nums">{peso(order.total)}</div>
-      <button
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-400 active:bg-red-50 active:text-danger"
-        aria-label="Delete order"
-        onClick={() => {
-          if (confirm(`Delete this Order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete(order.id)
-        }}
-      >
-        <Icon name="trash" className="h-5 w-5" />
-      </button>
+    <li className="rounded-2xl bg-white p-4 shadow-sm">
+      <Row
+        name={c ? c.name : 'No customer'}
+        muted={!c}
+        amount={order.total}
+        detail={
+          <>
+            <div className="text-sm text-slate-600">
+              {order.quantity} × {p.name}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <TypeChip type={order.type} />
+              <span>
+                {time(order.loggedAt)} · by {order.loggedBy}
+              </span>
+            </div>
+          </>
+        }
+        aside={
+          <button
+            className="-mb-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-danger"
+            aria-label="Delete order"
+            onClick={() => {
+              if (confirm(`Delete this Order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete(order.id)
+            }}
+          >
+            <Icon name="trash" className="h-5 w-5" />
+          </button>
+        }
+      />
     </li>
   )
 }

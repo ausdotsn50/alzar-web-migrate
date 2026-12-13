@@ -7,12 +7,14 @@ import { VariantB } from './variants/VariantB'
 import { VariantC } from './variants/VariantC'
 import { VariantD } from './variants/VariantD'
 import { VariantD1 } from './variants/VariantD1'
+import { VariantD2 } from './variants/VariantD2'
 
 const VARIANTS = [
   { key: 'A', name: 'Tabs and form' },
   { key: 'B', name: 'Register' },
   { key: 'C', name: 'List with steps' },
-  { key: 'D', name: 'Register + Today, revised' },
+  { key: 'D', name: 'Register + Today, v3' },
+  { key: 'D2', name: 'Register + Today, v2' },
   { key: 'D1', name: 'Register + Today, first' },
   { key: 'E', name: 'Register + summary card' },
 ]
@@ -44,6 +46,7 @@ export default function App() {
       {variant === 'C' && <VariantC store={store} />}
       {variant === 'D' && <VariantD store={store} />}
       {variant === 'D1' && <VariantD1 store={store} />}
+      {variant === 'D2' && <VariantD2 store={store} />}
       {variant === 'E' && <VariantB store={store} richHeader />}
       <PrototypeSwitcher
         variants={VARIANTS}
