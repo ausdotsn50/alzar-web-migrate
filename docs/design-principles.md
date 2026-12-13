@@ -42,6 +42,7 @@ These rules come from a review of list and card guidance (Nielsen Norman Group, 
 6. Show in a row only what tells it apart from the other rows. Put details that staff rarely need in a sheet that opens when they tap the row, for example who logged an order.
 7. Put each part in the same place on every tile. On a Register tile, the icon and the name are at the top and the price is at the bottom.
 8. Give each action one place on a screen. If a row has an edit icon or a delete icon, the sheet that opens from the row does not repeat that action. For example, Delete for a product or a customer is only the trash icon on its row.
+9. End a row that opens a page or a sheet of its own, such as a menu row on More, with a chevron (>). A row for an item with actions ends in action icons instead. A chevron never sits next to icons.
 
 ## Words and symbols
 
