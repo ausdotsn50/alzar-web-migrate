@@ -22,10 +22,11 @@
 // - Rows keep at least 24 px between the text on the left and the amount on the right.
 // - Products rows: name and price only. Who changed it last moves to the edit sheet.
 import { useState, type ReactNode } from 'react'
-import { CUSTOMERS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
+import { STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
 import { Icon, NotDesignedYet, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
 import { ConfirmDelete, EditSheet } from './ProductsVariants'
+import { CustomersScreen } from './CustomersVariants'
 
 export type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
@@ -60,7 +61,7 @@ function Logo() {
   )
 }
 
-export function VariantD({ store, initialTab = 'register' }: { store: Store; initialTab?: Tab }) {
+export function VariantD({ store, initialTab = 'register', customersVariant = 'A' }: { store: Store; initialTab?: Tab; customersVariant?: string }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [product, setProduct] = useState<Product | null>(null)
   const toast = useToast()
@@ -126,7 +127,7 @@ export function VariantD({ store, initialTab = 'register' }: { store: Store; ini
         )}
         {tab === 'today' && <Today store={store} />}
         {tab === 'products' && <ProductsList store={store} toast={toast.show} />}
-        {tab === 'customers' && <NotDesignedYet title="Customers" rows={CUSTOMERS.map((c) => ({ a: c.name, b: c.address }))} />}
+        {tab === 'customers' && <CustomersScreen variant={customersVariant} store={store} toast={toast.show} />}
         {tab === 'more' && (
           <NotDesignedYet title="More" rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]} />
         )}

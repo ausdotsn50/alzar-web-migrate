@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 export type OrderType = 'walk-in' | 'delivery'
 
 export type Product = { id: string; name: string; price: number; changedBy: string; changedAt: number; deletedAt?: number }
-export type Customer = { id: string; name: string; address: string }
+export type Customer = { id: string; name: string; address: string; changedBy: string; changedAt: number; deletedAt?: number }
 export type Order = {
   id: string
   productId: string
@@ -32,14 +32,15 @@ export const PRODUCTS: Product[] = [
   { id: 'p5', name: 'Small 3-gallon refill with cap', price: 18, changedBy: 'Ben', changedAt: Date.now() - 4 * DAY },
 ]
 
+// The Customers prototype changes this list in place, so customerOf() sees the changes.
 export const CUSTOMERS: Customer[] = [
-  { id: 'c1', name: 'Maria Santos', address: 'Purok 1' },
-  { id: 'c2', name: 'Jun Reyes', address: 'Purok 3' },
-  { id: 'c3', name: 'Liza Dela Cruz', address: 'Near the market' },
-  { id: 'c4', name: 'Rodel Bautista', address: 'Purok 2' },
-  { id: 'c5', name: 'Nena Villanueva', address: 'Behind the school' },
-  { id: 'c6', name: 'Carlo Mendoza', address: 'Purok 5' },
-  { id: 'c7', name: 'Ma. Teresita Concepcion-Abanilla', address: 'Purok 4, house with the blue gate' },
+  { id: 'c1', name: 'Maria Santos', address: 'Purok 1', changedBy: 'Ben', changedAt: Date.now() - 3 * DAY },
+  { id: 'c2', name: 'Jun Reyes', address: 'Purok 3', changedBy: 'Mara', changedAt: Date.now() - 1 * DAY },
+  { id: 'c3', name: 'Liza Dela Cruz', address: 'Near the market', changedBy: 'Ben', changedAt: Date.now() - 12 * DAY },
+  { id: 'c4', name: 'Rodel Bautista', address: 'Purok 2', changedBy: 'Mara', changedAt: Date.now() - 6 * DAY },
+  { id: 'c5', name: 'Nena Villanueva', address: 'Behind the school', changedBy: 'Ben', changedAt: Date.now() - 25 * DAY },
+  { id: 'c6', name: 'Carlo Mendoza', address: 'Purok 5', changedBy: 'Ben', changedAt: Date.now() - 2 * DAY },
+  { id: 'c7', name: 'Ma. Teresita Concepcion-Abanilla', address: 'Purok 4, house with the blue gate', changedBy: 'Mara', changedAt: Date.now() - 8 * DAY },
 ]
 
 const MIN = 60_000
@@ -80,6 +81,15 @@ const SEED: Order[] = [
   makeOrder('p4', 'c2', 'delivery', 1, 80, 5),
   makeOrder('p5', null, 'walk-in', 2, 95, 5),
   makeOrder('p1', 'c3', 'walk-in', 2, 120, 5),
+  // Earlier days. They do not count in Today, but they give customers a history.
+  makeOrder('p1', 'c1', 'delivery', 4, 1 * 1440 + 30, 5, 'Mara'),
+  makeOrder('p1', 'c1', 'delivery', 3, 3 * 1440 + 10, 5),
+  makeOrder('p4', 'c1', 'delivery', 1, 6 * 1440 + 50, 5, 'Mara'),
+  makeOrder('p1', 'c2', 'delivery', 5, 2 * 1440 + 20, 5),
+  makeOrder('p2', 'c4', 'delivery', 2, 1 * 1440 + 90, 5, 'Mara'),
+  makeOrder('p1', 'c5', 'delivery', 6, 9 * 1440, 5),
+  makeOrder('p2', 'c7', 'delivery', 3, 4 * 1440 + 40, 5, 'Mara'),
+  makeOrder('p1', 'c3', 'walk-in', 2, 5 * 1440, 5),
 ]
 
 const manilaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' })
@@ -172,6 +182,24 @@ export function useStore() {
     if (offline) setPending((x) => x + 1)
   }
 
+  function saveCustomer(d: { id?: string; name: string; address: string }) {
+    const existing = d.id ? CUSTOMERS.find((c) => c.id === d.id) : undefined
+    if (existing) Object.assign(existing, { name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
+    else CUSTOMERS.push({ id: `c${nextId++}`, name: d.name, address: d.address, changedBy: STAFF, changedAt: Date.now() })
+    setVersion((v) => v + 1)
+    if (offline) setPending((x) => x + 1)
+  }
+
+  /** A Delete takes every Order of the Customer with it. */
+  function deleteCustomer(id: string) {
+    const c = CUSTOMERS.find((x) => x.id === id)
+    if (c) c.deletedAt = Date.now()
+    setOrders((prev) => prev.map((o) => (o.customerId === id && !o.deleted ? { ...o, deleted: true } : o)))
+    setVersion((v) => v + 1)
+    if (offline) setPending((x) => x + 1)
+  }
+
+  const customers = CUSTOMERS.filter((c) => !c.deletedAt)
   const products = PRODUCTS.filter((p) => !p.deletedAt)
   const liveOrders = orders.filter((o) => !o.deleted)
 
@@ -180,7 +208,7 @@ export function useStore() {
     if (!v) setPending(0)
   }
 
-  return { orders: todays, allOrders: liveOrders, products, summary, deliveryFee, offline, pending, setOffline, logOrder, deleteOrder, saveProduct, deleteProduct }
+  return { orders: todays, allOrders: liveOrders, products, customers, saveCustomer, deleteCustomer, summary, deliveryFee, offline, pending, setOffline, logOrder, deleteOrder, saveProduct, deleteProduct }
 }
 
 export type Store = ReturnType<typeof useStore>

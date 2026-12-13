@@ -118,7 +118,7 @@ export function Stepper({ value, onChange, big = false }: { value: number; onCha
 
 export function CustomerSearch({ selected, onSelect, autoFocus = false }: { selected: string | null; onSelect: (c: Customer) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState('')
-  const list = CUSTOMERS.filter((c) => `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const list = CUSTOMERS.filter((c) => !c.deletedAt && `${c.name} ${c.address}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div>
       <label className="relative block">

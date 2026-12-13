@@ -7,7 +7,10 @@ It lives only on the branch `prototype/screen-design` and never merges to `main`
 Round 1 (decided): variants of the app frame, Home, and Log order, `?variant=A|B|C|D|D1|D2|E`.
 The owner approved D (closed issue #10).
 
-Round 2 (open): three variants of the Products tab inside D, `?variant=PA|PB|PC`.
+Round 2 (decided): three variants of the Products tab, `?variant=PA|PB|PC`. The owner chose PA,
+then a card revision of D (`?variant=D`, the approved first D is `?variant=D3`).
+
+Round 3 (open): three variants of the Customers tab inside D, `?variant=CA|CB|CC`.
 The bar at the bottom switches between them.
 All data is made up and lives in memory. A reload resets it.
 
