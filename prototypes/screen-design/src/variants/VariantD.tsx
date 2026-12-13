@@ -2,13 +2,14 @@
 // Changes from D2:
 // - One type scale: 36 main number, 20 title, 18 section heading, 16 body, 14 secondary, 12 chips and tabs.
 // - Three weights only. Spacing steps 4/8/12/16/24/32: cards 16 padding, items 8 apart, groups 16, sections 32.
-// - Every number has a label ("5 Orders", "9 sold"). Names wrap instead of being cut off.
+// - Every number has a label ("5 orders", "9 sold"). Names wrap instead of being cut off.
 // - One row pattern on Today: name, detail line, bold amount on the right.
 // - Order cards: Walk-in/Delivery chip moved to the time line, trash moved away from the amount.
 // - Product tiles: name sits right under the icon, so names line up.
 // - Hour headings and the trash icon have enough contrast.
 // - Header on Register: "Hi, <Staff member>" and what to do. Other tabs: tab name and what it holds.
 // - Sync status in the header is one word. When offline, a strip under the header says what waits to sync.
+// - Screen text writes "order" in lowercase and uses | as a separator, never a middle dot.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
@@ -56,7 +57,7 @@ export function VariantD({ store }: { store: Store }) {
 
   // Register greets the Staff member and says what to do. Other tabs name the tab and say what it holds.
   const HEADINGS: Record<Tab, { title: string; subtitle: string }> = {
-    register: { title: `Hi, ${STAFF}`, subtitle: 'Log an Order below' },
+    register: { title: `Hi, ${STAFF}`, subtitle: 'Log an order below' },
     today: { title: 'Today', subtitle: longDay(Date.now()) },
     products: { title: 'Products', subtitle: 'Items and prices' },
     customers: { title: 'Customers', subtitle: 'Names and addresses' },
@@ -81,7 +82,7 @@ export function VariantD({ store }: { store: Store }) {
               ? store.pending === 1
                 ? '1 change waits on this phone. It syncs when you are back online.'
                 : `${store.pending} changes wait on this phone. They sync when you are back online.`
-              : 'New Orders save on this phone. They sync when you are back online.'}
+              : 'New orders save on this phone. They sync when you are back online.'}
           </div>
         )}
       </header>
@@ -92,7 +93,7 @@ export function VariantD({ store }: { store: Store }) {
             <button onClick={() => setTab('today')} className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm">
               <span className="text-sm text-slate-600">Today</span>
               <span className="font-bold tabular-nums text-brand-dark">{peso(summary.revenue)}</span>
-              <span className="ml-auto text-sm text-slate-600">{plural(summary.deliveries + summary.walkins, 'Order')}</span>
+              <span className="ml-auto text-sm text-slate-600">{plural(summary.deliveries + summary.walkins, 'order')}</span>
               <Icon name="chevron" className="h-4 w-4 text-slate-500" />
             </button>
             <div className="grid grid-cols-2 gap-2">
@@ -150,7 +151,7 @@ export function VariantD({ store }: { store: Store }) {
           onClose={() => setProduct(null)}
           onLogged={(total) => {
             setProduct(null)
-            toast.show(`Order logged · ${peso(total)}`)
+            toast.show(`Order logged | ${peso(total)}`)
           }}
         />
       )}
@@ -223,7 +224,7 @@ function Today({ store }: { store: Store }) {
           <div className="text-sm text-white/90">Revenue today</div>
           <div className="mt-1 text-4xl font-bold tabular-nums">{peso(summary.revenue)}</div>
           <div className="mt-1 text-sm text-white/90">
-            {plural(orders.length, 'Order')} · {units} units
+            {plural(orders.length, 'order')} | {units} units
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -259,7 +260,7 @@ function Today({ store }: { store: Store }) {
             ))}
           </div>
         </div>
-        {groups.length === 0 && <p className="rounded-2xl bg-white p-4 text-slate-600">No Orders here yet today.</p>}
+        {groups.length === 0 && <p className="rounded-2xl bg-white p-4 text-slate-600">No orders here yet today.</p>}
         <div className="space-y-4">
           {groups.map((g) => (
             <div key={g.hour} className="space-y-2">
@@ -286,7 +287,7 @@ function StatTile({ label, count, amount, tone }: { label: string; count: number
         {label}
       </div>
       <div className="mt-1 text-xl font-bold tabular-nums">{peso(amount)}</div>
-      <div className="mt-1 text-sm text-slate-600">{plural(count, 'Order')}</div>
+      <div className="mt-1 text-sm text-slate-600">{plural(count, 'order')}</div>
     </div>
   )
 }
@@ -308,7 +309,7 @@ function OrderCard({ order, onDelete }: { order: Order; onDelete: (id: string) =
             <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
               <TypeChip type={order.type} />
               <span>
-                {time(order.loggedAt)} · by {order.loggedBy}
+                {time(order.loggedAt)} | by {order.loggedBy}
               </span>
             </div>
           </>
@@ -318,7 +319,7 @@ function OrderCard({ order, onDelete }: { order: Order; onDelete: (id: string) =
             className="-mb-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-danger"
             aria-label="Delete order"
             onClick={() => {
-              if (confirm(`Delete this Order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete(order.id)
+              if (confirm(`Delete this order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete(order.id)
             }}
           >
             <Icon name="trash" className="h-5 w-5" />
