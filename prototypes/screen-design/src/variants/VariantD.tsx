@@ -7,6 +7,7 @@
 // - Order cards: Walk-in/Delivery chip moved to the time line, trash moved away from the amount.
 // - Product tiles: name sits right under the icon, so names line up.
 // - Hour headings and the trash icon have enough contrast.
+// - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
 import { Icon, NotDesignedYet, SyncDot, TypeChip, useToast } from '../shared'
@@ -205,21 +206,14 @@ function Today({ store }: { store: Store }) {
 
       <section className="space-y-3">
         <SectionHeading>By Product</SectionHeading>
-        <div className="space-y-4">
-          <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
-            {byProduct.map((r) => (
-              <li key={r.product.id} className="py-3">
-                <Row name={r.product.name} detail={<div className="text-sm text-slate-600">{r.units} sold</div>} amount={r.total} />
-              </li>
-            ))}
-            {byProduct.length === 0 && <li className="py-4 text-slate-600">Nothing sold yet today.</li>}
-          </ul>
-          {summary.top && (
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <Row name={summary.top.customer.name} detail={<div className="text-sm text-slate-600">Top Customer today</div>} amount={summary.top.total} />
-            </div>
-          )}
-        </div>
+        <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
+          {byProduct.map((r) => (
+            <li key={r.product.id} className="py-3">
+              <Row name={r.product.name} detail={<div className="text-sm text-slate-600">{r.units} sold</div>} amount={r.total} />
+            </li>
+          ))}
+          {byProduct.length === 0 && <li className="py-4 text-slate-600">Nothing sold yet today.</li>}
+        </ul>
       </section>
 
       <section className="space-y-3">
