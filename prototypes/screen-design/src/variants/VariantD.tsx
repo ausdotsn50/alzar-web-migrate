@@ -18,7 +18,8 @@
 // - One row anatomy: headline, one supporting line, and one trailing slot (amount over its time, or action icons).
 // - Orders: headline is the sale ("2 × Round gallon refill"), the line under it is customer and type.
 //   Who logged it and Delete move to an order sheet that a tap on the row opens.
-// - Register tiles lose the bottle icon, which was the same on every tile. Name at the top, price at the bottom.
+// - Register tiles: the same places on every tile. Icon and name at the top, price at the bottom.
+// - Rows keep at least 24 px between the text on the left and the amount on the right.
 // - Products rows: name and price only. Who changed it last moves to the edit sheet.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
@@ -111,9 +112,12 @@ export function VariantD({ store, initialTab = 'register' }: { store: Store; ini
                 <button
                   key={p.id}
                   onClick={() => setProduct(p)}
-                  className="flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
+                  className="flex min-h-32 flex-col items-start justify-between gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
                 >
-                  <div className="font-semibold leading-snug">{p.name}</div>
+                  <div className="space-y-3">
+                    <Icon name="bottle" className="h-7 w-7 text-brand" />
+                    <div className="font-semibold leading-snug">{p.name}</div>
+                  </div>
                   <div className="text-slate-600 tabular-nums">{peso(p.price)}</div>
                 </button>
               ))}
@@ -183,7 +187,7 @@ function SectionHeading({ children }: { children: ReactNode }) {
 /** The one row anatomy: a headline, one supporting line, and on the right the amount over its meta. */
 function Row({ name, detail, amount, meta }: { name: string; detail: ReactNode; amount: number; meta?: ReactNode }) {
   return (
-    <div className="flex gap-3">
+    <div className="flex gap-6">
       <div className="min-w-0 flex-1 space-y-1">
         <div className="font-semibold leading-snug">{name}</div>
         <div className="text-sm text-slate-600">{detail}</div>
