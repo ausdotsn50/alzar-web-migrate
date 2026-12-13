@@ -30,5 +30,5 @@ Every new or changed screen follows these rules. Every screen also needs the own
 
 ## Words and symbols
 
-1. In screen text, write "order" in lowercase, for example "8 orders" and "Log an order below". Use a capital letter only at the start of a sentence or a heading. The glossary writes "Order" with a capital letter because there it names a term.
+1. In screen text, write "order", "customer", and "product" in lowercase, for example "8 orders", "Choose a customer", and "By product". Use a capital letter only at the start of a sentence, a heading, or a tab name. The glossary writes these words with a capital letter because there they name terms.
 2. Do not use the middle dot (·) to separate items. Use a vertical bar with one space on each side, for example "7:18 PM | by Ben".
