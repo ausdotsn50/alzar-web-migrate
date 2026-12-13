@@ -15,6 +15,7 @@ The cost is two free services that each stop after about 7 days without use. A s
 ## Consequences
 
 - The deleted items screen and Restore work only online, because the sync filter keeps deleted items off the phones.
+- The Change log also works only online, because the server writes its lines when a change syncs. A copy on a phone would miss that phone's own unsynced changes.
 - Supabase Free's ban does not sign out a phone that is already signed in. To disable a login, the owner bans it and runs a saved query that removes its sessions. Sign-in tokens last 1 hour.
 - After PowerSync is redeployed, its old replication slot (its connection to Postgres) stays in Supabase and grows the write log until someone removes it.
 
