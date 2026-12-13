@@ -18,13 +18,13 @@ export type TestStaff = { id: string; email: string; name: string; client: Supab
  * then signs in with email and password, the same path as the app.
  */
 export async function newStaffMember(name: string): Promise<TestStaff> {
-  const admin = createClient(url, secretKey, noSession)
+  const serviceClient = createClient(url, secretKey, noSession)
   const email = `${name.toLowerCase()}-${randomUUID()}@test.alzar`
   const password = randomUUID()
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  const { data, error } = await serviceClient.auth.admin.createUser({ email, password, email_confirm: true })
   if (error) throw error
   const id = data.user.id
-  const { error: staffError } = await admin.from('staff').insert({ id, name })
+  const { error: staffError } = await serviceClient.from('staff').insert({ id, name })
   if (staffError) throw staffError
 
   const client = createClient(url, publishableKey, noSession)

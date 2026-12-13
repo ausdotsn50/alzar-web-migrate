@@ -19,5 +19,3 @@ const products = new Table({
 })
 
 export const AppSchema = new Schema({ staff, products })
-
-export type Database = (typeof AppSchema)['types']

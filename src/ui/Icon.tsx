@@ -4,7 +4,6 @@ const paths = {
   bottle: <path d="M9 2h6v3l2 3v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8l2-3zM7 12h10" />,
   person: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
-  drop: <path d="M12 3c-2 2.6-6 7.2-6 11a6 6 0 0 0 12 0c0-3.8-4-8.4-6-11z" />,
 }
 
 export type IconName = keyof typeof paths

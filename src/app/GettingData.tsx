@@ -1,11 +1,12 @@
 import { Logo } from '../ui/Icon'
+import { FullScreen, Notice } from '../ui/Screen'
 
 /** Shows until the first full download ends. PowerSync continues a dropped download by itself. */
-export function GettingData({ online, downloadedFraction }: { online: boolean; downloadedFraction: number | null }) {
+export function GettingData({ connected, downloadedFraction }: { connected: boolean; downloadedFraction: number | null }) {
   const percent = Math.round((downloadedFraction ?? 0) * 100)
   return (
-    <div className="pt-safe pb-safe flex min-h-dvh flex-col bg-slate-100">
-      <main className="px-safe mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 py-8">
+    <FullScreen>
+      <div className="flex flex-col gap-4">
         <Logo />
         <h1 className="text-xl font-bold text-brand-dark">Getting the station's data</h1>
         <div
@@ -18,14 +19,12 @@ export function GettingData({ online, downloadedFraction }: { online: boolean; d
         >
           <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${percent}%` }} />
         </div>
-        {online ? (
+        {connected ? (
           <p className="text-slate-600">Keep the app open. You can log orders when the download ends.</p>
         ) : (
-          <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">
-            The connection dropped. The download continues by itself when the phone is back online.
-          </p>
+          <Notice tone="warning">The connection dropped. The download continues by itself when the phone is back online.</Notice>
         )}
-      </main>
-    </div>
+      </div>
+    </FullScreen>
   )
 }

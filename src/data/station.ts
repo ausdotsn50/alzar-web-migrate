@@ -1,11 +1,11 @@
 // The one module through which screens read the phone's local copy of the Station's data.
 import { useQuery } from '@powersync/react'
 
-export type ProductTile = { id: string; name: string; base_price_centavos: number }
+export type Product = { id: string; name: string; base_price_centavos: number }
 
 /** Products that are not deleted, A to Z. A Product deleted on this phone leaves at once, before it syncs. */
-export function useProducts(): ProductTile[] {
-  const { data } = useQuery<ProductTile>(
+export function useProducts(): Product[] {
+  const { data } = useQuery<Product>(
     'SELECT id, name, base_price_centavos FROM products WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE',
   )
   return data

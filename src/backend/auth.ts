@@ -1,8 +1,10 @@
 import { isAuthApiError, type SupabaseClient } from '@supabase/supabase-js'
 
-/** Signs in with email and password. Returns null on success, or the words to show the Staff member. */
-export function signInWith(client: SupabaseClient) {
-  return async (email: string, password: string): Promise<string | null> => {
+/** Signs in with email and password. Resolves to null on success, or to the words to show the Staff member. */
+export type SignIn = (email: string, password: string) => Promise<string | null>
+
+export function signInWith(client: SupabaseClient): SignIn {
+  return async (email, password) => {
     const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
     if (!error) return null
     if (isAuthApiError(error) && error.code === 'invalid_credentials') return 'The email or the password is wrong.'

@@ -18,7 +18,7 @@ function fakeServer(respond: () => Promise<Response>) {
   return { fetch, signIn: signInWith(client) }
 }
 
-const signedOut: ShellState = { session: null, online: true, sync: { hasSynced: false, downloadedFraction: null } }
+const signedOut: ShellState = { session: null, online: true, sync: { hasSynced: false, downloadedFraction: null, cannotReachServer: false } }
 
 describe('Sign-in', () => {
   it('says that sign-in needs internet and keeps the button off while offline', async () => {
@@ -80,7 +80,7 @@ describe('Getting the station\'s data', () => {
 
   it('shows a progress bar until the first full download ends', async () => {
     const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
-    renderWithLocalCopy(<Shell state={{ ...signedIn, sync: { hasSynced: false, downloadedFraction: 0.4 } }} signIn={signIn} />, await openLocalCopy())
+    renderWithLocalCopy(<Shell state={{ ...signedIn, sync: { hasSynced: false, downloadedFraction: 0.4, cannotReachServer: false } }} signIn={signIn} />, await openLocalCopy())
 
     expect(screen.getByRole('heading', { name: "Getting the station's data" })).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
@@ -90,7 +90,7 @@ describe('Getting the station\'s data', () => {
   it('says that the connection dropped and that it continues by itself', async () => {
     const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
     renderWithLocalCopy(
-      <Shell state={{ ...signedIn, online: false, sync: { hasSynced: false, downloadedFraction: 0.4 } }} signIn={signIn} />,
+      <Shell state={{ ...signedIn, online: false, sync: { hasSynced: false, downloadedFraction: 0.4, cannotReachServer: false } }} signIn={signIn} />,
       await openLocalCopy(),
     )
 
@@ -98,11 +98,21 @@ describe('Getting the station\'s data', () => {
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
   })
 
+  it('says that the connection dropped when the phone has a network but cannot reach the server', async () => {
+    const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
+    renderWithLocalCopy(
+      <Shell state={{ ...signedIn, online: true, sync: { hasSynced: false, downloadedFraction: 0.4, cannotReachServer: true } }} signIn={signIn} />,
+      await openLocalCopy(),
+    )
+
+    expect(screen.getByText('The connection dropped. The download continues by itself when the phone is back online.')).toBeInTheDocument()
+  })
+
   it('opens Register once the first download has ended, even offline', async () => {
     const db = await openLocalCopy()
     await db.execute('INSERT INTO staff (id, name) VALUES (?, ?)', [MARA, 'Mara'])
     const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
-    renderWithLocalCopy(<Shell state={{ ...signedIn, online: false, sync: { hasSynced: true, downloadedFraction: null } }} signIn={signIn} />, db)
+    renderWithLocalCopy(<Shell state={{ ...signedIn, online: false, sync: { hasSynced: true, downloadedFraction: null, cannotReachServer: false } }} signIn={signIn} />, db)
 
     expect(await screen.findByRole('heading', { name: 'Hi, Mara' })).toBeInTheDocument()
   })

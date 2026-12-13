@@ -5,30 +5,23 @@ import { Register } from './Register'
 
 type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
-const TABS: { key: Tab; label: string; icon: IconName }[] = [
-  { key: 'register', label: 'Register', icon: 'register' },
-  { key: 'today', label: 'Today', icon: 'today' },
-  { key: 'products', label: 'Products', icon: 'bottle' },
-  { key: 'customers', label: 'Customers', icon: 'person' },
-  { key: 'more', label: 'More', icon: 'more' },
-]
-
 const todayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' })
+
+/** The tabs in order. Register greets the Staff member. Other tabs name the tab and say what it holds. */
+const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: string | null) => { title: string; subtitle: string } }[] = [
+  { key: 'register', label: 'Register', icon: 'register', heading: (name) => ({ title: name ? `Hi, ${name}` : 'Hi', subtitle: 'Log an order below' }) },
+  { key: 'today', label: 'Today', icon: 'today', heading: () => ({ title: 'Today', subtitle: todayFormat.format(new Date()) }) },
+  { key: 'products', label: 'Products', icon: 'bottle', heading: () => ({ title: 'Products', subtitle: 'Names and prices' }) },
+  { key: 'customers', label: 'Customers', icon: 'person', heading: () => ({ title: 'Customers', subtitle: 'Names and addresses' }) },
+  { key: 'more', label: 'More', icon: 'more', heading: () => ({ title: 'More', subtitle: 'Settings and records' }) },
+]
 
 /** The five tabs, after sign-in and the first download. Register opens first. */
 export function Tabs({ staffId }: { staffId: string }) {
   const [tab, setTab] = useState<Tab>('register')
   const name = useStaffName(staffId)
 
-  // Register greets the Staff member and says what to do. Other tabs name the tab and say what it holds.
-  const headings: Record<Tab, { title: string; subtitle: string }> = {
-    register: { title: name ? `Hi, ${name}` : 'Hi', subtitle: 'Log an order below' },
-    today: { title: 'Today', subtitle: todayFormat.format(new Date()) },
-    products: { title: 'Products', subtitle: 'Items and prices' },
-    customers: { title: 'Customers', subtitle: 'Names and addresses' },
-    more: { title: 'More', subtitle: 'Settings and records' },
-  }
-  const { title, subtitle } = headings[tab]
+  const { title, subtitle } = TABS.find((t) => t.key === tab)!.heading(name)
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100">
@@ -42,6 +35,7 @@ export function Tabs({ staffId }: { staffId: string }) {
         </div>
       </header>
 
+      {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
       <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">{tab === 'register' && <Register />}</main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white">
