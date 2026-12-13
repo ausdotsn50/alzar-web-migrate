@@ -110,7 +110,7 @@ function SaveButton({ missing, isNew, onSave }: { missing: string | null; isNew:
 }
 
 /** Asks before a Delete, and says how many orders go with it. */
-function ConfirmDelete({ product, store, onCancel, onDeleted }: { product: Product; store: Store; onCancel: () => void; onDeleted: () => void }) {
+export function ConfirmDelete({ product, store, onCancel, onDeleted }: { product: Product; store: Store; onCancel: () => void; onDeleted: () => void }) {
   useLockScroll()
   const list = store.allOrders.filter((o) => o.productId === product.id)
   const total = list.reduce((s, o) => s + o.total, 0)
@@ -203,7 +203,7 @@ function ProductsA({ store, toast }: Props) {
   )
 }
 
-function EditSheet({ product, store, onClose, onDone }: { product?: Product; store: Store; onClose: () => void; onDone: (m: string) => void }) {
+export function EditSheet({ product, store, onClose, onDone }: { product?: Product; store: Store; onClose: () => void; onDone: (m: string) => void }) {
   useLockScroll()
   const { draft, missing, fields } = useProductForm(product)
   const [confirming, setConfirming] = useState(false)

@@ -13,11 +13,18 @@
 // - Section headings in capitals (16 px, wide letter spacing). Hour headings sit on a thin line, flush with the cards.
 // - Revenue card: order and unit counts on its right, so the card has no empty side.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
+// Card revision (proposal after the POS card research; D3 keeps the approved version):
+// - Cards only for summaries and tap targets. Items of one kind (orders, products, by product) sit in one list per group.
+// - One row anatomy: headline, one supporting line, and one trailing slot (amount over its time, or action icons).
+// - Orders: headline is the sale ("2 × Round gallon refill"), the line under it is customer and type.
+//   Who logged it and Delete move to an order sheet that a tap on the row opens.
+// - Register tiles lose the bottle icon, which was the same on every tile. Name at the top, price at the bottom.
+// - Products rows: name and price only. Who changed it last moves to the edit sheet.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
-import { Icon, NotDesignedYet, TypeChip, useToast } from '../shared'
+import { Icon, NotDesignedYet, useToast } from '../shared'
 import { OrderSheet } from './VariantB'
-import { ProductsScreen } from './ProductsVariants'
+import { ConfirmDelete, EditSheet } from './ProductsVariants'
 
 export type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
@@ -52,7 +59,7 @@ function Logo() {
   )
 }
 
-export function VariantD({ store, productsVariant = 'A', initialTab = 'register' }: { store: Store; productsVariant?: string; initialTab?: Tab }) {
+export function VariantD({ store, initialTab = 'register' }: { store: Store; initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [product, setProduct] = useState<Product | null>(null)
   const toast = useToast()
@@ -104,20 +111,17 @@ export function VariantD({ store, productsVariant = 'A', initialTab = 'register'
                 <button
                   key={p.id}
                   onClick={() => setProduct(p)}
-                  className="flex min-h-32 flex-col items-start gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
+                  className="flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:scale-[0.98] active:bg-brand-soft"
                 >
-                  <Icon name="bottle" className="h-7 w-7 text-brand" />
-                  <div className="space-y-1">
-                    <div className="font-semibold leading-snug">{p.name}</div>
-                    <div className="text-slate-600 tabular-nums">{peso(p.price)}</div>
-                  </div>
+                  <div className="font-semibold leading-snug">{p.name}</div>
+                  <div className="text-slate-600 tabular-nums">{peso(p.price)}</div>
                 </button>
               ))}
             </div>
           </div>
         )}
         {tab === 'today' && <Today store={store} />}
-        {tab === 'products' && <ProductsScreen variant={productsVariant} store={store} toast={toast.show} />}
+        {tab === 'products' && <ProductsList store={store} toast={toast.show} />}
         {tab === 'customers' && <NotDesignedYet title="Customers" rows={CUSTOMERS.map((c) => ({ a: c.name, b: c.address }))} />}
         {tab === 'more' && (
           <NotDesignedYet title="More" rows={[{ a: 'Delivery fee', b: peso(store.deliveryFee) }, { a: 'Change log' }, { a: 'Deleted items' }, { a: `Signed in as ${STAFF}`, b: 'Sign out' }]} />
@@ -176,17 +180,17 @@ function SectionHeading({ children }: { children: ReactNode }) {
   return <h2 className="text-base font-bold uppercase tracking-wider text-brand-dark">{children}</h2>
 }
 
-/** The one row pattern on Today: name, a detail line, a bold amount on the right. */
-function Row({ name, muted = false, detail, amount, aside }: { name: string; muted?: boolean; detail: ReactNode; amount: number; aside?: ReactNode }) {
+/** The one row anatomy: a headline, one supporting line, and on the right the amount over its meta. */
+function Row({ name, detail, amount, meta }: { name: string; detail: ReactNode; amount: number; meta?: ReactNode }) {
   return (
     <div className="flex gap-3">
       <div className="min-w-0 flex-1 space-y-1">
-        <div className={`font-semibold leading-snug ${muted ? 'text-slate-500' : ''}`}>{name}</div>
-        {detail}
+        <div className="font-semibold leading-snug">{name}</div>
+        <div className="text-sm text-slate-600">{detail}</div>
       </div>
-      <div className="flex shrink-0 flex-col items-end justify-between">
+      <div className="shrink-0 space-y-1 text-right">
         <div className="font-bold leading-snug tabular-nums">{peso(amount)}</div>
-        {aside}
+        {meta && <div className="text-sm text-slate-600 tabular-nums">{meta}</div>}
       </div>
     </div>
   )
@@ -195,6 +199,7 @@ function Row({ name, muted = false, detail, amount, aside }: { name: string; mut
 function Today({ store }: { store: Store }) {
   const { orders, summary } = store
   const [filter, setFilter] = useState<Filter>('all')
+  const [open, setOpen] = useState<Order | null>(null)
 
   const units = orders.reduce((s, o) => s + o.quantity, 0)
   const walkins = orders.filter((o) => o.type === 'walk-in')
@@ -245,7 +250,7 @@ function Today({ store }: { store: Store }) {
         <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
           {byProduct.map((r) => (
             <li key={r.product.id} className="py-3">
-              <Row name={r.product.name} detail={<div className="text-sm text-slate-600">{r.units} sold</div>} amount={r.total} />
+              <Row name={r.product.name} detail={`${r.units} sold`} amount={r.total} />
             </li>
           ))}
           {byProduct.length === 0 && <li className="py-4 text-slate-600">Nothing sold yet today.</li>}
@@ -275,15 +280,25 @@ function Today({ store }: { store: Store }) {
                 <h3 className="text-sm font-semibold text-slate-600">{g.hour}</h3>
                 <div className="h-px flex-1 bg-slate-300" />
               </div>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
                 {g.list.map((o) => (
-                  <OrderCard key={o.id} order={o} onDelete={store.deleteOrder} />
+                  <OrderRow key={o.id} order={o} onOpen={() => setOpen(o)} />
                 ))}
               </ul>
             </div>
           ))}
         </div>
       </section>
+      {open && (
+        <OrderDetail
+          order={open}
+          onClose={() => setOpen(null)}
+          onDelete={() => {
+            store.deleteOrder(open.id)
+            setOpen(null)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -311,40 +326,138 @@ function StatTile({ label, count, amount, tone }: { label: string; count: number
   )
 }
 
-function OrderCard({ order, onDelete }: { order: Order; onDelete: (id: string) => void }) {
+function TypeDot({ type }: { type: Order['type'] }) {
+  return <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${type === 'walk-in' ? 'bg-walkin' : 'bg-delivery'}`} />
+}
+
+const typeLabel = (t: Order['type']) => (t === 'walk-in' ? 'Walk-in' : 'Delivery')
+
+/** Order row: the sale as the headline, customer and type under it, amount over time on the right. */
+function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
   const c = customerOf(order)
   const p = productOf(order)
   return (
-    <li className="rounded-2xl bg-white p-4 shadow-sm">
-      <Row
-        name={c ? c.name : 'No customer'}
-        muted={!c}
-        amount={order.total}
-        detail={
-          <>
-            <div className="text-sm text-slate-600">
+    <li>
+      <button onClick={onOpen} className="block w-full py-3 text-left active:bg-brand-soft">
+        <Row
+          name={`${order.quantity} × ${p.name}`}
+          amount={order.total}
+          meta={time(order.loggedAt)}
+          detail={
+            <span className="flex items-start gap-2">
+              <span className="flex h-5 items-center">
+                <TypeDot type={order.type} />
+              </span>
+              <span>{c ? `${c.name} | ${typeLabel(order.type)}` : typeLabel(order.type)}</span>
+            </span>
+          }
+        />
+      </button>
+    </li>
+  )
+}
+
+/** Everything about one order, and Delete. Opens from a tap on its row. */
+function OrderDetail({ order, onClose, onDelete }: { order: Order; onClose: () => void; onDelete: () => void }) {
+  const c = customerOf(order)
+  const p = productOf(order)
+  const rows: [string, string][] = [
+    ['Customer', c ? `${c.name}, ${c.address}` : 'No customer'],
+    ['Type', typeLabel(order.type)],
+    ['Price', `${peso(order.unitPrice)} each${order.feePerUnit ? ` + ${peso(order.feePerUnit)} delivery fee` : ''}`],
+    ['Logged', `${time(order.loggedAt)} by ${order.loggedBy}`],
+  ]
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="pb-safe relative rounded-t-3xl bg-white shadow-2xl">
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" />
+        <div className="flex items-start gap-3 px-4 pb-4 pt-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-2xl font-bold leading-tight">
               {order.quantity} × {p.name}
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-              <TypeChip type={order.type} />
-              <span>
-                {time(order.loggedAt)} | by {order.loggedBy}
-              </span>
+            <div className="mt-1 text-2xl leading-tight text-slate-600 tabular-nums">{peso(order.total)}</div>
+          </div>
+          <button className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100" onClick={onClose} aria-label="Close">
+            <Icon name="close" className="h-5 w-5" />
+          </button>
+        </div>
+        <dl className="mx-4 divide-y divide-slate-100 border-y border-slate-100">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex gap-3 py-3">
+              <dt className="w-24 shrink-0 text-sm text-slate-600">{k}</dt>
+              <dd className="min-w-0 flex-1">{v}</dd>
             </div>
-          </>
-        }
-        aside={
+          ))}
+        </dl>
+        <div className="space-y-2 px-4 py-4">
+          <p className="text-sm text-slate-600">An order cannot change. To fix it, delete it and log it again.</p>
           <button
-            className="-mb-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-danger"
-            aria-label="Delete order"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-50 font-semibold text-danger active:bg-red-100"
             onClick={() => {
-              if (confirm(`Delete this order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete(order.id)
+              if (confirm(`Delete this order?\n${order.quantity} × ${p.name}, ${peso(order.total)}\nYou can restore it for 30 days.`)) onDelete()
             }}
           >
             <Icon name="trash" className="h-5 w-5" />
+            Delete order
           </button>
-        }
-      />
-    </li>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Products: name and price per row, edit and delete icons on the right. */
+function ProductsList({ store, toast }: { store: Store; toast: (m: string) => void }) {
+  const [editing, setEditing] = useState<Product | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Product | null>(null)
+  return (
+    <div className="space-y-4">
+      <button onClick={() => setEditing('new')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-bold text-white active:bg-brand-dark">
+        <Icon name="plus" className="h-5 w-5" />
+        New product
+      </button>
+      <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
+        {store.products.map((p) => (
+          <li key={p.id} className="flex items-center gap-2 py-3">
+            <button onClick={() => setEditing(p)} className="min-w-0 flex-1 space-y-1 text-left">
+              <div className="font-semibold leading-snug">{p.name}</div>
+              <div className="font-bold tabular-nums">{peso(p.price)}</div>
+            </button>
+            <div className="-mr-2 flex shrink-0">
+              <button className="grid h-11 w-11 place-items-center rounded-full text-brand active:bg-brand-soft" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
+                <Icon name="pencil" className="h-5 w-5" />
+              </button>
+              <button className="grid h-11 w-11 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-danger" aria-label={`Delete ${p.name}`} onClick={() => setDeleting(p)}>
+                <Icon name="trash" className="h-5 w-5" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {editing && (
+        <EditSheet
+          product={editing === 'new' ? undefined : editing}
+          store={store}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null)
+            toast(m)
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDelete
+          product={deleting}
+          store={store}
+          onCancel={() => setDeleting(null)}
+          onDeleted={() => {
+            toast(`Deleted ${deleting.name}`)
+            setDeleting(null)
+          }}
+        />
+      )}
+    </div>
   )
 }

@@ -8,12 +8,13 @@ import { VariantC } from './variants/VariantC'
 import { VariantD } from './variants/VariantD'
 import { VariantD1 } from './variants/VariantD1'
 import { VariantD2 } from './variants/VariantD2'
+import { VariantD3 } from './variants/VariantD3'
 
-// The switcher shows only the open question: the Products tab. Older keys (A, B, C, D, D1, D2, E) still open by URL.
+// The switcher shows only the open question: the card revision (D) against D as approved (D3).
+// Older keys (A, B, C, D1, D2, E, PA, PB, PC) still open by URL.
 const VARIANTS = [
-  { key: 'PA', name: 'Products: list + sheet' },
-  { key: 'PB', name: 'Products: cards + page' },
-  { key: 'PC', name: 'Products: edit mode' },
+  { key: 'D', name: 'Cards revised' },
+  { key: 'D3', name: 'As approved' },
 ]
 
 const OLD_VARIANTS = [
@@ -26,7 +27,7 @@ const OLD_VARIANTS = [
   { key: 'E', name: 'Register + summary card' },
 ]
 
-const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'PA'
+const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'D'
 
 export default function App() {
   const store = useStore()
@@ -52,7 +53,8 @@ export default function App() {
       {variant === 'B' && <VariantB store={store} />}
       {variant === 'C' && <VariantC store={store} />}
       {variant === 'D' && <VariantD store={store} />}
-      {variant.startsWith('P') && <VariantD key={variant} store={store} productsVariant={variant.slice(1)} initialTab="products" />}
+      {variant === 'D3' && <VariantD3 store={store} />}
+      {variant.startsWith('P') && <VariantD3 key={variant} store={store} productsVariant={variant.slice(1)} initialTab="products" />}
       {variant === 'D1' && <VariantD1 store={store} />}
       {variant === 'D2' && <VariantD2 store={store} />}
       {variant === 'E' && <VariantB store={store} richHeader />}
