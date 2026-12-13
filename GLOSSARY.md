@@ -17,17 +17,45 @@ A person saved in the app by name and address, for whom an **Order** is logged.
 _Avoid_: Client, buyer
 
 **Order**:
-One sale of one **Product** in a given quantity to one **Customer**, logged at a point in time. It is either a **Walk-in order** or a **Delivery order**.
+One sale of one **Product** in a given quantity, logged at a point in time. It is either a **Walk-in order** or a **Delivery order**. An **Order** never changes after staff log it. To correct one, staff **Delete** it and log it again.
 _Avoid_: Transaction, purchase, sale
 
 **Walk-in order**:
-An **Order** that the **Customer** picks up at the **Station**. It costs the base price per unit.
+An **Order** that the person buying picks up at the **Station**. It costs the base price per unit. It has a **Customer** only when staff choose one, and most have none.
 _Avoid_: Pickup
 
 **Delivery order**:
-An **Order** that the **Station** brings to the **Customer**. It costs the base price plus the **Delivery fee** per unit.
+An **Order** that the **Station** brings to a saved **Customer**. It costs the base price plus the **Delivery fee** per unit.
 _Avoid_: Deliver (as a noun)
 
 **Delivery fee**:
-The extra amount added to each unit of a **Delivery order**, currently ₱5.
+The extra amount added to each unit of a **Delivery order**, set by staff for the whole **Station** (₱5 at the start). A new fee applies only to **Orders** logged after the change.
 _Avoid_: Delivery charge, shipping
+
+**Business day**:
+The period from midnight to midnight, Philippine time, to which an **Order** belongs by the time staff logged it.
+_Avoid_: Date, shift
+
+## Access
+
+**Staff member**:
+A person who has their own login to Alzar. Every **Staff member** can do everything in the app, and every change records the **Staff member** who made it.
+_Avoid_: User, account, admin, device
+
+**Change log**:
+The full record of every change to a **Product**, **Customer**, **Order**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when.
+_Avoid_: Audit trail, activity feed, history
+
+## Deleting
+
+**Delete**:
+Hiding a **Product**, **Customer**, or **Order** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted **Order** does not count in revenue, and deleting a **Customer** or a **Product** also deletes all of its **Orders**.
+_Avoid_: Remove, archive, soft delete
+
+**Restore**:
+Undoing a **Delete** within 30 days, which brings back the item together with the **Orders** that the **Delete** took with it.
+_Avoid_: Undelete, recover
+
+**Wipe**:
+The permanent removal of a deleted item, its deleted **Orders**, and their lines in the **Change log**, 30 days after the **Delete**.
+_Avoid_: Purge, hard delete
