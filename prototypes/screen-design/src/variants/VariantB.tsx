@@ -205,9 +205,8 @@ export function OrderSheet({ product, store, onClose, onLogged }: { product: Pro
         <div className="flex items-start gap-3 px-4 pb-4 pt-3">
           <div className="min-w-0 flex-1">
             <div className="text-2xl font-bold leading-tight">{product.name}</div>
-            <div className="mt-1 text-slate-600 tabular-nums">
-              {peso(product.price)} each{type === 'delivery' && ` + ${peso(store.deliveryFee)} delivery`}
-            </div>
+            <div className="mt-1 text-2xl leading-tight text-slate-600 tabular-nums">{peso(product.price)} each</div>
+            {type === 'delivery' && <div className="mt-1 text-slate-600 tabular-nums">+ {peso(store.deliveryFee)} delivery fee</div>}
           </div>
           <button className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100" onClick={onClose} aria-label="Close">
             <Icon name="close" className="h-5 w-5" />
