@@ -1,6 +1,6 @@
 // PROTOTYPE: three variants of the Products tab inside the approved D frame, switchable with ?variant=PA|PB|PC.
 // Question: how do staff see the price list, add a product, change a price, and delete a product?
-// PA: list, a tap on a row opens an edit sheet.
+// PA (chosen): list with edit and delete icons on each row. Edit opens a sheet. Delete asks first.
 // PB: one card per product with today's sales and visible Edit and Delete buttons. Edit opens a full page. New product is the last card.
 // PC: compact price list with an Edit mode that turns every row into fields at once.
 // All follow docs/design-principles.md. The delete dialog is shared, because the rule it shows is the same.
@@ -150,6 +150,7 @@ function ConfirmDelete({ product, store, onCancel, onDeleted }: { product: Produ
 
 function ProductsA({ store, toast }: Props) {
   const [editing, setEditing] = useState<Product | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Product | null>(null)
   return (
     <div className="space-y-4">
       <button onClick={() => setEditing('new')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-bold text-white active:bg-brand-dark">
@@ -158,15 +159,21 @@ function ProductsA({ store, toast }: Props) {
       </button>
       <ul className="divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
         {store.products.map((p) => (
-          <li key={p.id}>
-            <button onClick={() => setEditing(p)} className="flex w-full items-center gap-3 py-3 text-left active:bg-brand-soft">
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="font-semibold leading-snug">{p.name}</div>
-                <div className="text-sm text-slate-600">{lastChanged(p)}</div>
-              </div>
+          <li key={p.id} className="flex items-center gap-2 py-3">
+            {/* The name, price, and changed line also open the edit sheet, for a bigger target. */}
+            <button onClick={() => setEditing(p)} className="min-w-0 flex-1 space-y-1 text-left">
+              <div className="font-semibold leading-snug">{p.name}</div>
               <div className="font-bold tabular-nums">{peso(p.price)}</div>
-              <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-500" />
+              <div className="text-sm text-slate-600">{lastChanged(p)}</div>
             </button>
+            <div className="-mr-2 flex shrink-0">
+              <button className="grid h-11 w-11 place-items-center rounded-full text-brand active:bg-brand-soft" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}>
+                <Icon name="pencil" className="h-5 w-5" />
+              </button>
+              <button className="grid h-11 w-11 place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-danger" aria-label={`Delete ${p.name}`} onClick={() => setDeleting(p)}>
+                <Icon name="trash" className="h-5 w-5" />
+              </button>
+            </div>
           </li>
         ))}
       </ul>
@@ -178,6 +185,17 @@ function ProductsA({ store, toast }: Props) {
           onDone={(m) => {
             setEditing(null)
             toast(m)
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDelete
+          product={deleting}
+          store={store}
+          onCancel={() => setDeleting(null)}
+          onDeleted={() => {
+            toast(`Deleted ${deleting.name}`)
+            setDeleting(null)
           }}
         />
       )}
