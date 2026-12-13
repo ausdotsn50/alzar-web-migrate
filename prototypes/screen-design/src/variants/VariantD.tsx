@@ -10,6 +10,8 @@
 // - Header on Register: "Hi, <Staff member>" and what to do. Other tabs: tab name and what it holds.
 // - Sync status in the header is one word. When offline, a strip under the header says what waits to sync.
 // - Screen text writes "order", "customer" and "product" in lowercase and uses | as a separator, never a middle dot.
+// - Section headings in capitals (16 px, wide letter spacing). Hour headings sit on a thin line, flush with the cards.
+// - Revenue card: order and unit counts on its right, so the card has no empty side.
 // - No Top Customer on Today: it did not fit with the other figures. The Customers screen can show it later.
 import { useState, type ReactNode } from 'react'
 import { CUSTOMERS, PRODUCTS, STAFF, customerOf, longDay, peso, productOf, time, type Order, type Product, type Store } from '../data'
@@ -167,9 +169,10 @@ const hourFmt = new Intl.DateTimeFormat('en-US', {
 
 type Filter = 'all' | 'walk-in' | 'delivery'
 
-/** 18 px section heading. The gap under it is 12 px everywhere. */
+/** 16 px all-caps section heading. The gap under it is 12 px everywhere. */
 function SectionHeading({ children }: { children: ReactNode }) {
-  return <h2 className="text-lg font-bold text-brand-dark">{children}</h2>
+  // The text stays in sentence case in the code, so screen readers read it as words. CSS shows it in capitals.
+  return <h2 className="text-base font-bold uppercase tracking-wider text-brand-dark">{children}</h2>
 }
 
 /** The one row pattern on Today: name, a detail line, a bold amount on the right. */
@@ -220,11 +223,14 @@ function Today({ store }: { store: Store }) {
   return (
     <div className="space-y-8">
       <section className="space-y-2">
-        <div className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
-          <div className="text-sm text-white/90">Revenue today</div>
-          <div className="mt-1 text-4xl font-bold tabular-nums">{peso(summary.revenue)}</div>
-          <div className="mt-1 text-sm text-white/90">
-            {plural(orders.length, 'order')} | {units} units
+        <div className="flex items-end gap-4 rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm text-white/90">Revenue today</div>
+            <div className="mt-1 text-4xl font-bold tabular-nums">{peso(summary.revenue)}</div>
+          </div>
+          <div className="shrink-0 space-y-1 border-l border-white/25 pl-4">
+            <Count n={orders.length} label={orders.length === 1 ? 'order' : 'orders'} />
+            <Count n={units} label={units === 1 ? 'unit' : 'units'} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -264,7 +270,10 @@ function Today({ store }: { store: Store }) {
         <div className="space-y-4">
           {groups.map((g) => (
             <div key={g.hour} className="space-y-2">
-              <h3 className="px-1 text-sm font-semibold text-slate-600">{g.hour}</h3>
+              <div className="flex items-center gap-3">
+                <h3 className="text-sm font-semibold text-slate-600">{g.hour}</h3>
+                <div className="h-px flex-1 bg-slate-300" />
+              </div>
               <ul className="space-y-2">
                 {g.list.map((o) => (
                   <OrderCard key={o.id} order={o} onDelete={store.deleteOrder} />
@@ -274,6 +283,15 @@ function Today({ store }: { store: Store }) {
           ))}
         </div>
       </section>
+    </div>
+  )
+}
+
+/** A count beside the Revenue number: the number in bold, its label after it. */
+function Count({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="tabular-nums">
+      <span className="text-xl font-bold">{n}</span> <span className="text-sm text-white/90">{label}</span>
     </div>
   )
 }
