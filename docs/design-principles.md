@@ -9,7 +9,8 @@ Every new or changed screen follows these rules. Every screen also needs the own
 | Role | Size and weight | Use |
 |---|---|---|
 | Main number | 36 px, bold | One per screen only, for example Revenue today |
-| Title | 20 px, bold | Header title and sheet title |
+| Sheet title | 24 px, bold | The product name at the top of the Log order sheet, so staff can read it before they log |
+| Title | 20 px, bold | Header title |
 | Section heading | 18 px, bold, sentence case | For example "By Product" and "Orders" |
 | Body | 16 px, regular or semibold | Names, products, amounts |
 | Secondary | 14 px, regular, gray | Quantity and product, time, who logged the Order |
