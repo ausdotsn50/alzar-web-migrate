@@ -3,6 +3,7 @@
 // CA: search and an A to Z list with edit and delete icons on each row, like Products.
 // CB: search and a list that shows each customer's last order. A tap opens a customer page with their orders.
 // CC: search, recent customers first, then everyone A to Z under letter headings. A tap opens the edit sheet.
+// The owner chose CA. Delete lives only on the row's trash icon, so the edit sheet has no Delete button.
 // All follow docs/design-principles.md. The edit sheet and the delete dialog are shared.
 import { useEffect, useState, type ReactNode } from 'react'
 import { businessDay, peso, productOf, time, whenText, type Customer, type Order, type Store } from '../data'
@@ -116,13 +117,11 @@ export function CustomerSheet({
   store,
   onClose,
   onDone,
-  onDelete,
 }: {
   customer?: Customer
   store: Store
   onClose: () => void
   onDone: (m: string) => void
-  onDelete?: () => void
 }) {
   useLockScroll()
   const [name, setName] = useState(customer?.name ?? '')
@@ -170,12 +169,6 @@ export function CustomerSheet({
               onChange={(e) => setAddress(e.target.value.replace(/\n/g, ' ').slice(0, 120))}
             />
           </label>
-          {customer && onDelete && (
-            <button className="flex h-12 items-center gap-2 font-semibold text-danger" onClick={onDelete}>
-              <Icon name="trash" className="h-5 w-5" />
-              Delete this customer
-            </button>
-          )}
         </div>
         <div className="border-t border-slate-100 px-4 py-3">
           <button
@@ -247,7 +240,6 @@ function useCustomerActions(store: Store, toast: (m: string) => void) {
             setEditing(null)
             toast(m)
           }}
-          onDelete={editing === 'new' ? undefined : () => setDeleting(editing)}
         />
       )}
       {deleting && (

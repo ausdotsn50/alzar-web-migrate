@@ -206,7 +206,6 @@ function ProductsA({ store, toast }: Props) {
 export function EditSheet({ product, store, onClose, onDone }: { product?: Product; store: Store; onClose: () => void; onDone: (m: string) => void }) {
   useLockScroll()
   const { draft, missing, fields } = useProductForm(product)
-  const [confirming, setConfirming] = useState(false)
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
@@ -223,12 +222,6 @@ export function EditSheet({ product, store, onClose, onDone }: { product?: Produ
         </div>
         <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
           {fields}
-          {product && (
-            <button className="flex h-12 items-center gap-2 font-semibold text-danger" onClick={() => setConfirming(true)}>
-              <Icon name="trash" className="h-5 w-5" />
-              Delete this product
-            </button>
-          )}
         </div>
         <div className="border-t border-slate-100 px-4 py-3">
           <SaveButton
@@ -241,7 +234,6 @@ export function EditSheet({ product, store, onClose, onDone }: { product?: Produ
           />
         </div>
       </div>
-      {confirming && product && <ConfirmDelete product={product} store={store} onCancel={() => setConfirming(false)} onDeleted={() => onDone(`Deleted ${product.name}`)} />}
     </div>
   )
 }

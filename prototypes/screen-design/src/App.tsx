@@ -10,12 +10,11 @@ import { VariantD1 } from './variants/VariantD1'
 import { VariantD2 } from './variants/VariantD2'
 import { VariantD3 } from './variants/VariantD3'
 
-// The switcher shows only the open question: the Customers tab inside D.
-// Older keys (A, B, C, D, D1, D2, D3, E, PA, PB, PC) still open by URL.
+// No open question now. The bar shows the current D (Customers CA chosen) and the first approved D.
+// Older keys (A, B, C, D1, D2, E, PA, PB, PC, CA, CB, CC) still open by URL.
 const VARIANTS = [
-  { key: 'CA', name: 'Customers: list + icons' },
-  { key: 'CB', name: 'Customers: customer page' },
-  { key: 'CC', name: 'Customers: recent + A to Z' },
+  { key: 'D', name: 'Current' },
+  { key: 'D3', name: 'First approved D' },
 ]
 
 const OLD_VARIANTS = [
@@ -28,7 +27,7 @@ const OLD_VARIANTS = [
   { key: 'E', name: 'Register + summary card' },
 ]
 
-const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'CA'
+const readVariant = () => new URLSearchParams(location.search).get('variant')?.toUpperCase() ?? 'D'
 
 export default function App() {
   const store = useStore()
