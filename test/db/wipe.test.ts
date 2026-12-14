@@ -1,0 +1,131 @@
+import { randomInt, randomUUID } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { asOwner, newStaffMember, type TestStaff } from './helpers'
+
+// Ticket #34: the Wipe. Thirty days after a Delete, the server removes the deleted item, its deleted Orders, and their
+// Change log lines for good, and nothing else. Each test deletes things on dates of its own, long ago, and runs the
+// Wipe as of a date just past them, so it touches no other test's records.
+
+const DAY = 86_400_000
+const MINUTE = 60_000
+
+/** A Delete date of its own in the past century, and the moment exactly 30 days after it. */
+function dates() {
+  const deleted = Date.UTC(1950 + randomInt(50), randomInt(12), 1 + randomInt(28))
+  return { deleted, line: deleted + 30 * DAY, at: (ms: number) => new Date(ms).toISOString() }
+}
+
+async function newProduct(staff: TestStaff): Promise<string> {
+  const id = randomUUID()
+  const { error } = await staff.client.from('products').insert({ id, name: 'Round gallon refill', base_price_centavos: 2800 })
+  if (error) throw error
+  return id
+}
+
+async function newCustomer(staff: TestStaff): Promise<string> {
+  const id = randomUUID()
+  const { error } = await staff.client.from('customers').insert({ id, name: 'Ana Reyes', address: 'Purok 4' })
+  if (error) throw error
+  return id
+}
+
+async function logOrder(staff: TestStaff, productId: string, customerId: string | null = null): Promise<string> {
+  const id = randomUUID()
+  const { error } = await staff.client.from('orders').insert({
+    id,
+    product_id: productId,
+    customer_id: customerId,
+    type: customerId ? 'delivery' : 'walk-in',
+    quantity: 1,
+    unit_price_centavos: 2800,
+    delivery_fee_centavos: customerId ? 500 : 0,
+    total_centavos: customerId ? 3300 : 2800,
+    logged_at: '2026-12-14T01:00:00.000Z',
+  })
+  if (error) throw error
+  return id
+}
+
+async function deleteRecord(staff: TestStaff, table: string, id: string, at: string) {
+  const { error } = await staff.client.from(table).update({ deleted_at: at }).eq('id', id)
+  if (error) throw error
+}
+
+async function wipe(asOf: string) {
+  const { error } = await asOwner().rpc('wipe', { as_of: asOf })
+  if (error) throw error
+}
+
+/** Which of these records are still on the server, deleted or not, as the owner sees them. */
+async function kept(table: string, ids: string[]): Promise<string[]> {
+  const { data, error } = await asOwner().from(table).select('id').in('id', ids)
+  if (error) throw error
+  return data.map((r) => r.id).sort()
+}
+
+async function linesAbout(ids: string[]): Promise<string[]> {
+  const { data, error } = await asOwner().from('change_log').select('record_id').in('record_id', ids)
+  if (error) throw error
+  return [...new Set(data.map((l) => l.record_id))].sort()
+}
+
+describe('Wipe', () => {
+  it('removes a Product deleted more than 30 days ago, with its deleted Orders and their Change log lines', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, line, at } = dates()
+    const productId = await newProduct(mara)
+    const deletedAlone = await logOrder(mara, productId)
+    const taken = await logOrder(mara, productId)
+    await deleteRecord(mara, 'orders', deletedAlone, at(deleted + 20 * DAY))
+    await deleteRecord(mara, 'products', productId, at(deleted))
+
+    await wipe(at(line + MINUTE))
+
+    expect(await kept('products', [productId])).toEqual([])
+    expect(await kept('orders', [deletedAlone, taken])).toEqual([])
+    expect(await linesAbout([productId, deletedAlone, taken])).toEqual([])
+  })
+
+  it('keeps a Product deleted less than 30 days ago, with its Orders and lines', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, line, at } = dates()
+    const productId = await newProduct(mara)
+    const taken = await logOrder(mara, productId)
+    await deleteRecord(mara, 'products', productId, at(deleted))
+
+    await wipe(at(line - MINUTE))
+
+    expect(await kept('products', [productId])).toEqual([productId])
+    expect(await kept('orders', [taken])).toEqual([taken])
+    expect(await linesAbout([productId, taken])).toEqual([productId, taken].sort())
+  })
+
+  it('removes a Customer, an Order deleted alone, and an Expense past the line, and keeps the items that still exist', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, line, at } = dates()
+    const productId = await newProduct(mara)
+    const customerId = await newCustomer(mara)
+    const delivery = await logOrder(mara, productId, customerId)
+    const alone = await logOrder(mara, productId)
+    const live = await logOrder(mara, productId)
+    const expenseId = randomUUID()
+    await mara.client.from('expenses').insert({ id: expenseId, title: 'Snacks', amount_centavos: 6000, logged_at: at(deleted) })
+    await deleteRecord(mara, 'customers', customerId, at(deleted))
+    await deleteRecord(mara, 'orders', alone, at(deleted))
+    await deleteRecord(mara, 'expenses', expenseId, at(deleted))
+
+    await wipe(at(line + MINUTE))
+
+    expect(await kept('customers', [customerId])).toEqual([])
+    expect(await kept('expenses', [expenseId])).toEqual([])
+    expect(await kept('orders', [delivery, alone, live])).toEqual([live])
+    expect(await kept('products', [productId])).toEqual([productId])
+    // Lines about items that still exist stay.
+    expect(await linesAbout([productId, customerId, delivery, alone, live, expenseId])).toEqual([productId, live].sort())
+  })
+
+  it('lets only the owner run it', async () => {
+    const mara = await newStaffMember('Mara')
+    expect((await mara.client.rpc('wipe', { as_of: new Date().toISOString() })).error).not.toBeNull()
+  })
+})
