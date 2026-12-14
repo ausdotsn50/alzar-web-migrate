@@ -111,6 +111,20 @@ describe('Delete a Product or a Customer with its Orders', () => {
     expect(data).toEqual({ base_price_centavos: 3000, deleted_at: '2026-12-14T03:00:00+00:00', deleted_by: mara.id })
   })
 
+  it('accepts an edit to a deleted Customer and keeps it on the hidden record, and the Delete still wins', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const customerId = await newCustomer(mara)
+    await mara.client.from('customers').update({ deleted_at: DELETE_TIME }).eq('id', customerId)
+
+    const later = new Date(Date.now() + 60_000).toISOString()
+    const { error } = await ben.client.from('customers').update({ address: 'Purok 5', address_changed_at: later, last_changed_at: later }).eq('id', customerId)
+    expect(error).toBeNull()
+
+    const { data } = await mara.client.from('customers').select('address, deleted_at').eq('id', customerId).single()
+    expect(data).toEqual({ address: 'Purok 5', deleted_at: '2026-12-14T03:00:00+00:00' })
+  })
+
   it('keeps the first Delete when another phone deletes the same Customer later, and does not bring it back on a write', async () => {
     const mara = await newStaffMember('Mara')
     const ben = await newStaffMember('Ben')

@@ -113,6 +113,19 @@ describe('Delete a Product', () => {
   })
 })
 
+describe('Two Deletes offline', () => {
+  it('does not count an Order that already left Revenue with a deleted Customer', async () => {
+    const db = await station()
+    await openTab(db, 'Customers', { online: false })
+    await userEvent.click(within(await askToDelete('Ana Reyes')).getByRole('button', { name: 'Delete customer and 1 order' }))
+    await screen.findByText('Deleted Ana Reyes')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Products' }))
+    const question = await askToDelete('Round gallon refill')
+    expect(within(question).getByText('This also deletes its 2 orders, worth ₱84.00. They stop counting in Revenue.')).toBeInTheDocument()
+  })
+})
+
 describe('Delete a Customer', () => {
   it('asks first, naming how many Orders go with the Customer, what they are worth, and how many are from today', async () => {
     await openTab(await station(), 'Customers')
