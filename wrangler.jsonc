@@ -10,5 +10,8 @@
     "not_found_handling": "single-page-application"
   },
   // Every branch other than main builds at its own preview link.
-  "preview_urls": true
+  "preview_urls": true,
+  // Workers Builds makes each preview with `npx wrangler preview`, which needs this block.
+  // Empty: a preview uses the same assets and settings as above.
+  "previews": {}
 }

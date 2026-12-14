@@ -28,11 +28,11 @@ The tests use two seams (spec #19, "Testing Decisions").
 
 ## Deploy
 
-Cloudflare Workers Builds builds every push of this repo (ADR 0003). In the Worker's build settings, use these values:
+Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `app`, the same as in `wrangler.jsonc`. In the Worker's build settings, use these values:
 
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- Non-production branch deploy command: `npx wrangler versions upload`
+- Preview command: `npx wrangler preview`. It needs the `previews` block in `wrangler.jsonc`.
 - Build variables: the three names in `.env.example`. Use the live values for `main` and the test values for the other branches.
 
 A push to `main` goes live at `app.ausdotsn50.workers.dev`. Each other branch gets its own preview link.
