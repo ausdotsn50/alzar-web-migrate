@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { peso } from '../data/money'
 import type { OrderLine } from '../data/sales'
-import { typeLabel, useDeleteOrder } from '../data/station'
+import { typeLabel, useDeleteRecord } from '../data/station'
 import { clockTime, storedTime } from '../data/when'
 import { useSave } from '../ui/Form'
 import { Icon } from '../ui/Icon'
@@ -18,7 +18,7 @@ export const orderHeadline = (o: OrderLine) => `${o.quantity} × ${o.product_nam
  * sheet, the question with it.
  */
 export function OrderSheet({ order, staffId, onClose, onDeleted }: { order: OrderLine; staffId: string; onClose: () => void; onDeleted: (headline: string) => void }) {
-  const deleteOrder = useDeleteOrder(staffId)
+  const deleteOrder = useDeleteRecord('orders', staffId)
   const [asking, setAsking] = useState(false)
   const headline = orderHeadline(order)
   const { saving, failed, run } = useSave(
