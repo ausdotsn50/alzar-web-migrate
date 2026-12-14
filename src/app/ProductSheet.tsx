@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { parsePeso, peso, pesoField } from '../data/money'
 import { missingFromProduct, useSaveProduct, type ProductListing } from '../data/station'
 import { lastChangedSentence } from '../data/when'
-import { fieldClass, SaveButton, useSave } from '../ui/Form'
+import { fieldClass, PesoField, SaveButton, useSave } from '../ui/Form'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
 
@@ -21,8 +21,6 @@ export function ProductSheet({ product, staffId, onClose, onSaved }: { product?:
     onSaved,
   )
   const nameId = useId()
-  const priceId = useId()
-  const priceHintId = useId()
   const missing = missingFromProduct({ name, basePriceCentavos })
   // Saving with nothing changed would write a false "last changed by".
   const unchanged = product !== undefined && name.trim() === product.name && basePriceCentavos === product.base_price_centavos
@@ -49,27 +47,7 @@ export function ProductSheet({ product, staffId, onClose, onSaved }: { product?:
             className={`${fieldClass} h-12`}
           />
         </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor={priceId} className="font-semibold text-slate-600">
-            Price
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-semibold text-slate-600" aria-hidden>
-              ₱
-            </span>
-            <input
-              id={priceId}
-              inputMode="decimal"
-              aria-describedby={priceHintId}
-              value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, '').slice(0, 8))}
-              className={`${fieldClass} h-12 pl-8 tabular-nums`}
-            />
-          </div>
-          <p id={priceHintId} className="text-sm text-slate-600">
-            {priceHint(product, basePriceCentavos)}
-          </p>
-        </div>
+        <PesoField label="Price" value={price} onChange={setPrice} hint={priceHint(product, basePriceCentavos)} />
         {failed && <Notice tone="problem">The product did not save on this phone. Try again.</Notice>}
       </div>
     </Sheet>

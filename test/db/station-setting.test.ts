@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newStaffMember, signedOut } from './helpers'
 
 describe('Station setting', () => {
-  it('starts with a Delivery fee of ₱5.00 that a signed-in Staff member can read', async () => {
+  it('has one Station setting with a Delivery fee that a signed-in Staff member can read', async () => {
     const mara = await newStaffMember('Mara')
 
     const { data, error } = await mara.client.from('station_settings').select('id, delivery_fee_centavos').single()

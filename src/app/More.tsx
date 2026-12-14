@@ -16,9 +16,11 @@ export function More({ staffId }: { staffId: string }) {
   const { show, toast } = useToast()
   return (
     <div className="flex flex-col gap-8">
-      <MenuGroup title="Station">
-        {fee && <MenuRow icon="fee" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
-      </MenuGroup>
+      {fee && (
+        <MenuGroup title="Station">
+          <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />
+        </MenuGroup>
+      )}
       {sheet === 'fee' && fee && (
         <DeliveryFeeSheet
           fee={fee}
