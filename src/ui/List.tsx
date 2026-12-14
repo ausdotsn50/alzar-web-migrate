@@ -45,16 +45,12 @@ export function EmptyNote({ children }: { children: ReactNode }) {
 /** One list for items of one kind, rows split by a thin line. */
 export function ItemList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
+    <ul aria-label={label} className="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
       {children}
     </ul>
   )
 }
 
-/**
- * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
- * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
- */
 /**
  * A list row that shows an amount: a bold headline, one gray line under it, and on the right the amount over its time.
  * The right column keeps 24 px from the text. With onOpen, the whole row is a button.
@@ -80,6 +76,7 @@ export function AmountRow({ headline, detail, amount, meta, onOpen }: { headline
   return (
     <li>
       {onOpen ? (
+        // The button reaches across ItemList's 16 px side padding, so the whole row width takes the tap.
         <button type="button" onClick={onOpen} className="-mx-4 flex w-[calc(100%+2rem)] gap-6 px-4 py-3 text-left active:bg-brand-soft">
           {body}
         </button>
@@ -90,6 +87,10 @@ export function AmountRow({ headline, detail, amount, meta, onOpen }: { headline
   )
 }
 
+/**
+ * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
+ * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
+ */
 export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () => void; children: ReactNode }) {
   return (
     <li className="flex items-center gap-6 py-3">

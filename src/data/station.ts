@@ -189,11 +189,6 @@ export function missingFromOrder({ type, customerId, quantity }: Pick<NewOrder, 
 }
 
 /**
- * Logs an Order on the phone, online or offline, at its orderPrice and the phone time.
- * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
- * when the phone is online. Resolves to its total.
- */
-/**
  * Deletes one Order on the phone: it records who deleted it and when, and uploads later if the phone is offline.
  * An Order deleted already stays as it was.
  */
@@ -207,6 +202,11 @@ export function useDeleteOrder(staffId: string): (id: string) => Promise<void> {
   )
 }
 
+/**
+ * Logs an Order on the phone, online or offline, at its orderPrice and the phone time.
+ * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
+ * when the phone is online. Resolves to its total.
+ */
 export function useLogOrder(staffId: string): (order: NewOrder) => Promise<number> {
   const db = usePowerSync()
   return useCallback(

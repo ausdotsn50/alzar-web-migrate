@@ -14,7 +14,8 @@ export const orderHeadline = (o: OrderLine) => `${o.quantity} × ${o.product_nam
 
 /**
  * One of today's Orders, with the details its row leaves out, and "Delete order". An Order cannot change, so a
- * mistake is fixed by a Delete, after the app asks first, and a new Order.
+ * mistake is fixed by a Delete, after the app asks first, and a new Order. After the Delete, onDeleted closes the
+ * sheet, the question with it.
  */
 export function OrderSheet({ order, staffId, onClose, onDeleted }: { order: OrderLine; staffId: string; onClose: () => void; onDeleted: (headline: string) => void }) {
   const deleteOrder = useDeleteOrder(staffId)
@@ -60,26 +61,19 @@ export function OrderSheet({ order, staffId, onClose, onDeleted }: { order: Orde
           </div>
         ))}
       </dl>
-      {failed && (
-        <div className="mt-4">
-          <Notice tone="problem">The order did not delete on this phone. Try again.</Notice>
-        </div>
-      )}
       {asking && (
         <Question
           title="Delete this order?"
+          note="You can restore it for 30 days, from More, then Deleted items."
           confirmLabel="Delete order"
           busy={saving}
           onCancel={() => setAsking(false)}
-          onConfirm={async () => {
-            await run()
-            setAsking(false)
-          }}
+          onConfirm={run}
         >
           <p>
-            {headline}, {peso(order.total_centavos)}
+            {headline}, {peso(order.total_centavos)}. It stops counting in Revenue.
           </p>
-          <p className="text-slate-600">You can restore it for 30 days.</p>
+          {failed && <Notice tone="problem">The order did not delete on this phone. Try again.</Notice>}
         </Question>
       )}
     </Sheet>

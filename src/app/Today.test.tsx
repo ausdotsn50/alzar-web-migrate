@@ -220,8 +220,8 @@ describe('Delete an Order', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Delete order' }))
     const question = await screen.findByRole('alertdialog', { name: 'Delete this order?' })
-    expect(within(question).getByText('3 × Round gallon refill, ₱99.00')).toBeInTheDocument()
-    expect(within(question).getByText('You can restore it for 30 days.')).toBeInTheDocument()
+    expect(within(question).getByText('3 × Round gallon refill, ₱99.00. It stops counting in Revenue.')).toBeInTheDocument()
+    expect(within(question).getByText('You can restore it for 30 days, from More, then Deleted items.')).toBeInTheDocument()
 
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('Delete an Order', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Delete order' }))
     const question = await screen.findByRole('alertdialog', { name: 'Delete this order?' })
-    await userEvent.click(within(question).getByRole('button', { name: 'Delete order' }))
+    await userEvent.dblClick(within(question).getByRole('button', { name: 'Delete order' }))
 
     expect(await screen.findByText('Deleted 3 × Round gallon refill')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -243,6 +243,7 @@ describe('Delete an Order', () => {
     expect(await within(card).findByText('₱109.00')).toBeInTheDocument()
     expect(within(card).getByText('3')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Delivery' })).getByText('0 orders')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Walk-in' })).getByText('3 orders')).toBeInTheDocument()
     expect(screen.queryByText('3 × Round gallon refill')).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'By product' })).getByText('3 sold')).toBeInTheDocument()
 

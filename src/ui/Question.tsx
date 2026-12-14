@@ -1,12 +1,17 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 /**
- * A question that the app asks before a step that staff cannot simply undo, such as a Delete. It sits over the
- * screen and any sheet. Cancel has the focus, so a stray tap or Enter does not delete. Escape also cancels.
+ * The question that the app asks before a Delete: prototype D's delete question. It slides up from the bottom over
+ * the screen and any sheet. The title is 20 px bold, then the effect, then a gray note, then a big red button and
+ * Cancel. Cancel has the focus, so Enter does not delete. Escape and a tap on the dimmed part also cancel.
+ *
+ * onConfirm runs once at a time, so a fast double tap does not delete twice. While it runs (busy), nothing cancels,
+ * because the step goes ahead anyway.
  */
 export function Question({
   title,
   children,
+  note,
   confirmLabel,
   busy = false,
   onConfirm,
@@ -14,46 +19,71 @@ export function Question({
 }: {
   title: string
   children: ReactNode
+  note?: ReactNode
   confirmLabel: string
   busy?: boolean
-  onConfirm: () => void
+  onConfirm: () => Promise<void> | void
   onCancel: () => void
 }) {
   const titleId = useId()
   const bodyId = useId()
+  const running = useRef(false)
 
   useEffect(() => {
+    // Capture Escape first, so the sheet under the question stays open.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onCancel()
+        if (!busy) onCancel()
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onCancel])
+  }, [onCancel, busy])
+
+  const confirm = async () => {
+    if (running.current) return
+    running.current = true
+    try {
+      await onConfirm()
+    } finally {
+      running.current = false
+    }
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onCancel} aria-hidden />
-      <div role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId} className="relative w-full max-w-sm rounded-2xl bg-white p-4 shadow-2xl">
-        <h2 id={titleId} className="text-xl leading-tight font-bold">
-          {title}
-        </h2>
-        <div id={bodyId} className="mt-2 flex flex-col gap-1 break-words">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40" onClick={busy ? undefined : onCancel} aria-hidden />
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        className="pb-safe px-safe relative flex flex-col gap-4 rounded-t-3xl bg-white pt-6 shadow-2xl"
+      >
+        <div id={bodyId} className="flex flex-col gap-2 break-words">
+          <h2 id={titleId} className="text-xl leading-tight font-bold">
+            {title}
+          </h2>
           {children}
+          {note && <p className="text-sm text-slate-600">{note}</p>}
         </div>
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="flex flex-col gap-2 pb-4">
           <button
             type="button"
             disabled={busy}
-            onClick={onConfirm}
-            className="min-h-12 w-full rounded-xl bg-red-700 px-4 font-bold text-white active:bg-red-800 disabled:bg-slate-200 disabled:text-slate-600"
+            onClick={confirm}
+            className="min-h-14 w-full rounded-xl bg-red-700 px-4 text-lg font-bold text-white active:bg-red-800 disabled:bg-slate-200 disabled:text-slate-600"
           >
             {confirmLabel}
           </button>
-          {/* Cancel takes the focus when the question opens. */}
-          <button type="button" autoFocus onClick={onCancel} className="min-h-12 w-full rounded-xl bg-white px-4 font-bold text-slate-800 ring-1 ring-slate-300 active:bg-slate-100">
+          <button
+            type="button"
+            autoFocus
+            disabled={busy}
+            onClick={onCancel}
+            className="min-h-12 w-full rounded-xl bg-slate-100 px-4 font-semibold text-slate-700 active:bg-slate-200 disabled:text-slate-500"
+          >
             Cancel
           </button>
         </div>
