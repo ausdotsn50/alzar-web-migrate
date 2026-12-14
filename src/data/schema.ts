@@ -7,9 +7,13 @@ const staff = new Table({
   name: column.text,
 })
 
+// Each "<field>_changed_at" column is the phone time of that field's last change. The later one wins on the server (#26).
+
 const products = new Table({
   name: column.text,
+  name_changed_at: column.text,
   base_price_centavos: column.integer,
+  base_price_centavos_changed_at: column.text,
   created_by: column.text,
   created_at: column.text,
   last_changed_by: column.text,
@@ -20,7 +24,9 @@ const products = new Table({
 
 const customers = new Table({
   name: column.text,
+  name_changed_at: column.text,
   address: column.text,
+  address_changed_at: column.text,
   created_by: column.text,
   created_at: column.text,
   last_changed_by: column.text,
@@ -32,6 +38,7 @@ const customers = new Table({
 /** One row, id 'station': the settings every phone shares. */
 const station_settings = new Table({
   delivery_fee_centavos: column.integer,
+  delivery_fee_centavos_changed_at: column.text,
   last_changed_by: column.text,
   last_changed_at: column.text,
   /** The oldest app version that may run (#39). */

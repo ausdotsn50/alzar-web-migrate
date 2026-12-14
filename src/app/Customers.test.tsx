@@ -137,6 +137,8 @@ describe('New customer', () => {
       created_at: NOW.toISOString(),
       last_changed_by: MARA,
       last_changed_at: NOW.toISOString(),
+      name_changed_at: NOW.toISOString(),
+      address_changed_at: NOW.toISOString(),
     })
   })
 
@@ -222,7 +224,7 @@ describe('Edit customer', () => {
     const [op] = queued!.crud
     expect(op.table).toBe('customers')
     expect(op.id).toBe(ANA)
-    expect(op.opData).toEqual({ address: 'Purok 5, near the school', last_changed_by: MARA, last_changed_at: NOW.toISOString() })
+    expect(op.opData).toEqual({ address: 'Purok 5, near the school', address_changed_at: NOW.toISOString(), last_changed_by: MARA, last_changed_at: NOW.toISOString() })
     const list = await screen.findByRole('list', { name: 'Customers' })
     expect(await within(list).findByText('Purok 5, near the school')).toBeInTheDocument()
     expect(within(list).getByText('last changed by Mara today at 10:00 AM')).toBeInTheDocument()

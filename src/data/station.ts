@@ -41,6 +41,20 @@ export function useCustomers(): Customer[] {
   return data
 }
 
+/**
+ * The SET part of an edit for some fields, with their values: each field whose value changes also gets `now` as its
+ * "<field>_changed_at", so the later change wins per field on the server (#26). A field that stays the same keeps its time.
+ */
+function setFieldsWithChangeTimes(fields: Record<string, string | number | null>, now: string): { sql: string; params: (string | number | null)[] } {
+  const parts: string[] = []
+  const params: (string | number | null)[] = []
+  for (const [field, value] of Object.entries(fields)) {
+    parts.push(`${field}_changed_at = CASE WHEN ${field} IS ? THEN ${field}_changed_at ELSE ? END, ${field} = ?`)
+    params.push(value, now, value)
+  }
+  return { sql: parts.join(', '), params }
+}
+
 export type CustomerDraft = { name: string; address: string }
 
 /** A Customer needs a name and an address. Says what is missing first, or null when nothing is. */
@@ -65,13 +79,14 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
       const address = draft.address.trim()
       const now = new Date().toISOString()
       if (id) {
-        await db.execute('UPDATE customers SET name = ?, address = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [name, address, staffId, now, id])
+        const set = setFieldsWithChangeTimes({ name, address }, now)
+        await db.execute(`UPDATE customers SET ${set.sql}, last_changed_by = ?, last_changed_at = ? WHERE id = ?`, [...set.params, staffId, now, id])
       } else {
         // uuid() makes the ID on the phone, so two offline phones never make the same one.
         await db.execute(
-          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
-          [name, address, staffId, now, staffId, now],
+          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [name, address, staffId, now, staffId, now, now, now],
         )
       }
       return name
@@ -104,19 +119,14 @@ export function useSaveProduct(staffId: string): (product: ProductDraft & { id?:
       const name = draft.name.trim()
       const now = new Date().toISOString()
       if (id) {
-        await db.execute('UPDATE products SET name = ?, base_price_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [
-          name,
-          draft.basePriceCentavos,
-          staffId,
-          now,
-          id,
-        ])
+        const set = setFieldsWithChangeTimes({ name, base_price_centavos: draft.basePriceCentavos }, now)
+        await db.execute(`UPDATE products SET ${set.sql}, last_changed_by = ?, last_changed_at = ? WHERE id = ?`, [...set.params, staffId, now, id])
       } else {
         // uuid() makes the ID on the phone, so two offline phones never make the same one.
         await db.execute(
-          `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
-          [name, draft.basePriceCentavos, staffId, now, staffId, now],
+          `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, base_price_centavos_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [name, draft.basePriceCentavos, staffId, now, staffId, now, now, now],
         )
       }
       return name
@@ -230,11 +240,9 @@ export function useSetDeliveryFee(staffId: string): (centavos: number) => Promis
   return useCallback(
     async (centavos) => {
       if (!isValidDeliveryFee(centavos)) throw new Error('Enter a fee')
-      await db.execute("UPDATE station_settings SET delivery_fee_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = 'station'", [
-        centavos,
-        staffId,
-        new Date().toISOString(),
-      ])
+      const now = new Date().toISOString()
+      const set = setFieldsWithChangeTimes({ delivery_fee_centavos: centavos }, now)
+      await db.execute(`UPDATE station_settings SET ${set.sql}, last_changed_by = ?, last_changed_at = ? WHERE id = 'station'`, [...set.params, staffId, now])
     },
     [db, staffId],
   )
