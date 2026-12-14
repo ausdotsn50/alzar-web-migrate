@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react'
+import { Icon } from './Icon'
+
+// The parts of a tab that lists saved items, such as Products and Customers (variants PA and CA):
+// a New button and a search above one A to Z list with an edit icon on each row.
+
+/** The full-width button that opens the New sheet, for example "New customer". */
+export function NewButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-bold text-white active:bg-brand-dark">
+      <Icon name="plus" className="h-5 w-5" />
+      {label}
+    </button>
+  )
+}
+
+/** A search field. The placeholder is also its name for screen readers. */
+export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="relative block">
+      <span className="sr-only">{label}</span>
+      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-slate-600" />
+      <input
+        type="search"
+        placeholder={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-12 w-full rounded-xl border-2 border-brand-line bg-white pr-3 pl-10 outline-none placeholder:text-slate-500 focus:border-brand"
+      />
+    </label>
+  )
+}
+
+/** A search matches a part of any of the texts, in any case. */
+export function matchesSearch(query: string, ...texts: string[]): boolean {
+  return texts.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+}
+
+/** The line in place of the list when it is empty or nothing matches. */
+export function EmptyNote({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl bg-white p-4 break-words text-slate-600 ring-1 ring-slate-200">{children}</p>
+}
+
+/** One list for items of one kind, rows split by a thin line. */
+export function ItemList({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <ul aria-label={label} className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
+      {children}
+    </ul>
+  )
+}
+
+/**
+ * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
+ * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
+ */
+export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () => void; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-6 py-3">
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
+        <span className="font-semibold leading-snug break-words">{name}</span>
+        {children}
+      </button>
+      <button type="button" aria-label={`Edit ${name}`} onClick={onEdit} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-brand active:bg-brand-soft">
+        <Icon name="pencil" className="h-5 w-5" />
+      </button>
+    </li>
+  )
+}

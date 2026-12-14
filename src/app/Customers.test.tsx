@@ -2,15 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
+import { BEN, listedNames, MARA, NOW, UUID } from '../test/screens'
 import { Tabs } from './Tabs'
 
-const MARA = '6f0d7c1e-3a52-4f4b-9a37-0c3f6d1b2a10'
-const BEN = '6f0d7c1e-3a52-4f4b-9a37-0c3f6d1b2a11'
 const ANA = '1c2d3e4f-0000-4000-8000-000000000001'
 const CARLO = '1c2d3e4f-0000-4000-8000-000000000002'
 
-// Monday 14 December 2026, 10:00 AM in Manila.
-const NOW = new Date('2026-12-14T02:00:00.000Z')
 
 type SavedCustomer = { id: string; name: string; address: string; changedBy?: string; changedAt?: string }
 
@@ -37,11 +34,6 @@ async function openCustomers(db: Awaited<ReturnType<typeof station>>) {
 
 function rows() {
   return within(screen.getByRole('list', { name: 'Customers' })).getAllByRole('listitem')
-}
-
-/** The names in the list, in order, read from each row's edit button. */
-function listedNames() {
-  return screen.getAllByRole('button', { name: /^Edit / }).map((b) => b.getAttribute('aria-label')!.replace(/^Edit /, ''))
 }
 
 afterEach(() => {
@@ -101,7 +93,6 @@ describe('Customers tab', () => {
   })
 })
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 /** Opens the New customer sheet from the Customers tab. */
 async function openNewCustomer(db: Awaited<ReturnType<typeof station>>) {

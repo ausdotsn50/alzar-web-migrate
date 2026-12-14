@@ -1,25 +1,34 @@
 // The one module through which screens read and write the phone's local copy of the Station's data.
 import { usePowerSync, useQuery } from '@powersync/react'
 import { useCallback } from 'react'
+import { MAX_PESO_CENTAVOS } from './money'
 
 export type Product = { id: string; name: string; base_price_centavos: number }
 
-/** Products that are not deleted, A to Z. A Product deleted on this phone leaves at once, before it syncs. */
-export function useProducts(): Product[] {
-  const { data } = useQuery<Product>(
-    'SELECT id, name, base_price_centavos FROM products WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE',
-  )
-  return data
-}
-
-export type Customer = {
-  id: string
-  name: string
-  address: string
+/** Who last changed a saved item and when, as the phone's copy holds it. */
+export type LastChange = {
   last_changed_at: string | null
   /** The name of the Staff member who last changed it, or null until the names have synced. */
   last_changed_by_name: string | null
 }
+
+export type ProductListing = Product & LastChange
+
+/**
+ * Products that are not deleted, A to Z, with who last changed each one. A Product deleted on this phone leaves at once,
+ * before it syncs. It reads only the phone's copy, so it works offline.
+ */
+export function useProducts(): ProductListing[] {
+  const { data } = useQuery<ProductListing>(
+    `SELECT p.id, p.name, p.base_price_centavos, p.last_changed_at, s.name AS last_changed_by_name
+     FROM products p LEFT JOIN staff s ON s.id = p.last_changed_by
+     WHERE p.deleted_at IS NULL
+     ORDER BY p.name COLLATE NOCASE`,
+  )
+  return data
+}
+
+export type Customer = { id: string; name: string; address: string } & LastChange
 
 /** Customers that are not deleted, A to Z, with who last changed each one. It reads only the phone's copy, so it works offline. */
 export function useCustomers(): Customer[] {
@@ -63,6 +72,51 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
           `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at)
            VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
           [name, address, staffId, now, staffId, now],
+        )
+      }
+      return name
+    },
+    [db, staffId],
+  )
+}
+
+export type ProductDraft = { name: string; basePriceCentavos: number | null }
+
+/** A Product needs a name and a base price from ₱0.01 to ₱99,999.99. Says what is missing first, or null when nothing is. */
+export function missingFromProduct({ name, basePriceCentavos: c }: ProductDraft): 'Enter a name' | 'Enter a price' | null {
+  if (!name.trim()) return 'Enter a name'
+  if (c === null || !Number.isInteger(c) || c <= 0 || c > MAX_PESO_CENTAVOS) return 'Enter a price'
+  return null
+}
+
+/**
+ * Adds a Product (no id) or changes one (with its id) on the phone, online or offline, at the phone time.
+ * A new base price applies only to Orders logged after it: each Order keeps the unit price it saved.
+ * The phone writes the Staff member as "created by" and "last changed by" so the row shows it offline.
+ * The server sets both from the login when the change uploads. Resolves to the saved name.
+ */
+export function useSaveProduct(staffId: string): (product: ProductDraft & { id?: string }) => Promise<string> {
+  const db = usePowerSync()
+  return useCallback(
+    async ({ id, ...draft }) => {
+      const missing = missingFromProduct(draft)
+      if (missing) throw new Error(missing)
+      const name = draft.name.trim()
+      const now = new Date().toISOString()
+      if (id) {
+        await db.execute('UPDATE products SET name = ?, base_price_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [
+          name,
+          draft.basePriceCentavos,
+          staffId,
+          now,
+          id,
+        ])
+      } else {
+        // uuid() makes the ID on the phone, so two offline phones never make the same one.
+        await db.execute(
+          `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
+          [name, draft.basePriceCentavos, staffId, now, staffId, now],
         )
       }
       return name
