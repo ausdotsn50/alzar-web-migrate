@@ -6,7 +6,11 @@ import './index.css'
 const Installed = lazy(() => import('./app/Installed'))
 
 function Gate({ children }: { children: ReactNode }) {
-  return <InstallGate browser={useThisBrowser()}>{children}</InstallGate>
+  return (
+    <InstallGate browser={useThisBrowser()} movedTo={import.meta.env.VITE_MOVED_TO}>
+      {children}
+    </InstallGate>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(

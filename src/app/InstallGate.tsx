@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { FullScreen, ScreenTitle } from '../ui/Screen'
+import { Moved } from './Moved'
 import { SectionHeading } from '../ui/Section'
 
 /** What the gate needs to know about the browser. */
@@ -68,9 +69,11 @@ function opened({ installed, userAgent, touchPoints, skip }: Browser): Opened {
  * Alzar runs only as an installed app (ticket #16). In a browser tab it shows only "Install Alzar", with the steps for
  * that phone, so no Order lands in a tab that can lose its data. The app behind it, `children`, does not load in a tab.
  */
-export function InstallGate({ browser, children }: { browser: Browser; children: ReactNode }) {
+export function InstallGate({ browser, movedTo, children }: { browser: Browser; movedTo?: string | null; children: ReactNode }) {
   const where = opened(browser)
   if (where.kind === 'app') return children
+  // At an old address, a tab must not install the old app.
+  if (movedTo) return <Moved movedTo={movedTo} />
   return (
     <FullScreen>
       <div className="flex flex-col gap-8">
