@@ -7,7 +7,7 @@ create table public.expenses (
   id uuid primary key,
   title text not null check (length(btrim(title)) between 1 and 60),
   amount_centavos bigint not null check (amount_centavos > 0 and amount_centavos <= 9999999),
-  logged_by uuid references auth.users (id),
+  logged_by uuid not null references auth.users (id),
   logged_at timestamptz not null,
   deleted_by uuid references auth.users (id),
   deleted_at timestamptz

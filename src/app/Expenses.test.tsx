@@ -118,6 +118,13 @@ describe('Log expense', () => {
     expect(within(sheet).getByLabelText('Amount')).toHaveFocus()
   })
 
+  it('keeps a title to 60 letters, the most the server takes', async () => {
+    const sheet = await openLog(await station([]))
+
+    await userEvent.type(within(sheet).getByLabelText('What was it for?'), 'x'.repeat(70))
+    expect(within(sheet).getByLabelText('What was it for?')).toHaveValue('x'.repeat(60))
+  })
+
   it('offers at most six titles', async () => {
     const titles = ['Ice', 'Tape', 'Soap', 'Caps', 'Seals', 'Labels', 'Fuel', 'Rent']
     const sheet = await openLog(await station(titles.map((title, i) => ({ title, centavos: 1000, at: `2026-12-1${i % 3}T01:0${i}:00.000Z` }))))
@@ -163,7 +170,7 @@ describe('One Expense', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Delete expense' }))
     const question = await screen.findByRole('alertdialog', { name: 'Delete this expense?' })
-    expect(within(question).getByText('Electricity, ₱150.00. It stops counting in Net income.')).toBeInTheDocument()
+    expect(within(question).getByText('Electricity, ₱150.00.')).toBeInTheDocument()
     expect(within(question).getByText('You can restore it for 30 days, from More, then Deleted items.')).toBeInTheDocument()
     await userEvent.click(within(question).getByRole('button', { name: 'Delete expense' }))
 

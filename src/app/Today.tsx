@@ -18,8 +18,8 @@ type Filter = 'all' | OrderType
 const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, ...ORDER_TYPES.map((t) => ({ key: t.type, label: t.label }))]
 
 /**
- * The Today tab, Sales view: variant D on the prototype branch (card revision). The Business day runs from
- * midnight to midnight in Manila, by the phone time at which each Order was logged.
+ * The Today tab: a Sales and Expenses switch (variant EC, ticket #18) over the Sales view (variant D, card revision)
+ * or the Expenses view. The Business day runs from midnight to midnight in Manila, by the phone time of logging.
  */
 export function Today({ staffId }: { staffId: string }) {
   const day = useToday()

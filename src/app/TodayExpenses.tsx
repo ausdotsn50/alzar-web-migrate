@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ExpenseLine } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
 import { useDeleteRecord } from '../data/station'
-import { clockTime, storedTime } from '../data/when'
+import { clockTime, loggedText, storedTime } from '../data/when'
 import { AmountRow, EmptyNote, ItemList, NewButton } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
 import { FixedRecordSheet } from './FixedRecordSheet'
@@ -69,8 +69,7 @@ export function TodayExpenses({ expenses, revenueCentavos, staffId, onDone }: { 
           kind="expense"
           title={open.title}
           amountCentavos={open.amount_centavos}
-          details={[['Logged', `${clockTime(storedTime(open.logged_at))}${open.logged_by_name ? ` by ${open.logged_by_name}` : ''}`]]}
-          effect="It stops counting in Net income."
+          details={[['Logged', loggedText(open.logged_at, open.logged_by_name)]]}
           onDelete={() => deleteExpense(open.id)}
           onClose={() => setOpenId(null)}
           onDeleted={() => {
