@@ -17,7 +17,7 @@ export function App() {
   const status = useStatus()
   const signIn = useMemo(() => signInWith(supabase), [])
   const server = useMemo(() => serverWith(supabase), [])
-  const account = useMemo(() => ({ changePassword: changePasswordWith(supabase), signOut: signOutWith(supabase, db) }), [])
+  const account = useMemo(() => ({ changePassword: changePasswordWith(supabase), signOut: signOutWith(supabase, db, connector) }), [])
 
   useEffect(() => watchStaffSession(supabase, setSession), [])
 
