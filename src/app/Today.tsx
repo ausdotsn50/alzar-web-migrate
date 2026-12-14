@@ -120,7 +120,6 @@ function Count({ n, word }: { n: number; word: string }) {
   )
 }
 
-
 /** Today's Orders grouped by hour, newest first, with All, Walk-in, and Delivery filters. */
 function OrdersSection({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: string) => void }) {
   const [filter, setFilter] = useState<Filter>('all')

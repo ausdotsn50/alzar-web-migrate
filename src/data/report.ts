@@ -2,7 +2,7 @@ import type { ExpenseLine } from './expenses'
 import { summarize, type OrderLine, type TypeTotal } from './sales'
 import { businessDay, storedTime } from './when'
 
-// The Sales report (ticket #14): Net income, Revenue, and Expenses for a range of Business days, from the Orders and
+// The Sales report (tickets #14 and #18, item 14): Net income, Revenue, and Expenses for a range of Business days, from the Orders and
 // Expenses on the phone.
 
 /** A range of Business days, both ends included, as "2026-12-01". */
@@ -28,9 +28,12 @@ export function addDays(day: string, n: number): string {
   return new Date(asDate(day).getTime() + n * DAY_MS).toISOString().slice(0, 10)
 }
 
+/** The longest Custom range, in days: a year, leap day included. A longer one would make the phone slow. */
+export const LONGEST_RANGE_DAYS = 366
+
 /**
  * The days of a range chip, with `today` the Business day now. A week runs Monday to Sunday, so This week and This
- * month end today. A Custom range keeps its order, and ends today at the latest.
+ * month end today. A Custom range keeps its order, ends today at the latest, and spans 366 days at most.
  */
 export function rangeOf(key: RangeKey, today: string, custom: DayRange): DayRange {
   const monday = addDays(today, -((asDate(today).getUTCDay() + 6) % 7))
@@ -50,9 +53,11 @@ export function rangeOf(key: RangeKey, today: string, custom: DayRange): DayRang
     case 'lastmonth':
       return { from: `${lastMonthEnd.slice(0, 8)}01`, to: lastMonthEnd }
     case 'custom': {
-      const to = custom.to > today ? today : custom.to
-      const from = custom.from > today ? today : custom.from
-      return from <= to ? { from, to } : { from: to, to: from }
+      const a = custom.from > today ? today : custom.from
+      const b = custom.to > today ? today : custom.to
+      const [from, to] = a <= b ? [a, b] : [b, a]
+      const earliest = addDays(to, -(LONGEST_RANGE_DAYS - 1))
+      return { from: from < earliest ? earliest : from, to }
     }
   }
 }
@@ -61,9 +66,11 @@ const shortFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: '
 const yearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
 const rowFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 
-/** "Dec 1 to Dec 14, 2026", or "Dec 14, 2026" for one day. */
+/** "Dec 1 to Dec 14, 2026", "Dec 28, 2026 to Jan 3, 2027" across a year end, or "Dec 14, 2026" for one day. */
 export function rangeText({ from, to }: DayRange): string {
-  return from === to ? yearFormat.format(asDate(from)) : `${shortFormat.format(asDate(from))} to ${yearFormat.format(asDate(to))}`
+  if (from === to) return yearFormat.format(asDate(from))
+  const start = from.slice(0, 4) === to.slice(0, 4) ? shortFormat : yearFormat
+  return `${start.format(asDate(from))} to ${yearFormat.format(asDate(to))}`
 }
 
 /** "Mon, Dec 14", the date of a By day row. */

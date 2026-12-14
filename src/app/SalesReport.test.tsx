@@ -70,8 +70,8 @@ async function openReport() {
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
   const page = screen.getByRole('dialog', { name: 'Sales report' })
-  // The figures fill in once the Orders load from the phone's copy.
-  await within(page).findByRole('list', { name: 'By product' })
+  // The figures fill in once the Orders load from the phone's copy: each check of the card waits for them.
+  await within(page).findByRole('heading', { name: 'By product' })
   return page
 }
 
@@ -135,6 +135,20 @@ describe('Sales report', () => {
     await expectCard(page, 'Net income−₱2,726.00Revenue₱124.00Expenses₱2,850.00')
   })
 
+  it('runs This week from Monday on a Sunday, and Last month across a year end', async () => {
+    vi.setSystemTime(new Date('2027-01-03T04:00:00.000Z')) // Sunday 3 January 2027, noon in Manila
+    const page = await openReport()
+
+    expect(within(page).getByText('Jan 1 to Jan 3, 2027')).toBeInTheDocument()
+    await choose(page, 'This week')
+    expect(within(page).getByText('Dec 28, 2026 to Jan 3, 2027')).toBeInTheDocument()
+    await choose(page, 'Last week')
+    expect(within(page).getByText('Dec 21 to Dec 27, 2026')).toBeInTheDocument()
+    await choose(page, 'Last month')
+    expect(within(page).getByText('Dec 1 to Dec 31, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income−₱2,607.00Revenue₱258.00Expenses₱2,865.00')
+  })
+
   it('shows one row a day in By day, and a negative day in red with a minus sign', async () => {
     const page = await openReport()
     await choose(page, 'Last week')
@@ -167,6 +181,19 @@ describe('Sales report', () => {
     expect(to).toHaveValue('2026-12-14')
     expect(within(page).getByText('Dec 12 to Dec 14, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income−₱2,756.00Revenue₱109.00Expenses₱2,865.00')
+  })
+
+  it('keeps a Custom range to 366 days, and keeps a date when its field is cleared', async () => {
+    const page = await openReport()
+    await choose(page, 'Custom')
+    fireEvent.change(within(page).getByLabelText('From'), { target: { value: '2020-01-01' } })
+
+    expect(within(page).getByText('Dec 14, 2025 to Dec 14, 2026')).toBeInTheDocument()
+    expect(within(page).getByText('A range covers 366 days at most, so it starts on Dec 14, 2025.')).toBeInTheDocument()
+    expect(within(within(page).getByRole('list', { name: 'By day' })).getAllByRole('listitem')).toHaveLength(366)
+
+    fireEvent.change(within(page).getByLabelText('To'), { target: { value: '' } })
+    expect(within(page).getByLabelText('To')).toHaveValue('2026-12-14')
   })
 
   it('says when nothing sold in the range', async () => {
