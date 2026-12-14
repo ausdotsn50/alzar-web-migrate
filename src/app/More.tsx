@@ -1,24 +1,32 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useChangeLogReader, type ChangeLine } from '../data/changeLog'
+import type { ChangeLine } from '../data/changeLog'
+import { KEPT_DAYS, type DeletedItem } from '../data/deleted'
 import { peso } from '../data/money'
+import { useServer } from '../data/server'
 import { useDeliveryFee } from '../data/station'
 import { storedTime, whenText } from '../data/when'
+import { plural } from '../data/words'
 import { MenuGroup, MenuRow } from '../ui/Menu'
 import { Page } from '../ui/Page'
 import { useToast } from '../ui/Toast'
 import { ChangeLog } from './ChangeLog'
+import { DeletedItems } from './DeletedItems'
 import { DeliveryFeeSheet } from './DeliveryFeeSheet'
 
 /**
  * The More tab: variant MA on the prototype branch, a short menu in two groups, Station and Account.
- * Later tickets add Sales report (#35), Deleted items (#33), and the Account group with Change password and
- * Sign out (#38).
+ * Later tickets add Sales report (#35) and the Account group with Change password and Sign out (#38).
+ * The Change log and Deleted items rows say something under their name only online, because both read the server.
  */
 export function More({ staffId, online }: { staffId: string; online: boolean }) {
   const fee = useDeliveryFee()
+  const server = useServer()
   const [sheet, setSheet] = useState<'fee' | null>(null)
-  const [page, setPage] = useState<'log' | null>(null)
-  const lastChange = useLastChange(online && page === null)
+  const [page, setPage] = useState<'log' | 'deleted' | null>(null)
+  // The rows read again each time the tab shows them, so they are new after a page closes.
+  const reading = online && page === null
+  const lastChange = useServerRead(reading, useCallback(() => server.readChangeLog({ kind: 'all', limit: 1 }).then((rows) => rows[0] ?? null), [server]))
+  const deleted = useServerRead(reading, server.readDeleted)
   const { show, toast } = useToast()
   const closePage = useCallback(() => setPage(null), [])
   return (
@@ -26,10 +34,16 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
       <MenuGroup title="Station">
         {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
         <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
+        <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
       </MenuGroup>
       {page === 'log' && (
         <Page title="Change log" subtitle="Every change, newest first" onBack={closePage}>
           <ChangeLog online={online} />
+        </Page>
+      )}
+      {page === 'deleted' && (
+        <Page title="Deleted items" subtitle={`Restore within ${KEPT_DAYS} days`} onBack={closePage}>
+          <DeletedItems online={online} />
         </Page>
       )}
       {sheet === 'fee' && fee && (
@@ -48,25 +62,21 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
   )
 }
 
-/**
- * The newest Change log line while `active`: undefined until it loads or when it does not, null when the log is empty.
- * It loads again each time it becomes active, so it is new after the Change log page closes.
- */
-function useLastChange(active: boolean): ChangeLine | null | undefined {
-  const read = useChangeLogReader()
-  const [last, setLast] = useState<ChangeLine | null | undefined>(undefined)
+/** The answer of one server read while `active`: undefined until it loads, or when it does not. */
+function useServerRead<T>(active: boolean, read: () => Promise<T>): T | undefined {
+  const [value, setValue] = useState<T | undefined>(undefined)
   useEffect(() => {
     if (!active) return
     let current = true
-    read({ kind: 'all', limit: 1 }).then(
-      (rows) => current && setLast(rows[0] ?? null),
-      () => current && setLast(undefined),
+    read().then(
+      (v) => current && setValue(() => v),
+      () => current && setValue(undefined),
     )
     return () => {
       current = false
     }
   }, [active, read])
-  return last
+  return value
 }
 
 /** "Last: Ben, today at 9:30 AM", or nothing until the newest line loads. */
@@ -75,4 +85,10 @@ function lastChangeText(last: ChangeLine | null | undefined): string | undefined
   if (last === null) return 'No changes yet'
   const when = whenText(storedTime(last.changed_at))
   return last.staff_name ? `Last: ${last.staff_name}, ${when}` : `Last: ${when}`
+}
+
+/** "3 items | kept 30 days", or nothing until the list loads. */
+function deletedText(items: DeletedItem[] | undefined): string | undefined {
+  if (items === undefined) return undefined
+  return items.length ? `${plural(items.length, 'item')} | kept ${KEPT_DAYS} days` : 'Nothing deleted'
 }
