@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type Ref } from 'react'
 
 // The parts that the New and Edit sheets share.
 
@@ -44,7 +44,19 @@ export function SaveButton({ label, disabled, onClick }: { label: string; disabl
  * A labelled peso field with a ₱ sign, for amounts such as a price or the Delivery fee. It keeps only digits and one
  * point, so the phone shows the number pad. The hint under it, if any, is read with the field by screen readers.
  */
-export function PesoField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+export function PesoField({
+  label,
+  value,
+  onChange,
+  hint,
+  inputRef,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  hint?: string
+  inputRef?: Ref<HTMLInputElement>
+}) {
   const fieldId = useId()
   const hintId = useId()
   return (
@@ -57,6 +69,7 @@ export function PesoField({ label, value, onChange, hint }: { label: string; val
           ₱
         </span>
         <input
+          ref={inputRef}
           id={fieldId}
           inputMode="decimal"
           aria-describedby={hint ? hintId : undefined}
