@@ -5,9 +5,12 @@ import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, sales
 import { useOrdersBetween, useToday } from '../data/sales'
 import { daysRange } from '../data/when'
 import { Chip } from '../ui/Chip'
+import { Icon } from '../ui/Icon'
 import { fieldClass } from '../ui/Form'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { Page } from '../ui/Page'
+import { canShareFile, downloadFile, shareFile } from '../ui/saveFile'
+import { Notice } from '../ui/Screen'
 import { SectionHeading } from '../ui/Section'
 import { TypeTile } from './TypeTile'
 
@@ -26,6 +29,30 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const expenses = useExpensesBetween(start, end)
   const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])
   const chips = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState(false)
+  // SheetJS is large, so the export loads in its own file when the page opens, not with the app. The tap must start
+  // the download at once, without waiting, or an iPhone may block it.
+  const [exporter, setExporter] = useState<typeof import('../data/export') | null>(null)
+  useEffect(() => {
+    import('../data/export').then(setExporter, () => setFailed(true))
+  }, [])
+  const [saved, setSaved] = useState<File | null>(null)
+  // A saved file belongs to its range. A new range needs a new export.
+  useEffect(() => {
+    setSaved(null)
+    setFailed(false)
+  }, [from, to])
+  const exportReport = () => {
+    if (!exporter) return
+    try {
+      const file = exporter.workbookFile(exporter.exportWorkbook(report, orders, expenses), exporter.exportFileName(range))
+      downloadFile(file)
+      setSaved(file)
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }
 
   // This month sits off the right edge on a small phone. Scroll the chosen chip into view.
   useEffect(() => {
@@ -34,7 +61,8 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
 
   return (
     <Page title="Sales report" subtitle={rangeText(range)} onBack={onBack}>
-      <div className="flex flex-col gap-8">
+      {/* The bottom padding keeps By day clear of the export bar. */}
+      <div className="flex flex-col gap-8 pb-40">
         <div className="flex flex-col gap-3">
           <div ref={chips} role="group" aria-label="Range" className="-mx-4 flex gap-2 overflow-x-auto px-4">
             {RANGES.map((r) => (
@@ -108,6 +136,34 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
             ))}
           </ItemList>
         </section>
+      </div>
+
+      {/* The export bar sits on top of the tab bar, which stays in view under pages from More. */}
+      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+65px)] z-30 border-t border-slate-200 bg-white">
+        <div className="px-safe flex flex-col gap-2 py-3">
+          {failed && <Notice tone="problem">The file did not save. Try again.</Notice>}
+          {saved && (
+            <div role="status" className="flex flex-col gap-2">
+              <p className="text-sm break-words text-slate-700">
+                Saved {saved.name}. On Android, open Downloads. On iPhone, open Files, then Downloads.
+              </p>
+              {canShareFile(saved) && (
+                <button type="button" onClick={() => shareFile(saved).catch(() => setFailed(true))} className="min-h-11 self-start text-sm font-semibold text-brand underline">
+                  Not there? Share the file instead
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={exportReport}
+            disabled={!exporter}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600"
+          >
+            <Icon name="download" className="h-5 w-5" />
+            Export to Excel file
+          </button>
+        </div>
       </div>
     </Page>
   )

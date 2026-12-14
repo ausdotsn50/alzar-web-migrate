@@ -17,6 +17,7 @@ const paths = {
   log: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />,
   restore: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
   report: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
+  download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
 }
 
 export type IconName = keyof typeof paths
