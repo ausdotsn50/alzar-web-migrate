@@ -85,7 +85,9 @@ describe('Customers', () => {
     expect(data).toEqual({ address: 'Purok 5', created_by: mara.id, last_changed_by: ben.id, last_changed_at: '2026-12-14T03:00:00+00:00' })
   })
 
-  it('lets an Order name a saved Customer and refuses one that names no Customer', async () => {
+  // Since the Wipe (#34), an Order that names no Customer is dropped without an error, so a long-offline phone does not
+  // block its upload queue on an Order for a wiped Customer.
+  it('lets an Order name a saved Customer and drops, without an error, one that names no Customer', async () => {
     const mara = await newStaffMember('Mara')
     const productId = randomUUID()
     await mara.client.from('products').insert({ id: productId, name: 'Round gallon refill', base_price_centavos: 2800 })
@@ -102,10 +104,13 @@ describe('Customers', () => {
       logged_at: '2026-12-14T01:23:45.678Z',
     })
 
+    const unknown = order(randomUUID())
     const { error: saved } = await mara.client.from('orders').insert(order(customerId))
-    const { error: unknown } = await mara.client.from('orders').insert(order(randomUUID()))
+    const { error: dropped } = await mara.client.from('orders').insert(unknown)
+    const { data: stored } = await mara.client.from('orders').select('id').eq('id', unknown.id)
 
     expect(saved).toBeNull()
-    expect(unknown?.code).toBe('23503')
+    expect(dropped).toBeNull()
+    expect(stored).toEqual([])
   })
 })
