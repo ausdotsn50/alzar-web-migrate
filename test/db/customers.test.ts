@@ -1,0 +1,111 @@
+import { randomUUID } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { newStaffMember, signedOut, type TestStaff } from './helpers'
+
+/** A Customer as the phone uploads it. */
+function customer(fields: Partial<Record<string, unknown>> = {}) {
+  return { id: randomUUID(), name: 'Ana Reyes', address: 'Purok 4, house with the blue gate', created_at: '2026-12-14T01:00:00.000Z', last_changed_at: '2026-12-14T01:00:00.000Z', ...fields }
+}
+
+async function addCustomer(staff: TestStaff, fields: Partial<Record<string, unknown>> = {}): Promise<string> {
+  const row = customer(fields)
+  const { error } = await staff.client.from('customers').insert(row)
+  if (error) throw error
+  return row.id
+}
+
+describe('Customers', () => {
+  it('lets a signed-in Staff member add a Customer with a phone-made ID and read it back', async () => {
+    const mara = await newStaffMember('Mara')
+    const row = customer()
+
+    const { error } = await mara.client.from('customers').insert(row)
+    expect(error).toBeNull()
+
+    const { data } = await mara.client.from('customers').select('id, name, address, created_at, deleted_at').eq('id', row.id).single()
+    expect(data).toEqual({ id: row.id, name: 'Ana Reyes', address: 'Purok 4, house with the blue gate', created_at: '2026-12-14T01:00:00+00:00', deleted_at: null })
+  })
+
+  it('refuses to read Customers without a signed-in login', async () => {
+    const { data, error } = await signedOut().from('customers').select('id')
+
+    expect(data).toBeNull()
+    expect(error?.code).toBe('42501')
+  })
+
+  it('refuses to add or change a Customer without a signed-in login', async () => {
+    const mara = await newStaffMember('Mara')
+    const id = await addCustomer(mara)
+
+    const { error: addError } = await signedOut().from('customers').insert(customer())
+    expect(addError?.code).toBe('42501')
+
+    await signedOut().from('customers').update({ name: 'Someone else' }).eq('id', id)
+    const { data } = await mara.client.from('customers').select('name').eq('id', id).single()
+    expect(data).toEqual({ name: 'Ana Reyes' })
+  })
+
+  it('refuses a Customer with a blank name or a blank address', async () => {
+    const mara = await newStaffMember('Mara')
+
+    const { error: noName } = await mara.client.from('customers').insert(customer({ name: '  ' }))
+    const { error: noAddress } = await mara.client.from('customers').insert(customer({ address: '' }))
+
+    expect(noName?.code).toBe('23514')
+    expect(noAddress?.code).toBe('23514')
+  })
+
+  it('lets two Customers share a name', async () => {
+    const mara = await newStaffMember('Mara')
+
+    await addCustomer(mara, { name: 'Ana Reyes', address: 'Purok 4' })
+    const { error } = await mara.client.from('customers').insert(customer({ name: 'Ana Reyes', address: 'Purok 1' }))
+
+    expect(error).toBeNull()
+  })
+
+  it('records the login as "created by" and "last changed by", and ignores values from the phone', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+
+    const id = await addCustomer(mara, { created_by: ben.id, last_changed_by: ben.id })
+
+    const { data } = await mara.client.from('customers').select('created_by, last_changed_by').eq('id', id).single()
+    expect(data).toEqual({ created_by: mara.id, last_changed_by: mara.id })
+  })
+
+  it('records who last changed a Customer and when on the phone, and keeps who created it', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const id = await addCustomer(mara)
+
+    await ben.client.from('customers').update({ address: 'Purok 5', last_changed_by: mara.id, last_changed_at: '2026-12-14T03:00:00.000Z', created_by: ben.id }).eq('id', id)
+
+    const { data } = await mara.client.from('customers').select('address, created_by, last_changed_by, last_changed_at').eq('id', id).single()
+    expect(data).toEqual({ address: 'Purok 5', created_by: mara.id, last_changed_by: ben.id, last_changed_at: '2026-12-14T03:00:00+00:00' })
+  })
+
+  it('lets an Order name a saved Customer and refuses one that names no Customer', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = randomUUID()
+    await mara.client.from('products').insert({ id: productId, name: 'Round gallon refill', base_price_centavos: 2800 })
+    const customerId = await addCustomer(mara)
+    const order = (customer_id: string) => ({
+      id: randomUUID(),
+      product_id: productId,
+      customer_id,
+      type: 'walk-in',
+      quantity: 1,
+      unit_price_centavos: 2800,
+      delivery_fee_centavos: 0,
+      total_centavos: 2800,
+      logged_at: '2026-12-14T01:23:45.678Z',
+    })
+
+    const { error: saved } = await mara.client.from('orders').insert(order(customerId))
+    const { error: unknown } = await mara.client.from('orders').insert(order(randomUUID()))
+
+    expect(saved).toBeNull()
+    expect(unknown?.code).toBe('23503')
+  })
+})

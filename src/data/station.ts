@@ -12,6 +12,65 @@ export function useProducts(): Product[] {
   return data
 }
 
+export type Customer = {
+  id: string
+  name: string
+  address: string
+  last_changed_at: string | null
+  /** The name of the Staff member who last changed it, or null until the names have synced. */
+  last_changed_by_name: string | null
+}
+
+/** Customers that are not deleted, A to Z, with who last changed each one. It reads only the phone's copy, so it works offline. */
+export function useCustomers(): Customer[] {
+  const { data } = useQuery<Customer>(
+    `SELECT c.id, c.name, c.address, c.last_changed_at, s.name AS last_changed_by_name
+     FROM customers c LEFT JOIN staff s ON s.id = c.last_changed_by
+     WHERE c.deleted_at IS NULL
+     ORDER BY c.name COLLATE NOCASE, c.address COLLATE NOCASE`,
+  )
+  return data
+}
+
+export type CustomerDraft = { name: string; address: string }
+
+/** A Customer needs a name and an address. Says what is missing first, or null when nothing is. */
+export function missingFromCustomer({ name, address }: CustomerDraft): 'Enter a name' | 'Enter an address' | null {
+  if (!name.trim()) return 'Enter a name'
+  if (!address.trim()) return 'Enter an address'
+  return null
+}
+
+/**
+ * Adds a Customer (no id) or changes one (with its id) on the phone, online or offline, at the phone time.
+ * The phone writes the Staff member as "created by" and "last changed by" so the row shows it offline.
+ * The server sets both from the login when the change uploads. Resolves to the saved name.
+ */
+export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { id?: string }) => Promise<string> {
+  const db = usePowerSync()
+  return useCallback(
+    async ({ id, ...draft }) => {
+      const missing = missingFromCustomer(draft)
+      if (missing) throw new Error(missing)
+      const name = draft.name.trim()
+      const address = draft.address.trim()
+      const now = new Date().toISOString()
+      if (id) {
+        await db.execute('UPDATE customers SET name = ?, address = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [name, address, staffId, now, id])
+      } else {
+        // uuid() makes the ID on the phone, so two offline phones never make the same one.
+        await db.execute(
+          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
+          [name, address, staffId, now, staffId, now],
+        )
+      }
+      return name
+    },
+    [db, staffId],
+  )
+}
+
 /** The Staff member's name for the screens, or null until it has synced. */
 export function useStaffName(staffId: string): string | null {
   const { data } = useQuery<{ name: string }>('SELECT name FROM staff WHERE id = ?', [staffId])
