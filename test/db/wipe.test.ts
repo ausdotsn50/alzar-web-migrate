@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { asOwner, newStaffMember, type TestStaff } from './helpers'
+import { asOwner, newStaffMember, signedOut, type TestStaff } from './helpers'
 
 // Ticket #34: the Wipe. Thirty days after a Delete, the server removes the deleted item, its deleted Orders, and their
-// Change log lines for good, and nothing else. Each test deletes things on dates of its own, long ago, and runs the
-// Wipe as of a date just past them, so it touches no other test's records.
+// Change log lines for good, and nothing else. Each test deletes things on dates of its own before the year 2000, and
+// runs the Wipe as of a date in that past. Other test files use dates from 2026 on, so the Wipe cannot reach their
+// records. It can reach older records of earlier tests in this file, which run one after another and check nothing later.
 
 const DAY = 86_400_000
 const MINUTE = 60_000
@@ -12,7 +13,7 @@ const MINUTE = 60_000
 /** A Delete date of its own in the past century, and the moment exactly 30 days after it. */
 function dates() {
   const deleted = Date.UTC(1950 + randomInt(50), randomInt(12), 1 + randomInt(28))
-  return { deleted, line: deleted + 30 * DAY, at: (ms: number) => new Date(ms).toISOString() }
+  return { deleted, cutoff: deleted + 30 * DAY, at: (ms: number) => new Date(ms).toISOString() }
 }
 
 async function newProduct(staff: TestStaff): Promise<string> {
@@ -46,6 +47,13 @@ async function logOrder(staff: TestStaff, productId: string, customerId: string 
   return id
 }
 
+async function newExpense(staff: TestStaff, loggedAt: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await staff.client.from('expenses').insert({ id, title: 'Snacks', amount_centavos: 6000, logged_at: loggedAt })
+  if (error) throw error
+  return id
+}
+
 async function deleteRecord(staff: TestStaff, table: string, id: string, at: string) {
   const { error } = await staff.client.from(table).update({ deleted_at: at }).eq('id', id)
   if (error) throw error
@@ -72,14 +80,14 @@ async function linesAbout(ids: string[]): Promise<string[]> {
 describe('Wipe', () => {
   it('removes a Product deleted more than 30 days ago, with its deleted Orders and their Change log lines', async () => {
     const mara = await newStaffMember('Mara')
-    const { deleted, line, at } = dates()
+    const { deleted, cutoff, at } = dates()
     const productId = await newProduct(mara)
     const deletedAlone = await logOrder(mara, productId)
     const taken = await logOrder(mara, productId)
     await deleteRecord(mara, 'orders', deletedAlone, at(deleted + 20 * DAY))
     await deleteRecord(mara, 'products', productId, at(deleted))
 
-    await wipe(at(line + MINUTE))
+    await wipe(at(cutoff + MINUTE))
 
     expect(await kept('products', [productId])).toEqual([])
     expect(await kept('orders', [deletedAlone, taken])).toEqual([])
@@ -88,12 +96,12 @@ describe('Wipe', () => {
 
   it('keeps a Product deleted less than 30 days ago, with its Orders and lines', async () => {
     const mara = await newStaffMember('Mara')
-    const { deleted, line, at } = dates()
+    const { deleted, cutoff, at } = dates()
     const productId = await newProduct(mara)
     const taken = await logOrder(mara, productId)
     await deleteRecord(mara, 'products', productId, at(deleted))
 
-    await wipe(at(line - MINUTE))
+    await wipe(at(cutoff - MINUTE))
 
     expect(await kept('products', [productId])).toEqual([productId])
     expect(await kept('orders', [taken])).toEqual([taken])
@@ -102,19 +110,18 @@ describe('Wipe', () => {
 
   it('removes a Customer, an Order deleted alone, and an Expense past the line, and keeps the items that still exist', async () => {
     const mara = await newStaffMember('Mara')
-    const { deleted, line, at } = dates()
+    const { deleted, cutoff, at } = dates()
     const productId = await newProduct(mara)
     const customerId = await newCustomer(mara)
     const delivery = await logOrder(mara, productId, customerId)
     const alone = await logOrder(mara, productId)
     const live = await logOrder(mara, productId)
-    const expenseId = randomUUID()
-    await mara.client.from('expenses').insert({ id: expenseId, title: 'Snacks', amount_centavos: 6000, logged_at: at(deleted) })
+    const expenseId = await newExpense(mara, at(deleted))
     await deleteRecord(mara, 'customers', customerId, at(deleted))
     await deleteRecord(mara, 'orders', alone, at(deleted))
     await deleteRecord(mara, 'expenses', expenseId, at(deleted))
 
-    await wipe(at(line + MINUTE))
+    await wipe(at(cutoff + MINUTE))
 
     expect(await kept('customers', [customerId])).toEqual([])
     expect(await kept('expenses', [expenseId])).toEqual([])
@@ -124,8 +131,55 @@ describe('Wipe', () => {
     expect(await linesAbout([productId, customerId, delivery, alone, live, expenseId])).toEqual([productId, live].sort())
   })
 
+  it('keeps a Customer, an Order deleted alone, and an Expense less than 30 days after their Delete', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, cutoff, at } = dates()
+    const productId = await newProduct(mara)
+    const customerId = await newCustomer(mara)
+    const delivery = await logOrder(mara, productId, customerId)
+    const alone = await logOrder(mara, productId)
+    const expenseId = await newExpense(mara, at(deleted))
+    await deleteRecord(mara, 'customers', customerId, at(deleted))
+    await deleteRecord(mara, 'orders', alone, at(deleted))
+    await deleteRecord(mara, 'expenses', expenseId, at(deleted))
+
+    await wipe(at(cutoff - MINUTE))
+
+    expect(await kept('customers', [customerId])).toEqual([customerId])
+    expect(await kept('orders', [delivery, alone])).toEqual([delivery, alone].sort())
+    expect(await kept('expenses', [expenseId])).toEqual([expenseId])
+  })
+
+  it('keeps a live Order of a Customer whose other Order went with a wiped Product', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, cutoff, at } = dates()
+    const oldProduct = await newProduct(mara)
+    const customerId = await newCustomer(mara)
+    const taken = await logOrder(mara, oldProduct, customerId)
+    const live = await logOrder(mara, await newProduct(mara), customerId)
+    await deleteRecord(mara, 'products', oldProduct, at(deleted))
+
+    await wipe(at(cutoff + MINUTE))
+
+    expect(await kept('orders', [taken, live])).toEqual([live])
+    expect(await kept('customers', [customerId])).toEqual([customerId])
+  })
+
+  it('drops, without an error, an Order that a long-offline phone logged for a wiped Product', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, cutoff, at } = dates()
+    const productId = await newProduct(mara)
+    await deleteRecord(mara, 'products', productId, at(deleted))
+    await wipe(at(cutoff + MINUTE))
+
+    const late = await logOrder(mara, productId)
+
+    expect(await kept('orders', [late])).toEqual([])
+  })
+
   it('lets only the owner run it', async () => {
     const mara = await newStaffMember('Mara')
     expect((await mara.client.rpc('wipe', { as_of: new Date().toISOString() })).error).not.toBeNull()
+    expect((await signedOut().rpc('wipe', { as_of: new Date().toISOString() })).error).not.toBeNull()
   })
 })
