@@ -43,6 +43,22 @@ export function useOrdersOfDay(day: string): OrderLine[] {
   return data
 }
 
+/** The Orders that a Delete of a Product or Customer takes with it: how many, their worth, and how many are from today. */
+export type OrdersWith = { count: number; centavos: number; today: number }
+
+/** Counts the Orders of a Product or Customer on this phone that are not deleted. Null until they load. */
+export function useOrdersWith(kind: 'product' | 'customer', id: string): OrdersWith | null {
+  const { start, end } = businessDayRange(useToday())
+  const column = kind === 'product' ? 'product_id' : 'customer_id'
+  const { data } = useQuery<OrdersWith>(
+    `SELECT COUNT(*) AS count, COALESCE(SUM(total_centavos), 0) AS centavos,
+            COALESCE(SUM(julianday(logged_at) >= julianday(?) AND julianday(logged_at) < julianday(?)), 0) AS today
+     FROM orders WHERE ${column} = ? AND deleted_at IS NULL`,
+    [start, end, id],
+  )
+  return data[0] ?? null
+}
+
 /**
  * Today's Business day, as "2026-12-14". It moves on by itself at midnight in Manila. A phone can pause timers while
  * it sleeps, so the day is also checked again each time the app comes back to the front.
