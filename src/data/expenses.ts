@@ -10,6 +10,11 @@ export type ExpenseLine = { id: string; title: string; amount_centavos: number; 
 /** The Expenses of one Business day that are not deleted, newest first. */
 export function useExpensesOfDay(day: string): ExpenseLine[] {
   const { start, end } = businessDayRange(day)
+  return useExpensesBetween(start, end)
+}
+
+/** The Expenses that are not deleted, logged from `start` up to but not including `end` (ISO times), newest first. */
+export function useExpensesBetween(start: string, end: string): ExpenseLine[] {
   const { data } = useQuery<ExpenseLine>(
     `SELECT e.id, e.title, e.amount_centavos, e.logged_at, s.name AS logged_by_name
      FROM expenses e LEFT JOIN staff s ON s.id = e.logged_by
