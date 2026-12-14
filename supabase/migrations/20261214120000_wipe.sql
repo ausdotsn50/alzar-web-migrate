@@ -2,6 +2,7 @@
 -- Change log lines for good (glossary: Wipe). Lines about items that still exist stay. It takes the current time as
 -- an input, so tests can run it with chosen dates, and pg_cron runs it once a day.
 
+-- It runs with its owner's rights, so that it can remove Change log lines, which no login may change.
 create function public.wipe(as_of timestamptz) returns integer
 language plpgsql
 security definer
@@ -51,6 +52,30 @@ begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     create extension if not exists pg_cron with schema pg_catalog;
     perform cron.schedule('wipe', '30 19 * * *', 'select public.wipe(now())');
+  else
+    raise warning 'pg_cron is not available here, so no daily Wipe is scheduled.';
   end if;
 end;
 $$;
+
+-- A phone that was offline for more than 30 days can upload an Order for a Product or Customer that the Wipe removed.
+-- That Order would have joined the Delete and gone with the Wipe. Refusing it would block that phone's upload queue
+-- for good, so the server drops it without an error.
+create function private.drop_order_for_wiped_item() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.products p where p.id = new.product_id)
+    or (new.customer_id is not null and not exists (select 1 from public.customers c where c.id = new.customer_id)) then
+    return null;
+  end if;
+  return new;
+end;
+$$;
+
+-- Named to run before the other BEFORE INSERT triggers on orders, which read the Product and Customer.
+create trigger drop_order_for_wiped_item
+before insert on public.orders
+for each row execute function private.drop_order_for_wiped_item();
