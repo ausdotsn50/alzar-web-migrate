@@ -51,7 +51,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
 
       {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
       <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
-        <OrderNotices />
+        <OrderNotices staffId={staffId} />
         {tab === 'register' && <Register staffId={staffId} onOpenToday={() => openTab('today')} />}
         {tab === 'today' && <Today staffId={staffId} />}
         {tab === 'products' && <Products staffId={staffId} />}

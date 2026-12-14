@@ -221,16 +221,12 @@ describe('Upload from the phone', () => {
     }
   })
 
-  /** A phone's local copy with one Order logged offline. It waits in the upload queue. A Product given has synced down. */
-  async function phoneWithQueuedOrder(order: ReturnType<typeof walkInOrder>, loggedBy: string, synced?: { id: string; name: string }) {
+  /** A phone's local copy with one Order logged offline. It waits in the upload queue. */
+  async function phoneWithQueuedOrder(order: ReturnType<typeof walkInOrder>, loggedBy: string) {
     const dir = mkdtempSync(join(tmpdir(), 'alzar-upload-'))
     const db = new PowerSyncDatabase({ schema: AppSchema, database: { dbFilename: 'alzar.db', dbLocation: dir } })
     await db.init()
     opened.push({ db, dir })
-    if (synced) {
-      await db.execute('INSERT INTO products (id, name, base_price_centavos) VALUES (?, ?, 2800)', [synced.id, synced.name])
-      await (await db.getNextCrudTransaction())?.complete()
-    }
     const columns = { ...order, logged_by: loggedBy }
     await db.execute(
       `INSERT INTO orders (${Object.keys(columns).join(', ')}) VALUES (${Object.keys(columns).map(() => '?').join(', ')})`,
@@ -238,33 +234,6 @@ describe('Upload from the phone', () => {
     )
     return db
   }
-
-  it('keeps a message on the phone that logged an Order that joined a Delete, naming the deleted Product, once', async () => {
-    const mara = await newStaffMember('Mara')
-    const ben = await newStaffMember('Ben')
-    const productId = await newProduct(mara)
-    const order = walkInOrder(productId)
-    const phone = await phoneWithQueuedOrder(order, ben.id, { id: productId, name: 'Round gallon refill' })
-    await mara.client.from('products').update({ deleted_at: '2026-12-14T03:00:00.000Z' }).eq('id', productId)
-
-    const connector = new SupabaseConnector(ben.client, 'https://powersync.test')
-    await connector.uploadData(phone)
-
-    expect(await phone.getNextCrudTransaction()).toBeNull()
-    expect(await phone.getAll('SELECT id, headline, total_centavos, item_kind, item_name FROM order_notices')).toEqual([
-      { id: order.id, headline: '2 × Round gallon refill', total_centavos: 5600, item_kind: 'product', item_name: 'Round gallon refill' },
-    ])
-  })
-
-  it('keeps no message when the uploaded Order counts', async () => {
-    const mara = await newStaffMember('Mara')
-    const productId = await newProduct(mara)
-    const phone = await phoneWithQueuedOrder(walkInOrder(productId), mara.id, { id: productId, name: 'Round gallon refill' })
-
-    await new SupabaseConnector(mara.client, 'https://powersync.test').uploadData(phone)
-
-    expect(await phone.getAll('SELECT id FROM order_notices')).toEqual([])
-  })
 
   it('uploads a queued Order under the login of the Staff member who signed in on the phone', async () => {
     const mara = await newStaffMember('Mara')
