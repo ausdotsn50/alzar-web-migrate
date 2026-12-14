@@ -1,13 +1,16 @@
 import { useState } from 'react'
+import { useExpensesOfDay } from '../data/expenses'
 import { peso } from '../data/money'
 import { summarize, useOrdersOfDay, useToday, type OrderLine, type TypeTotal } from '../data/sales'
 import { ORDER_TYPES, typeLabel, type OrderType } from '../data/station'
 import { plural, wordFor } from '../data/words'
 import { clockTime, hourText, storedTime } from '../data/when'
+import { Chip } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
 import { useToast } from '../ui/Toast'
+import { TodayExpenses } from './TodayExpenses'
 import { OrderSheet, orderHeadline } from './OrderSheet'
 
 type Filter = 'all' | OrderType
@@ -19,11 +22,46 @@ const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' },
  * midnight to midnight in Manila, by the phone time at which each Order was logged.
  */
 export function Today({ staffId }: { staffId: string }) {
-  const orders = useOrdersOfDay(useToday())
+  const day = useToday()
+  const orders = useOrdersOfDay(day)
+  const expenses = useExpensesOfDay(day)
+  const [view, setView] = useState<'sales' | 'expenses'>('sales')
+  const { show, toast } = useToast()
+  const views = [
+    { key: 'sales', label: 'Sales' },
+    { key: 'expenses', label: expenses.length ? `Expenses (${expenses.length})` : 'Expenses' },
+  ] as const
+  return (
+    <div className="flex flex-col gap-6">
+      {/* The Sales and Expenses switch: variant EC on the prototype branch (ticket #18). */}
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
+        {views.map((v) => (
+          <button
+            key={v.key}
+            type="button"
+            aria-pressed={view === v.key}
+            onClick={() => setView(v.key)}
+            className={`h-11 rounded-lg text-sm font-semibold ${view === v.key ? 'bg-white text-brand-dark shadow-sm' : 'text-slate-700'}`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {view === 'sales' ? (
+        <TodaySales orders={orders} staffId={staffId} onDone={show} />
+      ) : (
+        <TodayExpenses expenses={expenses} revenueCentavos={summarize(orders).revenueCentavos} staffId={staffId} onDone={show} />
+      )}
+      {toast}
+    </div>
+  )
+}
+
+/** The Sales view: Revenue today, the split by type, By product, and today's Orders. */
+function TodaySales({ orders, staffId, onDone }: { orders: OrderLine[]; staffId: string; onDone: (message: string) => void }) {
   const summary = summarize(orders)
   const [openId, setOpenId] = useState<string | null>(null)
   const open = orders.find((o) => o.id === openId)
-  const { show, toast } = useToast()
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
@@ -64,11 +102,10 @@ export function Today({ staffId }: { staffId: string }) {
           onClose={() => setOpenId(null)}
           onDeleted={(headline) => {
             setOpenId(null)
-            show(`Deleted ${headline}`)
+            onDone(`Deleted ${headline}`)
           }}
         />
       )}
-      {toast}
     </div>
   )
 }
@@ -117,15 +154,9 @@ function OrdersSection({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: s
         <SectionHeading id="orders">Orders</SectionHeading>
         <div className="flex gap-2">
           {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={`h-11 rounded-full px-4 text-xs font-semibold ${filter === f.key ? 'bg-brand-dark text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
-            >
+            <Chip key={f.key} pressed={filter === f.key} onClick={() => setFilter(f.key)}>
               {f.label}
-            </button>
+            </Chip>
           ))}
         </div>
       </div>
