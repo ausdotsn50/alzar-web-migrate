@@ -3,12 +3,13 @@ import type { ChangeLine } from '../data/changeLog'
 import { KEPT_DAYS, type DeletedItem } from '../data/deleted'
 import { peso } from '../data/money'
 import { useServer } from '../data/server'
-import { useDeliveryFee } from '../data/station'
+import { useDeliveryFee, useStaffName } from '../data/station'
 import { storedTime, whenText } from '../data/when'
 import { plural } from '../data/words'
 import { MenuGroup, MenuRow } from '../ui/Menu'
 import { Page } from '../ui/Page'
 import { useToast } from '../ui/Toast'
+import { ChangePasswordSheet, SignOutSheet } from './AccountSheets'
 import { ChangeLog } from './ChangeLog'
 import { DeletedItems } from './DeletedItems'
 import { DeliveryFeeSheet } from './DeliveryFeeSheet'
@@ -16,13 +17,13 @@ import { SalesReport } from './SalesReport'
 
 /**
  * The More tab: variant MA on the prototype branch, a short menu in two groups, Station and Account.
- * A later ticket adds the Account group with Change password and Sign out (#38).
  * The Change log and Deleted items rows say something under their name only online, because both read the server.
  */
 export function More({ staffId, online }: { staffId: string; online: boolean }) {
   const fee = useDeliveryFee()
   const server = useServer()
-  const [sheet, setSheet] = useState<'fee' | null>(null)
+  const name = useStaffName(staffId)
+  const [sheet, setSheet] = useState<'fee' | 'password' | 'signout' | null>(null)
   const [page, setPage] = useState<'report' | 'log' | 'deleted' | null>(null)
   // The rows read again each time the tab shows them, so they are new after a page closes.
   const reading = online && page === null
@@ -34,12 +35,18 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
     <div className="flex flex-col gap-8">
       {/* A page covers the menu. Leaving the menu out keeps screen readers on the page. */}
       {page === null && (
-        <MenuGroup title="Station">
-          <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
-          {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
-          <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
-          <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
-        </MenuGroup>
+        <>
+          <MenuGroup title="Station">
+            <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
+            {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
+            <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
+            <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
+          </MenuGroup>
+          <MenuGroup title="Account">
+            <MenuRow icon="key" name="Change password" detail="For your login only" onClick={() => setSheet('password')} />
+            <MenuRow icon="person" name="Sign out" detail={name ? `Signed in as ${name}` : undefined} onClick={() => setSheet('signout')} />
+          </MenuGroup>
+        </>
       )}
       {page === 'report' && <SalesReport onBack={closePage} />}
       {page === 'log' && (
@@ -63,6 +70,18 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
           }}
         />
       )}
+      {sheet === 'password' && (
+        <ChangePasswordSheet
+          name={name}
+          online={online}
+          onClose={() => setSheet(null)}
+          onSaved={() => {
+            show('Password changed')
+            setSheet(null)
+          }}
+        />
+      )}
+      {sheet === 'signout' && <SignOutSheet name={name} online={online} onClose={() => setSheet(null)} />}
       {toast}
     </div>
   )

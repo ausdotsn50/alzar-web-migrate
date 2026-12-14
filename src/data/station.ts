@@ -148,8 +148,13 @@ export function orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity }:
 
 /** How many changes on this phone wait in the upload queue. Each logged Order is one change. */
 export function useWaitingChanges(): number {
-  const { data } = useQuery<{ n: number }>('SELECT COUNT(*) AS n FROM ps_crud')
-  return data[0]?.n ?? 0
+  return useWaitingChangesOrLoading() ?? 0
+}
+
+/** How many changes wait in the upload queue, or undefined until the phone has counted them. */
+export function useWaitingChangesOrLoading(): number | undefined {
+  const { data, isLoading } = useQuery<{ n: number }>('SELECT COUNT(*) AS n FROM ps_crud')
+  return isLoading ? undefined : (data[0]?.n ?? 0)
 }
 
 /** The quantity of an Order is a whole number above 0. */

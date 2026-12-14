@@ -1,6 +1,7 @@
 import { useStatus } from '@powersync/react'
 import { useEffect, useMemo, useState } from 'react'
-import { signInWith } from '../backend/auth'
+import { changePasswordWith, signInWith, signOutWith } from '../backend/auth'
+import { AccountContext } from '../data/account'
 import { serverWith } from '../backend/server'
 import { ServerContext } from '../data/server'
 import { connector, db, supabase } from '../backend/client'
@@ -16,6 +17,7 @@ export function App() {
   const status = useStatus()
   const signIn = useMemo(() => signInWith(supabase), [])
   const server = useMemo(() => serverWith(supabase), [])
+  const account = useMemo(() => ({ changePassword: changePasswordWith(supabase), signOut: signOutWith(supabase, db) }), [])
 
   useEffect(() => watchStaffSession(supabase, setSession), [])
 
@@ -38,18 +40,20 @@ export function App() {
 
   return (
     <ServerContext.Provider value={server}>
-      <Shell
-        state={{
-          session,
-          online,
-          sync: {
-            hasSynced: status.hasSynced === true,
-            downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
-            cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
-          },
-        }}
-        signIn={signIn}
-      />
+      <AccountContext.Provider value={account}>
+        <Shell
+          state={{
+            session,
+            online,
+            sync: {
+              hasSynced: status.hasSynced === true,
+              downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
+              cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
+            },
+          }}
+          signIn={signIn}
+        />
+      </AccountContext.Provider>
     </ServerContext.Provider>
   )
 }
