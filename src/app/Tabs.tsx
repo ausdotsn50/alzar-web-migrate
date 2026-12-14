@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStaffName, useWaitingChanges } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Customers } from './Customers'
+import { More } from './More'
 import { Products } from './Products'
 import { Register } from './Register'
 
@@ -47,6 +48,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
         {tab === 'register' && <Register staffId={staffId} />}
         {tab === 'products' && <Products staffId={staffId} />}
         {tab === 'customers' && <Customers staffId={staffId} />}
+        {tab === 'more' && <More staffId={staffId} />}
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white">
