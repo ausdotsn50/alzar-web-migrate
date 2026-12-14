@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { peso } from '../data/money'
-import { missingFromOrder, orderPrice, useDeliveryFee, useLogOrder, type OrderType, type Product } from '../data/station'
+import { missingFromOrder, orderPrice, useDeliveryFee, useLogOrder, type OrderType, type Product, ORDER_TYPES } from '../data/station'
 import { Icon } from '../ui/Icon'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
@@ -86,13 +86,9 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
 
 /** Walk-in or Delivery, as two big radio buttons. Delivery waits until the Delivery fee has synced. */
 function TypeSwitch({ value, onChange, deliveryReady }: { value: OrderType; onChange: (t: OrderType) => void; deliveryReady: boolean }) {
-  const options: { type: OrderType; label: string }[] = [
-    { type: 'walk-in', label: 'Walk-in' },
-    { type: 'delivery', label: 'Delivery' },
-  ]
   return (
     <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
-      {options.map((o) => (
+      {ORDER_TYPES.map((o) => (
         <button
           key={o.type}
           type="button"

@@ -157,7 +157,15 @@ export function isValidQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity > 0
 }
 
-export type OrderType = 'walk-in' | 'delivery'
+/** The Order types in the order the app shows them, with their labels. */
+export const ORDER_TYPES = [
+  { type: 'walk-in', label: 'Walk-in' },
+  { type: 'delivery', label: 'Delivery' },
+] as const
+
+export type OrderType = (typeof ORDER_TYPES)[number]['type']
+
+export const typeLabel = (type: OrderType) => ORDER_TYPES.find((t) => t.type === type)!.label
 
 export type OrderPrice = { unitPriceCentavos: number; deliveryFeeCentavos: number; totalCentavos: number }
 
