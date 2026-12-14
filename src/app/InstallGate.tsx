@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { NumberedSteps } from '../ui/NumberedSteps'
 import { FullScreen, ScreenTitle } from '../ui/Screen'
 import { SectionHeading } from '../ui/Section'
 
@@ -105,16 +106,7 @@ function Steps({ kind }: { kind: keyof typeof STEPS }) {
   return (
     <section className="flex flex-col gap-4">
       <SectionHeading>{title}</SectionHeading>
-      <ol className="flex flex-col gap-3">
-        {steps.map((step, i) => (
-          <li key={step} className="flex items-start gap-3">
-            <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand font-semibold text-white">
-              {i + 1}
-            </span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
+      <NumberedSteps steps={steps} />
       <p className="rounded-xl bg-amber-50 p-4 text-amber-900">{already}</p>
     </section>
   )

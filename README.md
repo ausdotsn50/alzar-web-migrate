@@ -26,6 +26,10 @@ The tests use two seams (spec #19, "Testing Decisions").
 - `npm run test:db` signs in to a local Supabase stack through Supabase's API. Start the stack first with `npm run db:start`. If you change a migration, run `npm run db:reset`.
 - `npm run test:all` runs both.
 
+## Owner tasks
+
+Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, deletes from an earlier day, the Wipe, PowerSync, Rebuild from backup, and a move.
+
 ## Deploy
 
 Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `app`, the same as in `wrangler.jsonc`. In the Worker's build settings, use these values:
