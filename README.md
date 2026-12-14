@@ -50,5 +50,8 @@ A push to `main` goes live at `app.ausdotsn50.workers.dev`. Each other branch ge
 These steps are for the test project. The owner does the same for the live project at launch.
 
 1. Apply the migrations with `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
-2. In the PowerSync dashboard, open the instance, go to Sync Streams, paste `powersync/sync-config.yaml`, and click Deploy.
-3. For each login, run `supabase/queries/add-staff-member.sql` in the Supabase SQL editor, with its email and name.
+2. Deploy `powersync/sync-config.yaml` with `npm run sync:deploy`. To see the change first, add `-- --dry-run`. For the live instance, use the PowerSync dashboard: open the instance, then Sync Streams, paste the file, and click Deploy.
+3. Run `npm run sync:status`. Make sure that the active configuration lists every table, and that "Initial replication done" is true.
+4. For each login, run `supabase/queries/add-staff-member.sql` in the Supabase SQL editor, with its email and name.
+
+The two `sync:` scripts need four values in `.env.local`, as in `.env.example`. The owner makes the token at https://dashboard.powersync.com/account/access-tokens. `npx powersync fetch instances` then shows the three ids. To read the test project without changing it, run `npx supabase db query --remote --read-only "<a select query>"`.
