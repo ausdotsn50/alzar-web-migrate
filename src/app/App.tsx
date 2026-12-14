@@ -1,6 +1,8 @@
 import { useStatus } from '@powersync/react'
 import { useEffect, useMemo, useState } from 'react'
 import { signInWith } from '../backend/auth'
+import { readChangeLogWith } from '../backend/changeLog'
+import { ChangeLogContext } from '../data/changeLog'
 import { connector, db, supabase } from '../backend/client'
 import { watchStaffSession, type StaffSession } from '../backend/session'
 import { Shell } from './Shell'
@@ -13,6 +15,7 @@ export function App() {
   const online = useOnline()
   const status = useStatus()
   const signIn = useMemo(() => signInWith(supabase), [])
+  const readChangeLog = useMemo(() => readChangeLogWith(supabase), [])
 
   useEffect(() => watchStaffSession(supabase, setSession), [])
 
@@ -34,17 +37,19 @@ export function App() {
   if (session === undefined || !dbReady) return null
 
   return (
-    <Shell
-      state={{
-        session,
-        online,
-        sync: {
-          hasSynced: status.hasSynced === true,
-          downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
-          cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
-        },
-      }}
-      signIn={signIn}
-    />
+    <ChangeLogContext.Provider value={readChangeLog}>
+      <Shell
+        state={{
+          session,
+          online,
+          sync: {
+            hasSynced: status.hasSynced === true,
+            downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
+            cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
+          },
+        }}
+        signIn={signIn}
+      />
+    </ChangeLogContext.Provider>
   )
 }

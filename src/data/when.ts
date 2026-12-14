@@ -68,3 +68,11 @@ export function lastChangedSentence(item: LastChange, now: Date = new Date()): s
 export function loggedText(loggedAt: string, byName: string | null): string {
   return `${clockTime(storedTime(loggedAt))}${byName ? ` by ${byName}` : ''}`
 }
+
+/** "Today", "Yesterday", "Friday" within a week, else "Dec 4": the day heading of a list by Business day. */
+export function dayHeading(at: Date, now: Date = new Date()): string {
+  const text = whenText(at, now)
+  if (text.startsWith('today')) return 'Today'
+  if (text === 'yesterday') return 'Yesterday'
+  return text.replace(/^on /, '')
+}

@@ -1,0 +1,214 @@
+import { PowerSyncContext } from '@powersync/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ChangeLogContext, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
+import { markSynced, openLocalCopy } from '../test/local-copy'
+import { BEN, MARA, NOW } from '../test/screens'
+import { Tabs } from './Tabs'
+
+// Ticket #32: the Change log page and its More row. The Change log lives on the server. These tests give the screens
+// a reader with the server's rules (newest phone time first, then the newest line; a page starts after the last line
+// shown; a filter keeps one kind). Seam 1 checks the real reader against the database with the same rules.
+
+let nextId = 1
+
+function line(at: string, fields: Partial<ChangeLine>): ChangeLine {
+  return {
+    id: nextId++,
+    changed_at: at,
+    staff_name: 'Ben',
+    record_kind: 'product',
+    record_name: 'Round gallon refill',
+    action: 'create',
+    field: null,
+    old_value: null,
+    new_value: null,
+    orders_count: null,
+    ...fields,
+  }
+}
+
+function serverLog(lines: ChangeLine[]) {
+  const asked: Parameters<ChangeLogReader>[0][] = []
+  const newestFirst = (a: ChangeLine, b: ChangeLine) => Date.parse(b.changed_at) - Date.parse(a.changed_at) || b.id - a.id
+  const read: ChangeLogReader = async (page) => {
+    asked.push(page)
+    const { kind, after, limit } = page
+    return [...lines]
+      .sort(newestFirst)
+      .filter((l) => kind === 'all' || l.record_kind === kind)
+      .filter((l) => !after || newestFirst(l, { ...l, ...after }) > 0)
+      .slice(0, limit)
+  }
+  return { lines, asked, read }
+}
+
+type Log = ReturnType<typeof serverLog>
+
+async function station() {
+  const db = await openLocalCopy()
+  await db.execute('INSERT INTO staff (id, name) VALUES (?, ?), (?, ?)', [MARA, 'Mara', BEN, 'Ben'])
+  await db.execute("INSERT INTO station_settings (id, delivery_fee_centavos, last_changed_by, last_changed_at) VALUES ('station', 500, ?, '2026-12-11T03:00:00.000Z')", [BEN])
+  await markSynced(db)
+  return db
+}
+
+type Station = Awaited<ReturnType<typeof station>>
+
+function screens(db: Station, log: Log, online: boolean) {
+  return (
+    <PowerSyncContext.Provider value={db}>
+      <ChangeLogContext.Provider value={log.read}>
+        <Tabs staffId={MARA} online={online} />
+      </ChangeLogContext.Provider>
+    </PowerSyncContext.Provider>
+  )
+}
+
+async function openMore(db: Station, log: Log, online = true) {
+  const view = render(screens(db, log, online))
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  return { setOnline: (now: boolean) => view.rerender(screens(db, log, now)) }
+}
+
+async function openChangeLog(db: Station, log: Log, online = true) {
+  const more = await openMore(db, log, online)
+  await userEvent.click(screen.getByRole('button', { name: /^Change log/ }))
+  return { ...more, page: screen.getByRole('dialog', { name: 'Change log' }) }
+}
+
+/** The headline and the line under it of each row on the page, in order. */
+const rows = (page: HTMLElement) =>
+  within(page)
+    .queryAllByRole('listitem')
+    .map((li) => li.textContent)
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('Change log row on More', () => {
+  it('shows who made the last change and when, online', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    await openMore(await station(), serverLog([line('2026-12-14T01:30:00+00:00', { staff_name: 'Ben' }), line('2026-12-13T01:00:00+00:00', { staff_name: 'Mara' })]))
+
+    expect(await screen.findByRole('button', { name: 'Change log Last: Ben, today at 9:30 AM' })).toBeInTheDocument()
+  })
+
+  it('shows nothing under the name offline, and stays tappable', async () => {
+    const log = serverLog([line('2026-12-14T01:30:00+00:00', {})])
+    await openMore(await station(), log, false)
+
+    expect(await screen.findByRole('button', { name: 'Change log' })).toBeEnabled()
+    expect(log.asked).toEqual([])
+  })
+})
+
+describe('Change log page', () => {
+  it('lists every kind of change, newest phone time first, under day headings', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'order', record_name: '3 × Round gallon refill', action: 'create', new_value: '7500' }),
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'expense', record_name: 'Electricity', action: 'create', new_value: '15000', staff_name: 'Mara' }),
+      line('2026-12-13T02:00:00+00:00', { action: 'edit', field: 'base_price_centavos', old_value: '2200', new_value: '2500' }),
+      line('2026-12-13T03:00:00+00:00', { record_kind: 'customer', record_name: 'Carlo Mendoza', action: 'edit', field: 'address', old_value: 'Purok 1', new_value: 'Purok 2' }),
+      line('2026-12-11T02:00:00+00:00', { record_name: 'Water dispenser rental', action: 'delete', orders_count: 2 }),
+      line('2026-12-11T01:00:00+00:00', { record_kind: 'fee', record_name: 'Delivery fee', action: 'edit', field: 'delivery_fee_centavos', old_value: '400', new_value: '500' }),
+      line('2026-12-10T01:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'create' }),
+      line('2026-12-01T01:00:00+00:00', { record_kind: 'order', record_name: '1 × Round gallon refill', action: 'delete' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    expect(await within(page).findByRole('list', { name: 'Today' })).toBeInTheDocument()
+    expect(within(page).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Today', 'Yesterday', 'Friday', 'Thursday', 'Dec 1'])
+    expect(rows(page)).toEqual([
+      'Electricity₱150.00 expense logged | Mara9:30 AM',
+      '3 × Round gallon refillOrder logged | Ben9:00 AM',
+      'Carlo MendozaAddress was Purok 1 | Ben11:00 AM',
+      'Round gallon refillPrice ₱22.00 to ₱25.00 | Ben10:00 AM',
+      'Water dispenser rentalProduct deleted with 2 orders | Ben10:00 AM',
+      'Delivery fee₱4.00 to ₱5.00 | Ben9:00 AM',
+      'Ana ReyesNew customer | Ben9:00 AM',
+      '1 × Round gallon refillOrder deleted | Ben9:00 AM',
+    ])
+  })
+
+  it('loads the newest 50 lines, and the next 50 with Show more', async () => {
+    const lines = Array.from({ length: 60 }, (_, i) => line(new Date(Date.parse('2026-12-14T01:00:00Z') - i * 60_000).toISOString(), { record_name: `Product ${i + 1}` }))
+    const { page } = await openChangeLog(await station(), serverLog(lines))
+
+    await within(page).findByText('Product 1')
+    expect(rows(page)).toHaveLength(50)
+    expect(within(page).queryByText('Product 51')).toBeNull()
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Show more' }))
+    expect(await within(page).findByText('Product 60')).toBeInTheDocument()
+    expect(rows(page)).toHaveLength(60)
+    expect(within(page).queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('asks the server for one kind when staff choose a filter, and says when it has none', async () => {
+    const log = serverLog([line('2026-12-14T01:00:00+00:00', { record_name: 'Round gallon refill' }), line('2026-12-14T00:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes' })])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByText('Round gallon refill')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Customers' }))
+    expect(await within(page).findByText('Ana Reyes')).toBeInTheDocument()
+    expect(within(page).queryByText('Round gallon refill')).toBeNull()
+    expect(within(page).getByRole('button', { name: 'Customers' })).toHaveAttribute('aria-pressed', 'true')
+    expect(log.asked.at(-1)).toEqual({ kind: 'customer', limit: 51 })
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Expenses' }))
+    expect(await within(page).findByText('No changes to expenses.')).toBeInTheDocument()
+  })
+
+  it('says when there are no changes yet', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([]))
+
+    expect(await within(page).findByText('No changes yet.')).toBeInTheDocument()
+  })
+
+  it('shows one line offline, and loads by itself when the internet comes back', async () => {
+    const log = serverLog([line('2026-12-14T01:00:00+00:00', { record_name: 'Round gallon refill' })])
+    const { page, setOnline } = await openChangeLog(await station(), log, false)
+
+    expect(within(page).getByText('You are offline. Connect to the internet to see the Change log.')).toBeInTheDocument()
+    expect(within(page).queryByRole('button', { name: /Try again/ })).toBeNull()
+    expect(log.asked).toEqual([])
+
+    setOnline(true)
+    expect(await within(page).findByText('Round gallon refill')).toBeInTheDocument()
+    expect(within(page).queryByText(/You are offline/)).toBeNull()
+  })
+
+  it('says how many changes on this phone are still syncing, and loads again when they have all synced', async () => {
+    const db = await station()
+    const log = serverLog([line('2026-12-14T01:00:00+00:00', { record_name: 'Round gallon refill' })])
+    for (const name of ['Slim gallon refill', 'Ice tube', 'Caps and seals']) {
+      await db.execute("INSERT INTO products (id, name, base_price_centavos) VALUES (uuid(), ?, 2500)", [name])
+    }
+    const { page } = await openChangeLog(db, log)
+
+    expect(await within(page).findByText('3 changes on this phone are still syncing. They show here after they sync.')).toBeInTheDocument()
+    await within(page).findByText('Round gallon refill')
+    expect(within(page).queryByText('Slim gallon refill')).toBeNull()
+
+    // The uploads arrive, and the server writes their lines.
+    log.lines.push(line('2026-12-14T01:10:00+00:00', { record_name: 'Slim gallon refill', staff_name: 'Mara' }))
+    await markSynced(db)
+
+    expect(await within(page).findByText('Slim gallon refill')).toBeInTheDocument()
+    await waitFor(() => expect(within(page).queryByText(/still syncing/)).toBeNull())
+  })
+
+  it('closes with Back', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([]))
+    await within(page).findByText('No changes yet.')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog', { name: 'Change log' })).toBeNull()
+  })
+})

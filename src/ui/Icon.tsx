@@ -13,6 +13,8 @@ const paths = {
   chevron: <path d="M9 6l6 6-6 6" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />,
   search: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.5-4.5" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  log: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />,
 }
 
 export type IconName = keyof typeof paths

@@ -56,7 +56,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
         {tab === 'today' && <Today staffId={staffId} />}
         {tab === 'products' && <Products staffId={staffId} />}
         {tab === 'customers' && <Customers staffId={staffId} />}
-        {tab === 'more' && <More staffId={staffId} />}
+        {tab === 'more' && <More staffId={staffId} online={online} />}
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white">
