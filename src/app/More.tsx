@@ -12,17 +12,18 @@ import { useToast } from '../ui/Toast'
 import { ChangeLog } from './ChangeLog'
 import { DeletedItems } from './DeletedItems'
 import { DeliveryFeeSheet } from './DeliveryFeeSheet'
+import { SalesReport } from './SalesReport'
 
 /**
  * The More tab: variant MA on the prototype branch, a short menu in two groups, Station and Account.
- * Later tickets add Sales report (#35) and the Account group with Change password and Sign out (#38).
+ * A later ticket adds the Account group with Change password and Sign out (#38).
  * The Change log and Deleted items rows say something under their name only online, because both read the server.
  */
 export function More({ staffId, online }: { staffId: string; online: boolean }) {
   const fee = useDeliveryFee()
   const server = useServer()
   const [sheet, setSheet] = useState<'fee' | null>(null)
-  const [page, setPage] = useState<'log' | 'deleted' | null>(null)
+  const [page, setPage] = useState<'report' | 'log' | 'deleted' | null>(null)
   // The rows read again each time the tab shows them, so they are new after a page closes.
   const reading = online && page === null
   const lastChange = useServerRead(reading, useCallback(() => server.readChangeLog({ kind: 'all', limit: 1 }).then((rows) => rows[0] ?? null), [server]))
@@ -31,11 +32,16 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
   const closePage = useCallback(() => setPage(null), [])
   return (
     <div className="flex flex-col gap-8">
-      <MenuGroup title="Station">
-        {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
-        <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
-        <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
-      </MenuGroup>
+      {/* A page covers the menu. Leaving the menu out keeps screen readers on the page. */}
+      {page === null && (
+        <MenuGroup title="Station">
+          <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
+          {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
+          <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
+          <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
+        </MenuGroup>
+      )}
+      {page === 'report' && <SalesReport onBack={closePage} />}
       {page === 'log' && (
         <Page title="Change log" subtitle="Every change, newest first" onBack={closePage}>
           <ChangeLog online={online} />

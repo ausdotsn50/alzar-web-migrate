@@ -27,6 +27,11 @@ export type OrderLine = {
  */
 export function useOrdersOfDay(day: string): OrderLine[] {
   const { start, end } = businessDayRange(day)
+  return useOrdersBetween(start, end)
+}
+
+/** The Orders that count, logged from `start` up to but not including `end` (ISO times), newest first. */
+export function useOrdersBetween(start: string, end: string): OrderLine[] {
   const { data } = useQuery<OrderLine>(
     `SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
             o.product_id, p.name AS product_name, c.name AS customer_name, c.address AS customer_address, s.name AS logged_by_name

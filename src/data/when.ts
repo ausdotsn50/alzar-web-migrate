@@ -76,3 +76,8 @@ export function dayHeading(at: Date, now: Date = new Date()): string {
   if (text === 'yesterday') return 'Yesterday'
   return text.replace(/^on /, '')
 }
+
+/** The first moment of the first day and the first moment after the last day, as ISO times. */
+export function daysRange(from: string, to: string): { start: string; end: string } {
+  return { start: businessDayRange(from).start, end: businessDayRange(to).end }
+}
