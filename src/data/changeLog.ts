@@ -23,7 +23,7 @@ export const CHANGE_FILTERS = [
   { kind: 'customer', label: 'Customers', empty: 'No changes to customers.' },
   { kind: 'order', label: 'Orders', empty: 'No changes to orders.' },
   { kind: 'expense', label: 'Expenses', empty: 'No changes to expenses.' },
-  { kind: 'fee', label: 'Fee', empty: 'No changes to the delivery fee.' },
+  { kind: 'fee', label: 'Fee', empty: 'No changes to fee.' },
 ] as const
 
 export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']

@@ -94,9 +94,9 @@ describe('Change log lines', () => {
     await mara.client.from('products').update({ base_price_centavos: 3000, base_price_centavos_changed_at: '2026-12-14T01:00:00.000Z', last_changed_at: '2026-12-14T01:00:00.000Z' }).eq('id', id)
 
     const edits = (await linesOf(mara, id)).filter((l) => l.action === 'edit')
-    expect(edits.map((l) => [l.changed_at, l.staff_name, l.new_value])).toEqual([
-      ['2026-12-14T01:00:00+00:00', 'Mara', '3000'],
-      ['2026-12-14T02:00:00+00:00', 'Ben', '2800'],
+    expect(edits.map((l) => [l.changed_at, l.staff_name, l.old_value, l.new_value])).toEqual([
+      ['2026-12-14T01:00:00+00:00', 'Mara', '2500', '3000'],
+      ['2026-12-14T02:00:00+00:00', 'Ben', '2500', '2800'],
     ])
   })
 
@@ -204,19 +204,27 @@ describe('Change log reader', () => {
     expect(second.slice(0, 5).map((l) => l.record_name)).toEqual(['Item 4', 'Item 3', 'Item 2', 'Item 1', 'Item 0'])
   })
 
-  it('reads one kind when asked', async () => {
+  it('reads one kind when asked: Products, Customers, Orders, Expenses, and the Fee', async () => {
     const mara = await newStaffMember('Mara')
     const read = readChangeLogWith(mara.client)
     const { start, end } = await window(mara, 2)
-    const productId = randomUUID()
     const at = new Date(start + 60_000 * 30).toISOString()
+    const productId = randomUUID()
     await mara.client.from('products').insert({ id: productId, name: 'Future refill', base_price_centavos: 2500, created_at: at, last_changed_at: at, name_changed_at: at, base_price_centavos_changed_at: at })
+    await mara.client.from('customers').insert({ id: randomUUID(), name: 'Future customer', address: 'Purok 4', created_at: at, last_changed_at: at, name_changed_at: at, address_changed_at: at })
+    await newOrder(mara, productId, at)
 
-    const products = await read({ kind: 'product', after: end, limit: 50 })
-    expect(products[0].record_name).toBe('Future refill')
-    expect(products.every((l) => l.record_kind === 'product')).toBe(true)
+    const first = async (kind: 'product' | 'customer' | 'order') => (await read({ kind, after: end, limit: 50 }))[0]
+    expect(await first('product')).toMatchObject({ record_kind: 'product', record_name: 'Future refill' })
+    expect(await first('customer')).toMatchObject({ record_kind: 'customer', record_name: 'Future customer' })
+    expect(await first('order')).toMatchObject({ record_kind: 'order', record_name: '3 × Future refill' })
+    expect((await read({ kind: 'expense', after: end, limit: 2 })).map((l) => l.record_name)).toEqual(['Item 1', 'Item 0'])
+    for (const kind of ['product', 'customer', 'order', 'expense'] as const) {
+      expect((await read({ kind, after: end, limit: 50 })).every((l) => l.record_kind === kind)).toBe(true)
+    }
 
-    const expenses = await read({ kind: 'expense', after: end, limit: 2 })
-    expect(expenses.map((l) => l.record_name)).toEqual(['Item 1', 'Item 0'])
+    // The Delivery fee is one shared setting, so its lines are read without the window.
+    const fee = await read({ kind: 'fee', limit: 50 })
+    expect(fee.every((l) => l.record_kind === 'fee' && l.record_name === 'Delivery fee')).toBe(true)
   })
 })

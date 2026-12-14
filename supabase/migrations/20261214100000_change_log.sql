@@ -25,6 +25,7 @@ create table public.change_log (
 
 create index change_log_newest on public.change_log (changed_at desc, id desc);
 create index change_log_kind_newest on public.change_log (record_kind, changed_at desc, id desc);
+create index change_log_of_record on public.change_log (record_id, field, changed_at);
 
 alter table public.change_log enable row level security;
 revoke all on public.change_log from anon;
@@ -59,20 +60,38 @@ declare
   incoming jsonb := to_jsonb(new);
   stored jsonb := to_jsonb(old);
   kind text := tg_argv[0];
-  field text;
+  col text;
   stamp text;
   sent timestamptz;
+  was text;
 begin
-  foreach field in array tg_argv[1:] loop
-    if incoming -> field is distinct from stored -> field then
-      stamp := field || '_changed_at';
+  foreach col in array tg_argv[1:] loop
+    if incoming -> col is distinct from stored -> col then
+      stamp := col || '_changed_at';
       sent := (incoming ->> stamp)::timestamptz;
       if sent is not distinct from (stored ->> stamp)::timestamptz then
-        -- No new change time: a write with no phone behind it, such as the owner in the SQL editor.
+        -- No new change time: a write that sent none, such as the owner's in the SQL editor. It is logged at arrival.
         sent := now();
       elsif kind <> 'fee' and sent = (stored ->> 'created_at')::timestamptz then
         -- A create sent again (a PUT retry after a dropped answer) carries the creation times. It is not an edit.
         continue;
+      end if;
+      -- The old value is the value at the phone time of the change. A change that arrives after a newer one (it will
+      -- lose) did not replace the stored value but the one before: "9:00, Ana, ₱25 to ₱30", then "10:00, Ben, ₱25 to
+      -- ₱28" (ticket #9). That value is the new value of the line just before it, or the old value of the line after.
+      was := stored ->> col;
+      if sent < (stored ->> stamp)::timestamptz then
+        select l.new_value into was from public.change_log l
+        where l.record_id = new.id::text and l.field = col and l.changed_at <= sent
+        order by l.changed_at desc, l.id desc limit 1;
+        if not found then
+          select l.old_value into was from public.change_log l
+          where l.record_id = new.id::text and l.field = col and l.changed_at > sent
+          order by l.changed_at, l.id limit 1;
+          if not found then
+            was := stored ->> col;
+          end if;
+        end if;
       end if;
       perform private.add_change_log_line(
         sent,
@@ -81,9 +100,9 @@ begin
         new.id::text,
         case when kind = 'fee' then 'Delivery fee' else coalesce(incoming ->> 'name', stored ->> 'name') end,
         'edit',
-        field,
-        stored ->> field,
-        incoming ->> field
+        col,
+        was,
+        incoming ->> col
       );
     end if;
   end loop;
