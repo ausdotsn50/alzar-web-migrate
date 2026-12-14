@@ -18,4 +18,23 @@ const products = new Table({
   deleted_at: column.text,
 })
 
-export const AppSchema = new Schema({ staff, products })
+const orders = new Table(
+  {
+    product_id: column.text,
+    customer_id: column.text,
+    /** 'walk-in' or 'delivery'. */
+    type: column.text,
+    quantity: column.integer,
+    unit_price_centavos: column.integer,
+    delivery_fee_centavos: column.integer,
+    total_centavos: column.integer,
+    logged_by: column.text,
+    logged_at: column.text,
+    deleted_by: column.text,
+    deleted_at: column.text,
+    deleted_with: column.text,
+  },
+  { indexes: { logged_at: ['logged_at'] } },
+)
+
+export const AppSchema = new Schema({ staff, products, orders })

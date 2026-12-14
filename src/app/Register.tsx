@@ -1,25 +1,45 @@
+import { useState } from 'react'
 import { peso } from '../data/money'
-import { useProducts } from '../data/station'
+import { useProducts, type Product } from '../data/station'
 import { Icon } from '../ui/Icon'
+import { useToast } from '../ui/Toast'
+import { LogOrder } from './LogOrder'
 
-/** Register: a tile for each Product, two columns. Icon and name at the top, price at the bottom of every tile. */
-export function Register() {
+/** Register: a tile for each Product, two columns. Icon and name at the top, price at the bottom of every tile. A tap opens the Log order sheet. */
+export function Register({ staffId }: { staffId: string }) {
   const products = useProducts()
+  const [ordering, setOrdering] = useState<Product | null>(null)
+  const { show, toast } = useToast()
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {products.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          className="flex min-h-32 flex-col items-start justify-between gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:bg-brand-soft"
-        >
-          <span className="flex flex-col gap-3">
-            <Icon name="bottle" className="h-7 w-7 text-brand" />
-            <span className="font-semibold leading-snug break-words">{p.name}</span>
-          </span>
-          <span className="tabular-nums text-slate-600">{peso(p.base_price_centavos)}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        {products.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => setOrdering(p)}
+            className="flex min-h-32 flex-col items-start justify-between gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:bg-brand-soft"
+          >
+            <span className="flex flex-col gap-3">
+              <Icon name="bottle" className="h-7 w-7 text-brand" />
+              <span className="font-semibold leading-snug break-words">{p.name}</span>
+            </span>
+            <span className="tabular-nums text-slate-600">{peso(p.base_price_centavos)}</span>
+          </button>
+        ))}
+      </div>
+      {ordering && (
+        <LogOrder
+          product={ordering}
+          staffId={staffId}
+          onClose={() => setOrdering(null)}
+          onLogged={(total) => {
+            setOrdering(null)
+            show(`Order logged | ${peso(total)}`)
+          }}
+        />
+      )}
+      {toast}
+    </>
   )
 }

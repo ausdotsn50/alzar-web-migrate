@@ -22,6 +22,11 @@ export async function openLocalCopy(): Promise<PowerSyncDatabase> {
   return db
 }
 
+/** Empties the upload queue, as if the rows written so far came from the server in a sync. */
+export async function markSynced(db: PowerSyncDatabase): Promise<void> {
+  for (let tx = await db.getNextCrudTransaction(); tx; tx = await db.getNextCrudTransaction()) await tx.complete()
+}
+
 export function renderWithLocalCopy(ui: ReactNode, db: PowerSyncDatabase) {
   return render(<PowerSyncContext.Provider value={db}>{ui}</PowerSyncContext.Provider>)
 }
