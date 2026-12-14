@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useStaffName, useWaitingChanges } from '../data/station'
+import { useEffect, useRef, useState } from 'react'
+import { LAST_USE, unusedTooLong, useAccount } from '../data/account'
+import { useStaffName, useWaitingChanges, useWaitingChangesOrLoading } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Customers } from './Customers'
 import { More } from './More'
@@ -28,6 +29,7 @@ const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: stri
 export function Tabs({ staffId, online }: { staffId: string; online: boolean }) {
   const [tab, setTab] = useState<Tab>('register')
   const name = useStaffName(staffId)
+  useSignOutWhenUnused(online)
 
   const { title, subtitle } = TABS.find((t) => t.key === tab)!.heading(name)
   const openTab = (t: Tab) => {
@@ -106,4 +108,31 @@ function WaitingStrip() {
         ? '1 change waits on this phone. It syncs when you are back online.'
         : `${waiting} changes wait on this phone. They sync when you are back online.`
   return <p className="px-safe border-t border-amber-200 bg-amber-50 py-2 text-sm text-amber-900">{text}</p>
+}
+
+/**
+ * The 30-day sign-out (ticket #5, point 8): Supabase session limits are a paid feature, so the app applies the rule.
+ * Each opening and each return to the app counts as use, offline too. Only an online phone applies the rule, and it
+ * waits until the upload queue is empty: the queue stays, and no other Staff member uploads this one's changes.
+ */
+function useSignOutWhenUnused(online: boolean) {
+  const { signOut } = useAccount()
+  const waiting = useWaitingChangesOrLoading()
+  const [returns, setReturns] = useState(0)
+  const leaving = useRef(false)
+  useEffect(() => {
+    const onShow = () => document.visibilityState === 'visible' && setReturns((n) => n + 1)
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [])
+  useEffect(() => {
+    if (leaving.current) return
+    if (online && unusedTooLong(localStorage.getItem(LAST_USE), new Date())) {
+      if (waiting !== 0) return
+      leaving.current = true
+      signOut().catch(() => (leaving.current = false))
+      return
+    }
+    localStorage.setItem(LAST_USE, new Date().toISOString())
+  }, [online, waiting, returns, signOut])
 }
