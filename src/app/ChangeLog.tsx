@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CHANGE_FILTERS, changeText, useChangeLogReader, type ChangeFilter, type ChangeLine } from '../data/changeLog'
+import { CHANGE_FILTERS, changeText, type ChangeFilter, type ChangeLine } from '../data/changeLog'
+import { useServer } from '../data/server'
 import { useWaitingChanges } from '../data/station'
 import { clockTime, dayHeading, storedTime } from '../data/when'
 import { Chip } from '../ui/Chip'
@@ -18,7 +19,7 @@ type Loaded = { lines: ChangeLine[]; more: boolean; status: 'loading' | 'ready' 
  * and the page loads again when they are all uploaded.
  */
 export function ChangeLog({ online }: { online: boolean }) {
-  const read = useChangeLogReader()
+  const read = useServer().readChangeLog
   const waiting = useWaitingChanges()
   const [filter, setFilter] = useState<ChangeFilter>('all')
   const [loaded, setLoaded] = useState<Loaded>({ lines: [], more: false, status: 'loading' })

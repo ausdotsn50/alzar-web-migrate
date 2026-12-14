@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 /**
- * The question that the app asks before a Delete: prototype D's delete question. It slides up from the bottom over
- * the screen and any sheet. The title is 20 px bold, then the effect, then a gray note, then a big red button and
- * Cancel. Cancel has the focus, so Enter does not delete. Escape and a tap on the dimmed part also cancel.
+ * The question that the app asks before a Delete or a Restore: prototype D's delete question. It slides up from the
+ * bottom over the screen and any sheet. The title is 20 px bold, then the effect, then a gray note, then a big button
+ * (red for a Delete, the brand color for a Restore) and Cancel. Cancel has the focus, so Enter does not delete. Escape and a tap on the dimmed part also cancel.
  *
  * onConfirm runs once at a time, so a fast double tap does not delete twice. While it runs (busy), nothing cancels,
  * because the step goes ahead anyway.
@@ -14,6 +14,7 @@ export function Question({
   note,
   confirmLabel,
   busy = false,
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: {
@@ -22,6 +23,7 @@ export function Question({
   note?: ReactNode
   confirmLabel: string
   busy?: boolean
+  tone?: 'danger' | 'brand'
   onConfirm: () => Promise<void> | void
   onCancel: () => void
 }) {
@@ -73,7 +75,7 @@ export function Question({
             type="button"
             disabled={busy}
             onClick={confirm}
-            className="min-h-14 w-full rounded-xl bg-red-700 px-4 text-lg font-bold text-white active:bg-red-800 disabled:bg-slate-200 disabled:text-slate-600"
+            className={`min-h-14 w-full rounded-xl px-4 text-lg font-bold text-white disabled:bg-slate-200 disabled:text-slate-600 ${tone === 'danger' ? 'bg-red-700 active:bg-red-800' : 'bg-brand active:bg-brand-dark'}`}
           >
             {confirmLabel}
           </button>

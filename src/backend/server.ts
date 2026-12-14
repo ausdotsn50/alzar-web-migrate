@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { RestoreRefused, type DeletedItem } from '../data/deleted'
+import type { Server } from '../data/server'
 
 const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, field, old_value, new_value, orders_count'
 
@@ -16,4 +18,27 @@ export function readChangeLogWith(client: SupabaseClient): ChangeLogReader {
     if (error) throw error
     return data as ChangeLine[]
   }
+}
+
+/** The deleted items of the last 30 days, newest Delete first. */
+export function readDeletedWith(client: SupabaseClient): Server['readDeleted'] {
+  return async () => {
+    const { data, error } = await client.rpc('deleted_items')
+    if (error) throw error
+    return data as DeletedItem[]
+  }
+}
+
+/** A Restore through the server function. A refusal (check_violation) carries the server's reason. */
+export function restoreWith(client: SupabaseClient): Server['restore'] {
+  return async ({ kind, id }) => {
+    const { data, error } = await client.rpc('restore_deleted', { kind, item_id: id })
+    if (error?.code === '23514') throw new RestoreRefused(error.message)
+    if (error) throw error
+    return data as number
+  }
+}
+
+export function serverWith(client: SupabaseClient): Server {
+  return { readChangeLog: readChangeLogWith(client), readDeleted: readDeletedWith(client), restore: restoreWith(client) }
 }
