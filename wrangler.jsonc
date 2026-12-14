@@ -1,0 +1,17 @@
+{
+  // Cloudflare Workers with static assets serves the build (ADR 0003).
+  // The Worker named "app" on the account "ausdotsn50" answers at app.ausdotsn50.workers.dev.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths serve the app.
+    "not_found_handling": "single-page-application"
+  },
+  // Every branch other than main builds at its own preview link.
+  "preview_urls": true,
+  // Workers Builds makes each preview with `npx wrangler preview`, which needs this block.
+  // Empty: a preview uses the same assets and settings as above.
+  "previews": {}
+}

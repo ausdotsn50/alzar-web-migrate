@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* Ocean colors carried over from the old app. */
+@theme {
+  --color-brand: #0277bd;
+  --color-brand-dark: #01579b;
+  --color-brand-soft: #e1f5fe;
+  --color-brand-line: #b3e5fc;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  background: #f1f5f9;
+  color: #0b2a3f;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* No double-tap zoom on buttons. */
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
+}
+
+/* iOS zooms into any field under 16 px, so every field is 16 px or larger. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
+/* Room for the notch, the home bar, and rounded corners. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@utility px-safe-tight {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}

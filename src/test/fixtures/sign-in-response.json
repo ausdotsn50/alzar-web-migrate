@@ -1,0 +1,48 @@
+{
+  "access_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImI4MTI2OWYxLTIxZDgtNGYyZS1iNzE5LWMyMjQwYTg0MGQ5MCIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjU0MzIxL2F1dGgvdjEiLCJzdWIiOiI0MGMxYjViOC03YzhlLTQ3ODQtOTE4Ni1iOTBmYmM1YWUyZWIiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk3MTgyNzkyLCJpYXQiOjE3OTcxNzkxOTIsImVtYWlsIjoicmVjb3JkQHRlc3QuYWx6YXIiLCJwaG9uZSI6IiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6ImVtYWlsIiwicHJvdmlkZXJzIjpbImVtYWlsIl19LCJ1c2VyX21ldGFkYXRhIjp7ImVtYWlsX3ZlcmlmaWVkIjp0cnVlfSwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJhYWwiOiJhYWwxIiwiYW1yIjpbeyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6MTc5NzE3OTE5Mn1dLCJzZXNzaW9uX2lkIjoiNGY5MGM2MzgtYzFlNy00MWFmLTllYTEtMWM3OWZjNzZlZmJhIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.s7tuxXhwFeDWPVcl6Pph1gfT9GbfXAPyrA8Wsea_yVRRa-UFlO4s-8I7KwhHsaaQp3Ea_FtM_Bk4NYdlg3bT_Q",
+  "token_type": "bearer",
+  "expires_in": 3600,
+  "expires_at": 1797182792,
+  "refresh_token": "7f4thojzijb2",
+  "user": {
+    "id": "40c1b5b8-7c8e-4784-9186-b90fbc5ae2eb",
+    "aud": "authenticated",
+    "role": "authenticated",
+    "email": "record@test.alzar",
+    "email_confirmed_at": "2026-12-13T16:26:26.166275Z",
+    "phone": "",
+    "confirmed_at": "2026-12-13T16:26:26.166275Z",
+    "last_sign_in_at": "2026-12-13T16:26:32.519540383Z",
+    "app_metadata": {
+      "provider": "email",
+      "providers": [
+        "email"
+      ]
+    },
+    "user_metadata": {
+      "email_verified": true
+    },
+    "identities": [
+      {
+        "identity_id": "e844a3c5-f0e4-4d22-a2de-21c44fe06ef7",
+        "id": "40c1b5b8-7c8e-4784-9186-b90fbc5ae2eb",
+        "user_id": "40c1b5b8-7c8e-4784-9186-b90fbc5ae2eb",
+        "identity_data": {
+          "email": "record@test.alzar",
+          "email_verified": false,
+          "phone_verified": false,
+          "sub": "40c1b5b8-7c8e-4784-9186-b90fbc5ae2eb"
+        },
+        "provider": "email",
+        "last_sign_in_at": "2026-12-13T16:26:26.162598Z",
+        "created_at": "2026-12-13T16:26:26.162646Z",
+        "updated_at": "2026-12-13T16:26:26.162646Z",
+        "email": "record@test.alzar"
+      }
+    ],
+    "created_at": "2026-12-13T16:26:26.159167Z",
+    "updated_at": "2026-12-13T16:26:32.521578Z",
+    "is_anonymous": false
+  },
+  "weak_password": null
+}
