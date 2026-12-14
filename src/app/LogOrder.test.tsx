@@ -117,6 +117,7 @@ describe('Logging an Order', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: '2' }))
     await userEvent.click(within(sheet).getByRole('button', { name: 'Log order ₱56.00' }))
+    await screen.findByText('Order logged | ₱56.00')
 
     const queued = await db.getNextCrudTransaction()
     expect(queued?.crud).toHaveLength(1)
