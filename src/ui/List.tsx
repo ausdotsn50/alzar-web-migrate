@@ -88,19 +88,24 @@ export function AmountRow({ headline, detail, amount, meta, onOpen }: { headline
 }
 
 /**
- * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
- * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
+ * A row: the bold name, the lines under it, and the edit and delete icons on the right, 24 px from the text.
+ * A long name wraps. A tap on the text or on the pencil opens the edit sheet. The bin asks to delete.
  */
-export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () => void; children: ReactNode }) {
+export function ItemRow({ name, onEdit, onDelete, children }: { name: string; onEdit: () => void; onDelete: () => void; children: ReactNode }) {
   return (
     <li className="flex items-center gap-6 py-3">
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
         <span className="font-semibold leading-snug break-words">{name}</span>{' '}
         {children}
       </button>
-      <button type="button" aria-label={`Edit ${name}`} onClick={onEdit} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-brand active:bg-brand-soft">
-        <Icon name="pencil" className="h-5 w-5" />
-      </button>
+      <div className="-mr-2 flex shrink-0">
+        <button type="button" aria-label={`Edit ${name}`} onClick={onEdit} className="grid h-11 w-11 place-items-center rounded-full text-brand active:bg-brand-soft">
+          <Icon name="pencil" className="h-5 w-5" />
+        </button>
+        <button type="button" aria-label={`Delete ${name}`} onClick={onDelete} className="grid h-11 w-11 place-items-center rounded-full text-slate-600 active:bg-red-50 active:text-red-800">
+          <Icon name="trash" className="h-5 w-5" />
+        </button>
+      </div>
     </li>
   )
 }
