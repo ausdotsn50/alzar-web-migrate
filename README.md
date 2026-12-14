@@ -33,7 +33,9 @@ Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker'
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 - Preview command: `npx wrangler preview`. It needs the `previews` block in `wrangler.jsonc`.
-- Build variables: the three names in `.env.example`. Use the live values for `main` and the test values for the other branches.
+- Build variables: the three names in `.env.example`, under Settings > Builds > Variables and secrets. Production (`main`) and previews (every other branch) each keep their own set, and a value in one does not reach the other. To switch sets, use the environment dropdown next to `app` at the top of the page. Fill in both. Until ticket #41, both sets hold the test values. After #41, production holds the live values.
+
+If a build variable is empty, `npm run build` stops and names it. The build then fails in Cloudflare and on GitHub, so you do not get a blank page.
 
 A push to `main` goes live at `app.ausdotsn50.workers.dev`. Each other branch gets its own preview link.
 
