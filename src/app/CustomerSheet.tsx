@@ -1,10 +1,9 @@
 import { useId, useState } from 'react'
 import { missingFromCustomer, useSaveCustomer, type Customer } from '../data/station'
-import { lastChangedText } from '../data/when'
+import { lastChangedSentence } from '../data/when'
+import { fieldClass, SaveButton, useSave } from '../ui/Form'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
-
-const fieldClass = 'w-full rounded-xl border-2 border-brand-line bg-white px-3 outline-none focus:border-brand'
 
 /**
  * The New customer sheet (no customer) or the Edit customer sheet. Variant CA on the prototype branch.
@@ -27,9 +26,8 @@ export function CustomerSheet({
 }) {
   const [name, setName] = useState(customer?.name ?? '')
   const [address, setAddress] = useState(customer?.address ?? '')
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const save = useSaveCustomer(staffId)
+  const saveCustomer = useSaveCustomer(staffId)
+  const { saving, failed, run } = useSave(() => saveCustomer({ id: customer?.id, name, address }), onSaved)
   const nameId = useId()
   const addressId = useId()
   const missing = missingFromCustomer({ name, address })
@@ -41,28 +39,9 @@ export function CustomerSheet({
   return (
     <Sheet
       title={customer ? 'Edit customer' : 'New customer'}
-      note={customer && capitalize(lastChangedText(customer.last_changed_by_name, customer.last_changed_at))}
+      note={customer && lastChangedSentence(customer)}
       onClose={onClose}
-      footer={
-        <button
-          type="button"
-          disabled={missing !== null || unchanged || saving}
-          onClick={async () => {
-            setSaving(true)
-            setFailed(false)
-            try {
-              onSaved(await save({ id: customer?.id, name, address }))
-            } catch {
-              setFailed(true)
-            } finally {
-              setSaving(false)
-            }
-          }}
-          className="min-h-14 w-full rounded-xl bg-brand px-4 text-xl font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600"
-        >
-          {missing ?? (customer ? 'Save changes' : 'Add customer')}
-        </button>
-      }
+      footer={<SaveButton label={missing ?? (customer ? 'Save changes' : 'Add customer')} disabled={missing !== null || unchanged || saving} onClick={run} />}
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -83,15 +62,11 @@ export function CustomerSheet({
             value={address}
             placeholder="For example: Purok 4, house with the blue gate"
             onChange={(e) => setAddress(e.target.value.replace(/\n/g, ' '))}
-            className={`${fieldClass} resize-none py-3 leading-snug placeholder:text-slate-500`}
+            className={`${fieldClass} resize-none py-3 leading-snug`}
           />
         </div>
         {failed && <Notice tone="problem">The customer did not save on this phone. Try again.</Notice>}
       </div>
     </Sheet>
   )
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }

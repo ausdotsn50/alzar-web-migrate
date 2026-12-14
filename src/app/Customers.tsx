@@ -28,7 +28,7 @@ export function Customers({ staffId }: { staffId: string }) {
           {found.map((c) => (
             <ItemRow key={c.id} name={c.name} onEdit={() => setEditing(c)}>
               <span className="leading-snug break-words text-slate-800">{c.address}</span>
-              <span className="text-sm text-slate-600">{lastChangedText(c.last_changed_by_name, c.last_changed_at)}</span>
+              <span className="text-sm text-slate-600">{lastChangedText(c)}</span>
             </ItemRow>
           ))}
         </ItemList>

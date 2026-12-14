@@ -2,17 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
+import { BEN, listedNames, MARA, NOW, UUID } from '../test/screens'
 import { Tabs } from './Tabs'
 
-const MARA = '6f0d7c1e-3a52-4f4b-9a37-0c3f6d1b2a10'
-const BEN = '6f0d7c1e-3a52-4f4b-9a37-0c3f6d1b2a11'
 const ROUND = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e01'
 const SLIM = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e02'
 
-// Monday 14 December 2026, 10:00 AM in Manila.
-const NOW = new Date('2026-12-14T02:00:00.000Z')
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 type SavedProduct = { id: string; name: string; centavos: number; changedBy?: string; changedAt?: string }
 
@@ -36,11 +32,6 @@ type Station = Awaited<ReturnType<typeof station>>
 async function openTab(db: Station, tab: 'Products' | 'Register') {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
   await userEvent.click(screen.getByRole('button', { name: tab }))
-}
-
-/** The names in the list, in order, read from each row's edit button. */
-function listedNames() {
-  return screen.getAllByRole('button', { name: /^Edit / }).map((b) => b.getAttribute('aria-label')!.replace(/^Edit /, ''))
 }
 
 async function openEdit(db: Station, name: string) {
@@ -126,6 +117,18 @@ describe('New product', () => {
     expect(within(sheet).getByRole('button', { name: 'Add product' })).toBeEnabled()
   })
 
+  it('takes a price up to ₱99,999.99, so an Order total always fits on the server', async () => {
+    const sheet = await openNew(await station())
+    await userEvent.type(within(sheet).getByLabelText('Name'), 'Water dispenser')
+
+    await userEvent.type(within(sheet).getByLabelText('Price'), '99999.99')
+    expect(within(sheet).getByRole('button', { name: 'Add product' })).toBeEnabled()
+
+    await userEvent.clear(within(sheet).getByLabelText('Price'))
+    await userEvent.type(within(sheet).getByLabelText('Price'), '100000')
+    expect(within(sheet).getByRole('button', { name: 'Enter a price' })).toBeDisabled()
+  })
+
   it('saves the Product on the phone in centavos, with a phone-made ID, the Staff member, and the phone time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
@@ -135,7 +138,7 @@ describe('New product', () => {
     await userEvent.type(within(sheet).getByLabelText('Name'), ' Round gallon refill ')
     await userEvent.type(within(sheet).getByLabelText('Price'), '28.50')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add product' }))
-    await screen.findByText('Added Round gallon refill')
+    await screen.findByText('Added Round gallon refill | ₱28.50')
 
     const queued = await db.getNextCrudTransaction()
     expect(queued?.crud).toHaveLength(1)
@@ -158,7 +161,7 @@ describe('New product', () => {
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Round gallon refill')
     await userEvent.type(within(sheet).getByLabelText('Price'), '28')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add product' }))
-    await screen.findByText('Added Round gallon refill')
+    await screen.findByText('Added Round gallon refill | ₱28.00')
 
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))
 
@@ -176,7 +179,7 @@ describe('Edit product', () => {
     expect(within(sheet).getByLabelText('Name')).toHaveValue('Round gallon refill')
     expect(within(sheet).getByLabelText('Price')).toHaveValue('28.00')
     expect(within(sheet).getByText('Last changed by Ben on Friday')).toBeInTheDocument()
-    expect(within(sheet).getByText('Each order keeps the price it had when it was logged.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Each order keeps the price it had when staff logged it.')).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
   })
 
@@ -207,7 +210,7 @@ describe('Edit product', () => {
     await userEvent.clear(within(sheet).getByLabelText('Price'))
     await userEvent.type(within(sheet).getByLabelText('Price'), '30')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
-    await screen.findByText('Saved Round gallon refill')
+    await screen.findByText('Saved Round gallon refill | ₱30.00')
 
     const [op] = (await db.getNextCrudTransaction())!.crud
     expect(op.id).toBe(ROUND)
@@ -225,7 +228,7 @@ describe('Edit product', () => {
     await userEvent.clear(within(sheet).getByLabelText('Price'))
     await userEvent.type(within(sheet).getByLabelText('Price'), '30')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
-    await screen.findByText('Saved Round gallon')
+    await screen.findByText('Saved Round gallon | ₱30.00')
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))
 
     const tile = await screen.findByRole('button', { name: /Round gallon/ })
@@ -245,7 +248,7 @@ describe('Edit product', () => {
     await userEvent.clear(screen.getByLabelText('Price'))
     await userEvent.type(screen.getByLabelText('Price'), '30')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await screen.findByText('Saved Round gallon refill')
+    await screen.findByText('Saved Round gallon refill | ₱30.00')
 
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))
     await waitFor(() => expect(within(screen.getByRole('button', { name: /Round gallon refill/ })).getByText('₱30.00')).toBeInTheDocument())

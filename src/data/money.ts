@@ -5,13 +5,22 @@ export function peso(centavos: number): string {
   return `₱${pesoFormat.format(centavos / 100)}`
 }
 
-/** A typed peso amount → centavos: "28", "28.5", and "28.50" → 2800, 2850, 2850. Null when it is not an amount above 0 with at most 2 decimals. */
+/**
+ * The largest amount a peso field takes: ₱99,999.99. Any Order total from it still fits the server's columns,
+ * so no upload can fail on its size and block the changes behind it.
+ */
+export const MAX_PESO_CENTAVOS = 9_999_999
+
+/**
+ * A typed peso amount → centavos: "28", "28.5", and "28.50" → 2800, 2850, 2850.
+ * Null when it is not an amount above ₱0 and up to ₱99,999.99, with at most 2 decimals.
+ */
 export function parsePeso(text: string): number | null {
   const t = text.trim()
-  if (!/^\d+(\.\d{0,2})?$/.test(t) && !/^\.\d{1,2}$/.test(t)) return null
+  if (!/^\d*(\.\d{0,2})?$/.test(t) || !/\d/.test(t)) return null
   const [whole, part = ''] = t.split('.')
   const centavos = Number(whole || '0') * 100 + Number(part.padEnd(2, '0'))
-  return centavos > 0 ? centavos : null
+  return centavos > 0 && centavos <= MAX_PESO_CENTAVOS ? centavos : null
 }
 
 /** Centavos as the text of a peso field: 2800 → "28.00". */

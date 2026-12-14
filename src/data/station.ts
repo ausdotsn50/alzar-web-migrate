@@ -1,6 +1,7 @@
 // The one module through which screens read and write the phone's local copy of the Station's data.
 import { usePowerSync, useQuery } from '@powersync/react'
 import { useCallback } from 'react'
+import { MAX_PESO_CENTAVOS } from './money'
 
 export type Product = { id: string; name: string; base_price_centavos: number }
 
@@ -81,17 +82,18 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
 
 export type ProductDraft = { name: string; basePriceCentavos: number | null }
 
-/** A Product needs a name and a base price above ₱0. Says what is missing first, or null when nothing is. */
-export function missingFromProduct({ name, basePriceCentavos }: ProductDraft): 'Enter a name' | 'Enter a price' | null {
+/** A Product needs a name and a base price from ₱0.01 to ₱99,999.99. Says what is missing first, or null when nothing is. */
+export function missingFromProduct({ name, basePriceCentavos: c }: ProductDraft): 'Enter a name' | 'Enter a price' | null {
   if (!name.trim()) return 'Enter a name'
-  if (basePriceCentavos === null || !Number.isInteger(basePriceCentavos) || basePriceCentavos <= 0) return 'Enter a price'
+  if (c === null || !Number.isInteger(c) || c <= 0 || c > MAX_PESO_CENTAVOS) return 'Enter a price'
   return null
 }
 
 /**
  * Adds a Product (no id) or changes one (with its id) on the phone, online or offline, at the phone time.
  * A new base price applies only to Orders logged after it: each Order keeps the unit price it saved.
- * The server sets "created by" and "last changed by" from the login. Resolves to the saved name.
+ * The phone writes the Staff member as "created by" and "last changed by" so the row shows it offline.
+ * The server sets both from the login when the change uploads. Resolves to the saved name.
  */
 export function useSaveProduct(staffId: string): (product: ProductDraft & { id?: string }) => Promise<string> {
   const db = usePowerSync()
@@ -110,6 +112,7 @@ export function useSaveProduct(staffId: string): (product: ProductDraft & { id?:
           id,
         ])
       } else {
+        // uuid() makes the ID on the phone, so two offline phones never make the same one.
         await db.execute(
           `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at)
            VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
