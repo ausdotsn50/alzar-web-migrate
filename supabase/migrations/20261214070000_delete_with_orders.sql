@@ -81,22 +81,19 @@ end;
 $$;
 
 -- Runs after a Customer's or a Product's Delete: deletes its Orders with the same time and "deleted by".
--- It runs with the rights of its owner, so it reaches every Order of the item.
+-- The trigger's argument names the Order column that points at the item. Staff logins may update Orders, so the
+-- function runs with the rights of the login that deleted the item.
 create function private.delete_orders_with_item() returns trigger
 language plpgsql
-security definer
 set search_path = ''
 as $$
 begin
   if old.deleted_at is null and new.deleted_at is not null then
     perform set_config('alzar.deleting_with', new.id::text, true);
-    if tg_table_name = 'products' then
-      update public.orders set deleted_at = new.deleted_at, deleted_by = new.deleted_by, deleted_with = new.id
-      where product_id = new.id and deleted_at is null;
-    else
-      update public.orders set deleted_at = new.deleted_at, deleted_by = new.deleted_by, deleted_with = new.id
-      where customer_id = new.id and deleted_at is null;
-    end if;
+    execute format(
+      'update public.orders set deleted_at = $1, deleted_by = $2, deleted_with = $3 where %I = $3 and deleted_at is null',
+      tg_argv[0]
+    ) using new.deleted_at, new.deleted_by, new.id;
     perform set_config('alzar.deleting_with', '', true);
   end if;
   return null;
@@ -105,8 +102,8 @@ $$;
 
 create trigger delete_orders_with_item
 after update of deleted_at on public.products
-for each row execute function private.delete_orders_with_item();
+for each row execute function private.delete_orders_with_item('product_id');
 
 create trigger delete_orders_with_item
 after update of deleted_at on public.customers
-for each row execute function private.delete_orders_with_item();
+for each row execute function private.delete_orders_with_item('customer_id');

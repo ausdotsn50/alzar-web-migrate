@@ -1,15 +1,13 @@
 import { peso } from '../data/money'
-import { useOrdersWith, type OrdersWith } from '../data/sales'
+import { useOrdersWith, type ItemKind, type OrdersWith } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
 import { plural } from '../data/words'
 import { useSave } from '../ui/Form'
 import { Question } from '../ui/Question'
 import { Notice } from '../ui/Screen'
 
-type Kind = 'product' | 'customer'
-
 /** What a Delete does to the Orders of the item, in prototype D's words. */
-function effect(kind: Kind, o: OrdersWith): string {
+function effect(kind: ItemKind, o: OrdersWith): string {
   if (o.count === 0) return kind === 'product' ? 'It has no orders.' : 'This customer has no orders.'
   const stop = `${o.count === 1 ? 'It stops' : 'They stop'} counting in Revenue.`
   if (kind === 'product') return `This also deletes its ${plural(o.count, 'order')}, worth ${peso(o.centavos)}. ${stop}`
@@ -18,7 +16,7 @@ function effect(kind: Kind, o: OrdersWith): string {
   return `This also deletes this customer’s ${plural(o.count, 'order')}, worth ${peso(o.centavos)}. ${stop}${today}`
 }
 
-function note(kind: Kind, o: OrdersWith): string {
+function note(kind: ItemKind, o: OrdersWith): string {
   const what = kind === 'product' ? `it${o.count ? ' and its orders' : ''}` : `the customer${o.count ? ' and the orders' : ''}`
   return `You can restore ${what} for 30 days, from More, then Deleted items.`
 }
@@ -34,7 +32,7 @@ export function DeleteItemQuestion({
   onCancel,
   onDeleted,
 }: {
-  kind: Kind
+  kind: ItemKind
   item: { id: string; name: string }
   staffId: string
   onCancel: () => void
