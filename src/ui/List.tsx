@@ -55,6 +55,25 @@ export function ItemList({ label, children }: { label: string; children: ReactNo
  * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
  * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
  */
+/**
+ * A list row that shows an amount: a bold headline, one gray line under it, and on the right the amount over its time.
+ * The right column keeps 24 px from the text.
+ */
+export function AmountRow({ headline, detail, amount, meta }: { headline: string; detail: ReactNode; amount: string; meta?: string }) {
+  return (
+    <li className="flex gap-6 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-semibold leading-snug break-words">{headline}</span>
+        <span className="text-sm text-slate-600">{detail}</span>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="font-bold leading-snug tabular-nums">{amount}</span>
+        {meta && <span className="text-sm text-slate-600 tabular-nums">{meta}</span>}
+      </div>
+    </li>
+  )
+}
+
 export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () => void; children: ReactNode }) {
   return (
     <li className="flex items-center gap-6 py-3">

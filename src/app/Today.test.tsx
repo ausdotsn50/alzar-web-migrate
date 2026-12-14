@@ -50,7 +50,7 @@ async function openToday(db: Station) {
 const DAY: LoggedOrder[] = [
   { product: ROUND, quantity: 2, unit: 2800, at: '2026-12-14T01:05:00.000Z', by: BEN }, // 9:05 AM
   { product: SLIM, quantity: 1, unit: 2500, at: '2026-12-14T01:40:00.000Z' }, // 9:40 AM
-  { product: ROUND, customer: ANA, type: 'delivery', quantity: 3, unit: 2800, fee: 500, at: '2026-12-14T11:18:00.000Z', by: BEN }, // 7:18 PM
+  { product: ROUND, customer: ANA, type: 'delivery', quantity: 3, unit: 2800, fee: 500, at: '2026-12-14 11:18:00.000Z', by: BEN }, // 7:18 PM, in the text form that comes from the server
   { product: ROUND, quantity: 1, unit: 2800, at: '2026-12-14T11:30:00.000Z' }, // 7:30 PM
   { product: SLIM, quantity: 4, unit: 2500, at: '2026-12-14T11:45:00.000Z', deleted: true },
   { product: ROUND, quantity: 9, unit: 2800, at: '2026-12-13T12:00:00.000Z' }, // yesterday 8:00 PM
@@ -160,6 +160,40 @@ describe('Business day', () => {
     expect(within(card).getByText('₱168.00')).toBeInTheDocument()
     const orders = screen.getByRole('region', { name: 'Orders' })
     expect(within(orders).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['7 AM', '12 AM'])
+  })
+
+  it('counts an Order at 11:59 PM today, and none from after the next midnight', async () => {
+    vi.setSystemTime(new Date('2026-12-14T15:59:30.000Z')) // 11:59:30 PM in Manila
+    await openToday(
+      await station([
+        { product: ROUND, quantity: 1, unit: 2800, at: '2026-12-14T15:59:00.000Z' }, // 11:59 PM today
+        { product: ROUND, quantity: 2, unit: 2800, at: '2026-12-14T16:00:00.000Z' }, // 12:00 AM tomorrow, from a phone clock ahead
+      ]),
+    )
+
+    const card = await screen.findByRole('region', { name: 'Revenue today' })
+    expect(within(card).getByText('₱28.00')).toBeInTheDocument()
+  })
+})
+
+describe('Deletes on this phone', () => {
+  it('leaves out at once the Orders of a Product or a Customer deleted on this phone', async () => {
+    const db = await station(DAY)
+    await db.execute("UPDATE products SET deleted_at = '2026-12-14T12:00:00.000Z' WHERE id = ?", [SLIM])
+    await db.execute("UPDATE customers SET deleted_at = '2026-12-14T12:00:00.000Z' WHERE id = ?", [ANA])
+    await openToday(db)
+
+    const card = await screen.findByRole('region', { name: 'Revenue today' })
+    expect(await within(card).findByText('₱84.00')).toBeInTheDocument()
+  })
+
+  it('also leaves out the Orders of a Customer whose Delete has synced, so that the Customer is gone from the phone', async () => {
+    const db = await station(DAY)
+    await db.execute('DELETE FROM customers WHERE id = ?', [ANA])
+    await openToday(db)
+
+    const card = await screen.findByRole('region', { name: 'Revenue today' })
+    expect(await within(card).findByText('₱109.00')).toBeInTheDocument()
   })
 })
 

@@ -7,7 +7,7 @@
   --color-brand-soft: #e1f5fe;
   --color-brand-line: #b3e5fc;
   /* The dots that mark an Order's type on Today. */
-  --color-walkin: #26a69a;
+  --color-walkin: #00897b;
   --color-delivery: #0277bd;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

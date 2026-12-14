@@ -9,8 +9,6 @@ export type OrderLine = {
   id: string
   type: OrderType
   quantity: number
-  unit_price_centavos: number
-  delivery_fee_centavos: number
   total_centavos: number
   logged_at: string
   product_id: string
@@ -20,20 +18,21 @@ export type OrderLine = {
 }
 
 /**
- * The Orders of one Business day that count: not deleted, and their Product and Customer not deleted on this phone.
- * So the effect of a Delete shows at once, even offline. Newest first.
+ * The Orders of one Business day that count: not deleted, and their Product and Customer still on this phone and not
+ * deleted. So the effect of a Delete shows at once, even offline, and also after the Delete syncs and the row leaves
+ * the phone. Newest first.
  */
 export function useOrdersOfDay(day: string): OrderLine[] {
   const { start, end } = businessDayRange(day)
   const { data } = useQuery<OrderLine>(
-    `SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
+    `SELECT o.id, o.type, o.quantity, o.total_centavos, o.logged_at,
             o.product_id, p.name AS product_name, c.name AS customer_name, s.name AS logged_by_name
      FROM orders o
      JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
      LEFT JOIN customers c ON c.id = o.customer_id
      LEFT JOIN staff s ON s.id = o.logged_by
      WHERE o.deleted_at IS NULL
-       AND (o.customer_id IS NULL OR c.deleted_at IS NULL)
+       AND (o.customer_id IS NULL OR (c.id IS NOT NULL AND c.deleted_at IS NULL))
        AND julianday(o.logged_at) >= julianday(?) AND julianday(o.logged_at) < julianday(?)
      ORDER BY julianday(o.logged_at) DESC`,
     [start, end],
@@ -41,14 +40,32 @@ export function useOrdersOfDay(day: string): OrderLine[] {
   return data
 }
 
-/** Today's Business day, as "2026-12-14". It moves on by itself at midnight in Manila. */
+/**
+ * Today's Business day, as "2026-12-14". It moves on by itself at midnight in Manila. A phone can pause timers while
+ * it sleeps, so the day is also checked again each time the app comes back to the front.
+ */
 export function useToday(): string {
   const [day, setDay] = useState(() => businessDay(new Date()))
   useEffect(() => {
-    const { end } = businessDayRange(day)
-    const timer = window.setTimeout(() => setDay(businessDay(new Date())), Math.max(1000, Date.parse(end) - Date.now() + 1000))
-    return () => window.clearTimeout(timer)
-  }, [day])
+    let timer = 0
+    const check = () => {
+      window.clearTimeout(timer)
+      const today = businessDay(new Date())
+      setDay(today)
+      timer = window.setTimeout(check, Math.max(1000, Date.parse(businessDayRange(today).end) - Date.now() + 1000))
+    }
+    const checkWhenShown = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+    check()
+    document.addEventListener('visibilitychange', checkWhenShown)
+    window.addEventListener('focus', check)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', checkWhenShown)
+      window.removeEventListener('focus', check)
+    }
+  }, [])
   return day
 }
 
