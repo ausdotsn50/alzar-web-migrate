@@ -79,7 +79,7 @@ describe('Customers', () => {
     const ben = await newStaffMember('Ben')
     const id = await addCustomer(mara)
 
-    await ben.client.from('customers').update({ address: 'Purok 5', last_changed_by: mara.id, last_changed_at: '2026-12-14T03:00:00.000Z', created_by: ben.id }).eq('id', id)
+    await ben.client.from('customers').update({ address: 'Purok 5', address_changed_at: '2026-12-14T03:00:00.000Z', last_changed_by: mara.id, last_changed_at: '2026-12-14T03:00:00.000Z', created_by: ben.id }).eq('id', id)
 
     const { data } = await mara.client.from('customers').select('address, created_by, last_changed_by, last_changed_at').eq('id', id).single()
     expect(data).toEqual({ address: 'Purok 5', created_by: mara.id, last_changed_by: ben.id, last_changed_at: '2026-12-14T03:00:00+00:00' })

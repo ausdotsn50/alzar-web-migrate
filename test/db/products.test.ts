@@ -44,7 +44,8 @@ describe('Products', () => {
     const id = randomUUID()
     await mara.client.from('products').insert({ id, name: 'Slim gallon refill', base_price_centavos: 2500 })
 
-    await ben.client.from('products').update({ base_price_centavos: 3000, created_by: ben.id }).eq('id', id)
+    const later = new Date(Date.now() + 60_000).toISOString()
+    await ben.client.from('products').update({ base_price_centavos: 3000, base_price_centavos_changed_at: later, last_changed_at: later, created_by: ben.id }).eq('id', id)
 
     const { data } = await mara.client.from('products').select('base_price_centavos, created_by, last_changed_by').eq('id', id).single()
     expect(data).toEqual({ base_price_centavos: 3000, created_by: mara.id, last_changed_by: ben.id })
@@ -91,8 +92,11 @@ describe('Products', () => {
       logged_at: '2026-12-14T01:23:45.678Z',
     })
 
-    const { error } = await mara.client.from('products').update({ base_price_centavos: 3000, last_changed_at: '2026-12-14T02:00:00.000Z' }).eq('id', productId)
+    const later = new Date(Date.now() + 60_000).toISOString()
+    const { error } = await mara.client.from('products').update({ base_price_centavos: 3000, base_price_centavos_changed_at: later, last_changed_at: later }).eq('id', productId)
     expect(error).toBeNull()
+    const { data: changed } = await mara.client.from('products').select('base_price_centavos').eq('id', productId).single()
+    expect(changed).toEqual({ base_price_centavos: 3000 })
 
     const { data } = await mara.client.from('orders').select('unit_price_centavos, total_centavos').eq('id', orderId).single()
     expect(data).toEqual({ unit_price_centavos: 2800, total_centavos: 5600 })

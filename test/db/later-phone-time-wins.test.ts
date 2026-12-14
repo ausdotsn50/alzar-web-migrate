@@ -102,4 +102,36 @@ describe('Later phone time wins per field', () => {
 
     expect(await product(mara, id)).toMatchObject({ name: 'Round gallon', last_changed_by: ben.id, last_changed_at: '2026-12-14T03:00:00+00:00' })
   })
+
+  it('ends with the same value whichever order two changes with the same phone time arrive in', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const first = await newProduct(mara)
+    const second = await newProduct(mara)
+    const maraChange = { name: 'Round gallon', name_changed_at: MIDDLE, last_changed_at: MIDDLE }
+    const benChange = { name: 'Round refill', name_changed_at: MIDDLE, last_changed_at: MIDDLE }
+
+    await mara.client.from('products').update(maraChange).eq('id', first)
+    await ben.client.from('products').update(benChange).eq('id', first)
+    await ben.client.from('products').update(benChange).eq('id', second)
+    await mara.client.from('products').update(maraChange).eq('id', second)
+
+    const a = await product(mara, first)
+    const b = await product(mara, second)
+    expect(a.name).toBe(b.name)
+  })
+
+  it('uses the phone time of the edit, not the time it arrives: an old offline edit loses to a newer synced one', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const id = await newProduct(mara)
+    await ben.client.from('products').update({ base_price_centavos: 3000, base_price_centavos_changed_at: LATE, last_changed_at: LATE }).eq('id', id)
+
+    // Mara's phone was offline since MIDDLE and syncs now.
+    await mara.client.from('products').update({ base_price_centavos: 2500, base_price_centavos_changed_at: MIDDLE, last_changed_at: MIDDLE }).eq('id', id)
+    await mara.client.from('products').update({ base_price_centavos: 2500, base_price_centavos_changed_at: MIDDLE, last_changed_at: MIDDLE }).eq('id', id)
+
+    expect(await product(mara, id)).toMatchObject({ base_price_centavos: 3000 })
+  })
 })
+
