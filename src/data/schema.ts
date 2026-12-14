@@ -64,4 +64,20 @@ const orders = new Table(
   { indexes: { logged_at: ['logged_at'] } },
 )
 
-export const AppSchema = new Schema({ staff, products, customers, station_settings, orders })
+/**
+ * Stays on this phone only and never uploads: a message for each Order this phone logged that left Revenue on upload,
+ * because another phone had deleted its Product or Customer (#30). The id is the Order's id.
+ */
+const order_notices = new Table(
+  {
+    headline: column.text,
+    total_centavos: column.integer,
+    logged_at: column.text,
+    /** 'product' or 'customer'. */
+    item_kind: column.text,
+    item_name: column.text,
+  },
+  { localOnly: true },
+)
+
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, order_notices })
