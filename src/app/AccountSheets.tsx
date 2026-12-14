@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { MIN_PASSWORD_LETTERS, passwordLength, useAccount } from '../data/account'
+import { MIN_PASSWORD_CHARACTERS, PASSWORD_NOT_CHANGED, passwordLength, useAccount } from '../data/account'
 import { useWaitingChangesOrLoading } from '../data/station'
 import { plural } from '../data/words'
 import { fieldClass, SaveButton } from '../ui/Form'
@@ -13,7 +13,7 @@ export function ChangePasswordSheet({ name, online, onClose, onSaved }: { name: 
   const [again, setAgain] = useState('')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const short = passwordLength(first) < MIN_PASSWORD_LETTERS
+  const short = passwordLength(first) < MIN_PASSWORD_CHARACTERS
   const differ = again.length > 0 && first !== again
   const ready = online && !short && first === again
   const label = !online ? 'Needs internet' : short ? 'Enter a new password' : first !== again ? 'Type it the same twice' : 'Save new password'
@@ -21,7 +21,7 @@ export function ChangePasswordSheet({ name, online, onClose, onSaved }: { name: 
   const save = async () => {
     setSaving(true)
     setProblem(null)
-    const answer = await changePassword(first).catch(() => 'The password did not change. Try again.')
+    const answer = await changePassword(first).catch(() => PASSWORD_NOT_CHANGED)
     setSaving(false)
     if (answer) setProblem(answer)
     else onSaved()
@@ -35,7 +35,7 @@ export function ChangePasswordSheet({ name, online, onClose, onSaved }: { name: 
       footer={<SaveButton label={saving ? 'Saving…' : label} disabled={!ready || saving} onClick={save} />}
     >
       <div className="flex flex-col gap-4">
-        <PasswordField label="New password" value={first} onChange={setFirst} hint={first.length > 0 && short ? `Use ${MIN_PASSWORD_LETTERS} characters or more.` : undefined} />
+        <PasswordField label="New password" value={first} onChange={setFirst} hint={first.length > 0 && short ? `Use ${MIN_PASSWORD_CHARACTERS} characters or more.` : undefined} />
         <PasswordField label="New password again" value={again} onChange={setAgain} problem={differ ? 'The two passwords are not the same.' : undefined} />
         {!online && <p className="text-sm text-slate-600">You are offline. Connect to the internet to change your password.</p>}
         {problem && <Notice tone="problem">{problem}</Notice>}
@@ -49,7 +49,7 @@ function PasswordField({ label, value, onChange, hint, problem }: { label: strin
   const note = hint ?? problem
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={`${id}-field`} className="text-sm font-semibold text-slate-700">
+      <label htmlFor={`${id}-field`} className="font-semibold text-slate-600">
         {label}
       </label>
       <input
@@ -59,7 +59,7 @@ function PasswordField({ label, value, onChange, hint, problem }: { label: strin
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-describedby={note ? id : undefined}
-        className={`${fieldClass} h-14 text-lg`}
+        className={`${fieldClass} h-12`}
       />
       {note && (
         <span id={id} className={`text-sm ${problem ? 'text-red-700' : 'text-slate-600'}`}>

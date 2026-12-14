@@ -1,8 +1,9 @@
+import { PowerSyncContext } from '@powersync/react'
 import { createClient } from '@supabase/supabase-js'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { changePasswordWith } from '../backend/auth'
+import { changePasswordWith, signOutWith } from '../backend/auth'
 import { AccountContext, LAST_USE, type Account } from '../data/account'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
 import { BEN, MARA } from '../test/screens'
@@ -200,13 +201,26 @@ describe('30-day sign-out', () => {
     expect(account.signOut).not.toHaveBeenCalled()
   })
 
-  it('does not apply the rule offline', async () => {
+  it('does not apply the rule offline, and signs out at the next online moment', async () => {
     lastUsed(45)
     const account = fakeAccount()
-    openApp(await station(), account, false)
+    const db = await station()
+    const app = openApp(db, account, false)
 
-    await vi.waitFor(() => expect(Date.now() - Date.parse(localStorage.getItem(LAST_USE)!)).toBeLessThan(DAY))
+    await screen.findByRole('button', { name: 'More' })
+    await new Promise((r) => setTimeout(r, 300))
     expect(account.signOut).not.toHaveBeenCalled()
+    // Using the phone offline after the 30 days does not start them again.
+    expect(Date.now() - Date.parse(localStorage.getItem(LAST_USE)!)).toBeGreaterThan(44 * DAY)
+
+    app.rerender(
+      <PowerSyncContext.Provider value={db}>
+        <AccountContext.Provider value={account}>
+          <Tabs staffId={MARA} online />
+        </AccountContext.Provider>
+      </PowerSyncContext.Provider>,
+    )
+    await vi.waitFor(() => expect(account.signOut).toHaveBeenCalledOnce())
   })
 
   it('waits for the upload queue, so the queue stays and no other Staff member uploads it', async () => {
@@ -223,5 +237,41 @@ describe('30-day sign-out', () => {
 
     await act(() => markSynced(db))
     await vi.waitFor(() => expect(account.signOut).toHaveBeenCalledOnce())
+  })
+})
+
+describe('Sign out on the phone', () => {
+  /** A Supabase client signed in as Mara, whose network edge answers with `respond`. */
+  function signedIn(respond: () => Promise<Response>) {
+    const session = { access_token: 't', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: MARA } }
+    const kept = new Map([['sb-test-auth-token', JSON.stringify(session)]])
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }
+    const client = createClient('https://test.supabase.co', 'sb_publishable_test', {
+      auth: { persistSession: true, autoRefreshToken: false, storage },
+      global: { fetch: vi.fn<typeof globalThis.fetch>(() => respond()) },
+    })
+    return { client, signedIn: () => kept.has('sb-test-auth-token') }
+  }
+  const connector = { fetchCredentials: async () => null, uploadData: async () => {} }
+
+  it('refuses while a change waits, and keeps the change and the session', async () => {
+    const db = await station()
+    await queueOneChange(db)
+    const { client, signedIn: still } = signedIn(() => Promise.reject(new TypeError('Failed to fetch')))
+
+    await expect(signOutWith(client, db, connector)()).rejects.toThrow()
+    expect(await db.getAll('SELECT id FROM ps_crud')).toHaveLength(1)
+    expect(still()).toBe(true)
+  })
+
+  it('signs out offline, and clears the local copy and the last use', async () => {
+    const db = await station()
+    localStorage.setItem(LAST_USE, new Date().toISOString())
+    const { client, signedIn: still } = signedIn(() => Promise.reject(new TypeError('Failed to fetch')))
+
+    await signOutWith(client, db, connector)()
+    expect(still()).toBe(false)
+    expect(await db.getAll('SELECT id FROM staff')).toEqual([])
+    expect(localStorage.getItem(LAST_USE)).toBeNull()
   })
 })
