@@ -14,6 +14,22 @@ export function businessDay(at: Date): string {
   return dayFormat.format(at)
 }
 
+/**
+ * The first moment of a Business day and of the next one, as ISO times. Manila keeps UTC+8 all year, with no daylight
+ * saving time, so a Business day is midnight to midnight at +08:00.
+ */
+export function businessDayRange(day: string): { start: string; end: string } {
+  const start = new Date(`${day}T00:00:00+08:00`)
+  return { start: start.toISOString(), end: new Date(start.getTime() + DAY_MS).toISOString() }
+}
+
+const hourFormat = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric' })
+
+/** "7 PM", the hour heading of an Order, with plain spaces. */
+export function hourText(at: Date): string {
+  return hourFormat.format(at).replace(/\s/g, ' ')
+}
+
 /** "8:30 AM", with plain spaces. */
 export function clockTime(at: Date): string {
   return timeFormat.format(at).replace(/\s/g, ' ')
