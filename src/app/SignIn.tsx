@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { SignIn as SignInFn } from '../backend/auth'
-import { Logo } from '../ui/Icon'
-import { FullScreen, Notice } from '../ui/Screen'
+import { FullScreen, Notice, ScreenTitle } from '../ui/Screen'
 
 export function SignIn({ online, signIn }: { online: boolean; signIn: SignInFn }) {
   const [email, setEmail] = useState('')
@@ -24,10 +23,7 @@ export function SignIn({ online, signIn }: { online: boolean; signIn: SignInFn }
   return (
     <FullScreen>
       <div className="flex flex-col gap-8">
-        <div className="flex items-center gap-3">
-          <Logo />
-          <h1 className="text-xl font-bold text-brand-dark">Sign in to Alzar</h1>
-        </div>
+        <ScreenTitle>Sign in to Alzar</ScreenTitle>
 
         <form onSubmit={submit} className="flex flex-col gap-4">
           <label className="block font-semibold">

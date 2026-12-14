@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { InstallGate, type Browser } from './InstallGate'
+import { act } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { InstallGate, useThisBrowser, type Browser } from './InstallGate'
 
 // Real user agents, as each browser sends them.
 const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
@@ -10,6 +11,8 @@ const IPHONE_MESSENGER =
 const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
 const ANDROID_FACEBOOK =
   'Mozilla/5.0 (Linux; Android 14; SM-A145F Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.48.86;]'
+const ANDROID_SAMSUNG = 'Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-A145F) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36'
+const ANDROID_TABLET_DESKTOP_SITE = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const tab = (userAgent: string, touchPoints = 5): Browser => ({ installed: false, userAgent, touchPoints, address: 'app.alzar.workers.dev', skip: false })
@@ -40,7 +43,7 @@ describe('Install Alzar', () => {
     expect(screen.queryByText('Sign in to Alzar')).toBeNull()
     expect(steps()).toEqual([
       'Tap the Share button, then "Add to Home Screen".',
-      'Make sure that "Open as Web App" is on, then tap Add.',
+      'If you see "Open as Web App", make sure that it is on. Then tap Add.',
       'Close Safari and open Alzar from the Home Screen icon.',
     ])
     // An install with "Open as Web App" off opens in Safari and lands here.
@@ -60,20 +63,31 @@ describe('Install Alzar', () => {
 
   it('says to open the link in Safari inside Messenger on an iPhone, or in another iPhone browser', () => {
     open(tab(IPHONE_MESSENGER))
-    expect(screen.getByText('Open this link in Safari')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open this link in Safari' })).toBeInTheDocument()
     expect(screen.getByText('app.alzar.workers.dev')).toBeInTheDocument()
     expect(screen.queryByText('Tap Install.')).toBeNull()
   })
 
   it('says to open the link in Chrome inside Facebook on Android', () => {
     open(tab(ANDROID_FACEBOOK))
-    expect(screen.getByText('Open this link in Chrome')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open this link in Chrome' })).toBeInTheDocument()
     expect(screen.getByText('app.alzar.workers.dev')).toBeInTheDocument()
+  })
+
+  it('sends Samsung Internet to Chrome', () => {
+    open(tab(ANDROID_SAMSUNG))
+    expect(screen.getByRole('heading', { name: 'Open this link in Chrome' })).toBeInTheDocument()
+  })
+
+  it('shows the Android steps on an Android tablet that asks for desktop sites', () => {
+    open(tab(ANDROID_TABLET_DESKTOP_SITE))
+    expect(screen.getByRole('heading', { name: 'Steps in Chrome' })).toBeInTheDocument()
+    expect(screen.getByText('Already installed? Close this tab and open Alzar from its icon.')).toBeInTheDocument()
   })
 
   it('sends Chrome on an iPhone to Safari', () => {
     open(tab(IPHONE_CHROME))
-    expect(screen.getByText('Open this link in Safari')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open this link in Safari' })).toBeInTheDocument()
   })
 
   it('shows the computer steps on a computer', () => {
@@ -87,5 +101,40 @@ describe('Install Alzar', () => {
   it('lets local development and the tests past the screen', () => {
     open({ ...tab(ANDROID_CHROME), skip: true })
     expect(screen.getByText('Sign in to Alzar')).toBeInTheDocument()
+  })
+
+  describe('in a real browser', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    /** A browser whose display mode is "browser" (a tab) until `install` runs. */
+    function displayMode() {
+      let tab = true
+      const listeners = new Set<() => void>()
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return query === '(display-mode: browser)' && tab
+        },
+        addEventListener: (_: string, f: () => void) => listeners.add(f),
+        removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+      }))
+      return { install: () => ((tab = false), listeners.forEach((f) => f())) }
+    }
+
+    function LiveGate() {
+      return (
+        <InstallGate browser={{ ...useThisBrowser(), skip: false }}>
+          <p>Sign in to Alzar</p>
+        </InstallGate>
+      )
+    }
+
+    it('opens the app when a tab becomes an app window', () => {
+      const mode = displayMode()
+      render(<LiveGate />)
+      expect(screen.getByRole('heading', { name: 'Install Alzar' })).toBeInTheDocument()
+
+      act(() => mode.install())
+      expect(screen.getByText('Sign in to Alzar')).toBeInTheDocument()
+    })
   })
 })
