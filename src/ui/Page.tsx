@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 
 /**
  * A full page over a tab, such as the Change log: a white header with Back, the title, and a gray line under it.
- * Back and Escape close it. The tab bar stays in view under it, as in the prototype, and a tap on a tab leaves it.
+ * Back and Escape close it. The tab bar stays in view under it, as in the prototype, and a tap on another tab leaves it.
  */
 export function Page({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
   const titleId = useId()

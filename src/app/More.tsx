@@ -32,12 +32,15 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
   const closePage = useCallback(() => setPage(null), [])
   return (
     <div className="flex flex-col gap-8">
-      <MenuGroup title="Station">
-        <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
-        {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
-        <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
-        <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
-      </MenuGroup>
+      {/* A page covers the menu. Leaving the menu out keeps screen readers on the page. */}
+      {page === null && (
+        <MenuGroup title="Station">
+          <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
+          {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
+          <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
+          <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
+        </MenuGroup>
+      )}
       {page === 'report' && <SalesReport onBack={closePage} />}
       {page === 'log' && (
         <Page title="Change log" subtitle="Every change, newest first" onBack={closePage}>

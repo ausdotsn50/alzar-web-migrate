@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useExpensesBetween } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
-import { addDays, dayText, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
+import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
 import { useOrdersBetween, useToday } from '../data/sales'
-import { businessDayRange } from '../data/when'
+import { daysRange } from '../data/when'
 import { Chip } from '../ui/Chip'
 import { fieldClass } from '../ui/Form'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
@@ -12,17 +12,19 @@ import { SectionHeading } from '../ui/Section'
 import { TypeTile } from './TypeTile'
 
 /**
- * The Sales report page: the prototype's Sales report (ticket #18, item 14). It opens on This month and works offline
- * from the Orders and Expenses on the phone, deleted ones left out. It shows no sync line: the header shows the sync.
+ * The Sales report page: the prototype's Sales report (tickets #14 and #18, item 14). It opens on This month and works
+ * offline from the Orders and Expenses on the phone, deleted ones left out. It shows no sync line (ticket #18).
  */
 export function SalesReport({ onBack }: { onBack: () => void }) {
   const today = useToday()
   const [key, setKey] = useState<RangeKey>('month')
   const [custom, setCustom] = useState<DayRange>(() => ({ from: addDays(today, -6), to: today }))
-  const range = rangeOf(key, today, custom)
-  const orders = useOrdersBetween(businessDayRange(range.from).start, businessDayRange(range.to).end)
-  const expenses = useExpensesBetween(businessDayRange(range.from).start, businessDayRange(range.to).end)
-  const report = salesReport(range, orders, expenses)
+  const { from, to } = rangeOf(key, today, custom)
+  const range = { from, to }
+  const { start, end } = daysRange(from, to)
+  const orders = useOrdersBetween(start, end)
+  const expenses = useExpensesBetween(start, end)
+  const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])
   const chips = useRef<HTMLDivElement>(null)
 
   // This month sits off the right edge on a small phone. Scroll the chosen chip into view.
@@ -42,9 +44,16 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           {key === 'custom' && (
-            <div className="grid grid-cols-2 gap-2">
-              <DateField label="From" value={custom.from} max={today} onChange={(from) => setCustom((c) => ({ ...c, from }))} />
-              <DateField label="To" value={custom.to} max={today} onChange={(to) => setCustom((c) => ({ ...c, to }))} />
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <DateField label="From" value={custom.from} max={today} onChange={(day) => setCustom((c) => ({ ...c, from: day }))} />
+                <DateField label="To" value={custom.to} max={today} onChange={(day) => setCustom((c) => ({ ...c, to: day }))} />
+              </div>
+              {from !== (custom.from <= custom.to ? custom.from : custom.to) && from !== today && (
+                <p className="text-sm text-slate-600">
+                  A range covers {LONGEST_RANGE_DAYS} days at most, so it starts on {rangeText({ from, to: from })}.
+                </p>
+              )}
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -104,7 +113,10 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** A date field of the Custom range. A date after today becomes today: a range cannot end after today. */
+/**
+ * A date field of the Custom range. A date after today becomes today: a range cannot end after today. A cleared field
+ * keeps its date, because a range needs both ends.
+ */
 function DateField({ label, value, max, onChange }: { label: string; value: string; max: string; onChange: (day: string) => void }) {
   const id = useId()
   return (
@@ -117,7 +129,7 @@ function DateField({ label, value, max, onChange }: { label: string; value: stri
         type="date"
         max={max}
         value={value}
-        onChange={(e) => onChange(e.target.value && e.target.value <= max ? e.target.value : max)}
+        onChange={(e) => e.target.value && onChange(e.target.value <= max ? e.target.value : max)}
         className={`${fieldClass} h-12 min-w-0 px-2`}
       />
     </div>
