@@ -3,11 +3,14 @@ import { useExpensesBetween } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
 import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
 import { useOrdersBetween, useToday } from '../data/sales'
+import { canShareFile, downloadFile, shareFile } from '../backend/saveFile'
 import { daysRange } from '../data/when'
 import { Chip } from '../ui/Chip'
+import { Icon } from '../ui/Icon'
 import { fieldClass } from '../ui/Form'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { Page } from '../ui/Page'
+import { Notice } from '../ui/Screen'
 import { SectionHeading } from '../ui/Section'
 import { TypeTile } from './TypeTile'
 
@@ -26,6 +29,44 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const expenses = useExpensesBetween(start, end)
   const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])
   const chips = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const [barHeight, setBarHeight] = useState(0)
+  useEffect(() => {
+    const el = bar.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => setBarHeight(el.offsetHeight))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  // SheetJS is large, so the export loads in its own file when the page opens, not with the app. The tap must start
+  // the download at once, without waiting, or an iPhone may block it.
+  const [exporter, setExporter] = useState<typeof import('../data/export') | 'failed' | null>(null)
+  useEffect(() => {
+    import('../data/export').then(setExporter, () => setExporter('failed'))
+  }, [])
+  const [saved, setSaved] = useState<File | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  // A saved file belongs to its range. A new range needs a new export.
+  useEffect(() => {
+    setSaved(null)
+    setProblem(null)
+  }, [from, to])
+  const exportReport = () => {
+    if (!exporter || exporter === 'failed') return
+    try {
+      const file = exporter.workbookFile(exporter.exportWorkbook(report, orders, expenses), exporter.exportFileName(range))
+      downloadFile(file)
+      setSaved(file)
+      setProblem(null)
+    } catch {
+      setSaved(null)
+      setProblem('The file did not save. Try again.')
+    }
+  }
+  const share = (file: File) => {
+    setProblem(null)
+    shareFile(file).catch(() => setProblem('The share sheet did not open. Try again.'))
+  }
 
   // This month sits off the right edge on a small phone. Scroll the chosen chip into view.
   useEffect(() => {
@@ -108,6 +149,37 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
             ))}
           </ItemList>
         </section>
+      </div>
+
+      {/* A space as tall as the export bar keeps By day clear of it, whatever the bar shows. */}
+      <div style={{ height: barHeight }} />
+      {/* The export bar sits on top of the tab bar, which stays in view under pages from More. */}
+      <div ref={bar} className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+65px)] border-t border-slate-200 bg-white">
+        <div className="px-safe flex flex-col gap-2 py-3">
+          {exporter === 'failed' && <Notice tone="problem">The export did not load. Close the Sales report and open it again.</Notice>}
+          {problem && <Notice tone="problem">{problem}</Notice>}
+          {saved && (
+            <div role="status" className="flex flex-col gap-2">
+              <p className="text-sm break-words text-slate-700">
+                Saved {saved.name}. On Android, open Downloads. On iPhone, open Files, then Downloads.
+              </p>
+              {canShareFile(saved) && (
+                <button type="button" onClick={() => share(saved)} className="min-h-11 self-start text-sm font-semibold text-brand underline">
+                  Not there? Share the file instead
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={exportReport}
+            disabled={!exporter || exporter === 'failed'}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600"
+          >
+            <Icon name="download" className="h-5 w-5" />
+            Export to Excel file
+          </button>
+        </div>
       </div>
     </Page>
   )
