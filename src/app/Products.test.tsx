@@ -152,6 +152,8 @@ describe('New product', () => {
       created_at: NOW.toISOString(),
       last_changed_by: MARA,
       last_changed_at: NOW.toISOString(),
+      name_changed_at: NOW.toISOString(),
+      base_price_centavos_changed_at: NOW.toISOString(),
     })
   })
 
@@ -214,7 +216,7 @@ describe('Edit product', () => {
 
     const [op] = (await db.getNextCrudTransaction())!.crud
     expect(op.id).toBe(ROUND)
-    expect(op.opData).toEqual({ base_price_centavos: 3000, last_changed_by: MARA, last_changed_at: NOW.toISOString() })
+    expect(op.opData).toEqual({ base_price_centavos: 3000, base_price_centavos_changed_at: NOW.toISOString(), last_changed_by: MARA, last_changed_at: NOW.toISOString() })
     const list = screen.getByRole('list', { name: 'Products' })
     expect(await within(list).findByText('₱30.00, last changed by Mara today at 10:00 AM')).toBeInTheDocument()
   })

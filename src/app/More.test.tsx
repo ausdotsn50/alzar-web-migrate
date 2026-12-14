@@ -86,7 +86,7 @@ describe('Delivery fee sheet', () => {
     expect(tx?.crud).toHaveLength(1)
     expect(tx!.crud[0].table).toBe('station_settings')
     expect(tx!.crud[0].id).toBe('station')
-    expect(tx!.crud[0].opData).toEqual({ delivery_fee_centavos: 700, last_changed_by: MARA, last_changed_at: NOW.toISOString() })
+    expect(tx!.crud[0].opData).toEqual({ delivery_fee_centavos: 700, delivery_fee_centavos_changed_at: NOW.toISOString(), last_changed_by: MARA, last_changed_at: NOW.toISOString() })
     expect(await screen.findByRole('button', { name: 'Delivery fee ₱7.00 for each unit' })).toBeInTheDocument()
   })
 })
