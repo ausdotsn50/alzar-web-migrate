@@ -32,6 +32,10 @@ _Avoid_: Deliver (as a noun)
 The extra amount added to each unit of a **Delivery order**, set by staff for the whole **Station** (₱5 at the start). A new fee applies only to **Orders** logged after the change.
 _Avoid_: Delivery charge, shipping
 
+**Station setting**:
+The one record of settings that the whole **Station** shares: the **Delivery fee**, and the oldest app version that may run.
+_Avoid_: Config, preferences
+
 **Business day**:
 The period from midnight to midnight, Philippine time, to which an **Order** or an **Expense** belongs by the time staff logged it.
 _Avoid_: Date, shift

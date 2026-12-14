@@ -229,5 +229,27 @@ describe('Upload from the phone', () => {
 
     expect(error).toBeNull()
   })
+
+  it('refuses a Delivery order with no Customer', async () => {
+    const mara = await newStaffMember('Mara')
+    const order = { ...walkInOrder(await newProduct(mara)), type: 'delivery', delivery_fee_centavos: 500, total_centavos: 6600 }
+
+    const { error } = await mara.client.from('orders').insert(order)
+
+    expect(error?.code).toBe('23514')
+  })
+
+  it('takes a Delivery order for a saved Customer, with the Delivery fee per unit in its total', async () => {
+    const mara = await newStaffMember('Mara')
+    const customerId = randomUUID()
+    await mara.client.from('customers').insert({ id: customerId, name: 'Ana Reyes', address: 'Purok 4' })
+    const order = { ...walkInOrder(await newProduct(mara)), customer_id: customerId, type: 'delivery', delivery_fee_centavos: 500, total_centavos: 6600 }
+
+    const { error } = await mara.client.from('orders').insert(order)
+    const { error: wrongTotal } = await mara.client.from('orders').insert({ ...order, id: randomUUID(), total_centavos: 5600 })
+
+    expect(error).toBeNull()
+    expect(wrongTotal?.code).toBe('23514')
+  })
 })
 

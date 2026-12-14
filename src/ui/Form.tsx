@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 // The parts that the New and Edit sheets share.
 
@@ -37,5 +37,39 @@ export function SaveButton({ label, disabled, onClick }: { label: string; disabl
     >
       {label}
     </button>
+  )
+}
+
+/**
+ * A labelled peso field with a ₱ sign, for amounts such as a price or the Delivery fee. It keeps only digits and one
+ * point, so the phone shows the number pad. The hint under it, if any, is read with the field by screen readers.
+ */
+export function PesoField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  const fieldId = useId()
+  const hintId = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={fieldId} className="font-semibold text-slate-600">
+        {label}
+      </label>
+      <div className="relative">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-semibold text-slate-600" aria-hidden>
+          ₱
+        </span>
+        <input
+          id={fieldId}
+          inputMode="decimal"
+          aria-describedby={hint ? hintId : undefined}
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, '').slice(0, 8))}
+          className={`${fieldClass} h-12 pl-8 tabular-nums`}
+        />
+      </div>
+      {hint && (
+        <p id={hintId} className="text-sm text-slate-600">
+          {hint}
+        </p>
+      )}
+    </div>
   )
 }

@@ -1,28 +1,39 @@
 import { useId, useState } from 'react'
 import { peso } from '../data/money'
-import { isValidQuantity, useLogOrder, walkInPrice, type Product } from '../data/station'
+import { missingFromOrder, orderPrice, useDeliveryFee, useLogOrder, type OrderType, type Product } from '../data/station'
 import { Icon } from '../ui/Icon'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
+import { CustomerChoice } from './CustomerChoice'
 
 const QUICK_QUANTITIES = [1, 2, 3, 5, 10]
 
 /**
  * The Log order sheet for one Product. Variant D on the prototype branch.
- * This ticket logs Walk-in orders with no Customer. Ticket #25 adds Delivery orders and choosing a Customer.
+ * Walk-in or Delivery. A Delivery order needs a saved Customer and adds the Delivery fee to each unit.
+ * A Walk-in order can have a Customer if staff choose one.
  */
 export function LogOrder({ product, staffId, onClose, onLogged }: { product: Product; staffId: string; onClose: () => void; onLogged: (totalCentavos: number) => void }) {
+  const [type, setType] = useState<OrderType>('walk-in')
+  const [customerId, setCustomerId] = useState<string | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const logOrder = useLogOrder(staffId)
-  const missing = isValidQuantity(quantity) ? null : 'Enter a quantity'
-  const total = walkInPrice(product, quantity).totalCentavos
+  const fee = useDeliveryFee()
+  const deliveryFeeCentavos = fee?.centavos ?? 0
+  const missing = missingFromOrder({ type, customerId, quantity })
+  const total = orderPrice({ product, type, quantity, deliveryFeeCentavos }).totalCentavos
 
   return (
     <Sheet
       title={product.name}
-      detail={`${peso(product.base_price_centavos)} each`}
+      detail={
+        <>
+          {peso(product.base_price_centavos)} each
+          {type === 'delivery' && <p className="mt-1">+ {peso(deliveryFeeCentavos)} delivery fee</p>}
+        </>
+      }
       onClose={onClose}
       footer={
         <button
@@ -32,7 +43,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
             setSaving(true)
             setFailed(false)
             try {
-              onLogged(await logOrder({ product, quantity }))
+              onLogged(await logOrder({ product, type, customerId, quantity, deliveryFeeCentavos }))
             } catch {
               setFailed(true)
             } finally {
@@ -51,16 +62,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
       }
     >
       <div className="flex flex-col gap-4">
-        <dl className="divide-y divide-slate-200 border-y border-slate-200">
-          <div className="flex gap-3 py-3">
-            <dt className="w-24 shrink-0 text-slate-600">Type</dt>
-            <dd className="font-semibold">Walk-in</dd>
-          </div>
-          <div className="flex gap-3 py-3">
-            <dt className="w-24 shrink-0 text-slate-600">Customer</dt>
-            <dd className="text-slate-600">No customer</dd>
-          </div>
-        </dl>
+        <TypeSwitch value={type} onChange={setType} deliveryReady={fee !== null} />
         <Stepper value={quantity} onChange={setQuantity} />
         <div role="group" aria-label="Quick quantity" className="flex gap-2">
           {QUICK_QUANTITIES.map((n) => (
@@ -75,9 +77,35 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
             </button>
           ))}
         </div>
+        <CustomerChoice customerId={customerId} required={type === 'delivery'} onChange={setCustomerId} />
         {failed && <Notice tone="problem">The order did not save on this phone. Try again.</Notice>}
       </div>
     </Sheet>
+  )
+}
+
+/** Walk-in or Delivery, as two big radio buttons. Delivery waits until the Delivery fee has synced. */
+function TypeSwitch({ value, onChange, deliveryReady }: { value: OrderType; onChange: (t: OrderType) => void; deliveryReady: boolean }) {
+  const options: { type: OrderType; label: string }[] = [
+    { type: 'walk-in', label: 'Walk-in' },
+    { type: 'delivery', label: 'Delivery' },
+  ]
+  return (
+    <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
+      {options.map((o) => (
+        <button
+          key={o.type}
+          type="button"
+          role="radio"
+          aria-checked={value === o.type}
+          disabled={o.type === 'delivery' && !deliveryReady}
+          onClick={() => onChange(o.type)}
+          className={`h-12 rounded-xl border-2 font-semibold ${value === o.type ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-700'} disabled:opacity-50`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

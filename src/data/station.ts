@@ -147,35 +147,94 @@ export function isValidQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity > 0
 }
 
+export type OrderType = 'walk-in' | 'delivery'
+
 export type OrderPrice = { unitPriceCentavos: number; deliveryFeeCentavos: number; totalCentavos: number }
 
-/** The price of a Walk-in order: the Product's price as it is now, and a Delivery fee per unit of ₱0. */
-export function walkInPrice(product: Product, quantity: number): OrderPrice {
+/**
+ * The price of an Order: the Product's price as it is now, plus the Delivery fee per unit for a Delivery order
+ * (₱0 for a Walk-in order). The Order saves these, so a later change of price or fee does not change it.
+ */
+export function orderPrice({ product, type, quantity, deliveryFeeCentavos }: { product: Product; type: OrderType; quantity: number; deliveryFeeCentavos: number }): OrderPrice {
   const unitPriceCentavos = product.base_price_centavos
-  const deliveryFeeCentavos = 0
-  return { unitPriceCentavos, deliveryFeeCentavos, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity }) }
+  const fee = type === 'delivery' ? deliveryFeeCentavos : 0
+  return { unitPriceCentavos, deliveryFeeCentavos: fee, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos: fee, quantity }) }
 }
 
-export type NewOrder = { product: Product; quantity: number }
+export type NewOrder = { product: Product; type: OrderType; customerId: string | null; quantity: number; deliveryFeeCentavos: number }
+
+/** What an Order still needs before it can be logged, or null when nothing. A Delivery order needs a saved Customer. */
+export function missingFromOrder({ type, customerId, quantity }: Pick<NewOrder, 'type' | 'customerId' | 'quantity'>): 'Enter a quantity' | 'Choose a customer' | null {
+  if (!isValidQuantity(quantity)) return 'Enter a quantity'
+  if (type === 'delivery' && !customerId) return 'Choose a customer'
+  return null
+}
 
 /**
- * Logs a Walk-in order on the phone, online or offline, at its walkInPrice and the phone time.
+ * Logs an Order on the phone, online or offline, at its orderPrice and the phone time.
  * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
  * when the phone is online. Resolves to its total.
  */
 export function useLogOrder(staffId: string): (order: NewOrder) => Promise<number> {
   const db = usePowerSync()
   return useCallback(
-    async ({ product, quantity }) => {
-      if (!isValidQuantity(quantity)) throw new Error('The quantity must be a whole number above 0.')
-      const price = walkInPrice(product, quantity)
+    async (order) => {
+      const missing = missingFromOrder(order)
+      if (missing) throw new Error(missing)
+      const price = orderPrice(order)
       // uuid() makes the ID on the phone, so two offline phones never make the same one.
       await db.execute(
-        `INSERT INTO orders (id, product_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
-         VALUES (uuid(), ?, 'walk-in', ?, ?, ?, ?, ?, ?)`,
-        [product.id, quantity, price.unitPriceCentavos, price.deliveryFeeCentavos, price.totalCentavos, staffId, new Date().toISOString()],
+        `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+         VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          order.product.id,
+          order.customerId,
+          order.type,
+          order.quantity,
+          price.unitPriceCentavos,
+          price.deliveryFeeCentavos,
+          price.totalCentavos,
+          staffId,
+          new Date().toISOString(),
+        ],
       )
       return price.totalCentavos
+    },
+    [db, staffId],
+  )
+}
+
+export type DeliveryFee = { centavos: number } & LastChange
+
+/** The Delivery fee per unit as the phone's copy holds it, with its last change. Null until the Station setting has synced. */
+export function useDeliveryFee(): DeliveryFee | null {
+  const { data } = useQuery<DeliveryFee>(
+    `SELECT t.delivery_fee_centavos AS centavos, t.last_changed_at, s.name AS last_changed_by_name
+     FROM station_settings t LEFT JOIN staff s ON s.id = t.last_changed_by
+     WHERE t.id = 'station'`,
+  )
+  return data[0] ?? null
+}
+
+/** A Delivery fee from ₱0 up to ₱99,999.99. */
+export function isValidDeliveryFee(centavos: number | null): centavos is number {
+  return centavos !== null && Number.isInteger(centavos) && centavos >= 0 && centavos <= MAX_PESO_CENTAVOS
+}
+
+/**
+ * Changes the Delivery fee on the phone, online or offline, at the phone time. It applies only to Orders logged after it.
+ * The server sets "last changed by" from the login when the change uploads.
+ */
+export function useSetDeliveryFee(staffId: string): (centavos: number) => Promise<void> {
+  const db = usePowerSync()
+  return useCallback(
+    async (centavos) => {
+      if (!isValidDeliveryFee(centavos)) throw new Error('Enter a fee')
+      await db.execute("UPDATE station_settings SET delivery_fee_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = 'station'", [
+        centavos,
+        staffId,
+        new Date().toISOString(),
+      ])
     },
     [db, staffId],
   )
