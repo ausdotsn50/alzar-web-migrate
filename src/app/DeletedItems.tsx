@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { deletedDetail, restoreWords, RestoreRefused, type DeletedItem } from '../data/deleted'
+import { deletedDetail, KEPT_DAYS, restoreWords, RestoreRefused, type DeletedItem } from '../data/deleted'
 import { useServer } from '../data/server'
-import { storedTime } from '../data/when'
 import { Icon } from '../ui/Icon'
-import { EmptyNote, ItemList } from '../ui/List'
+import { EmptyNote, ItemList, WideButton } from '../ui/List'
 import { Question } from '../ui/Question'
 import { Notice } from '../ui/Screen'
 import { useToast } from '../ui/Toast'
@@ -33,6 +32,11 @@ export function DeletedItems({ online }: { online: boolean }) {
     )
   }, [online, reloads, server])
 
+  // Offline, the question goes with the list. It must not come back by itself with the internet.
+  useEffect(() => {
+    if (!online) setRestoring(null)
+  }, [online])
+
   if (!online) return <EmptyNote>You are offline. Connect to the internet to see Deleted items.</EmptyNote>
 
   const now = new Date()
@@ -41,24 +45,18 @@ export function DeletedItems({ online }: { online: boolean }) {
       {loaded.status === 'failed' && (
         <div className="flex flex-col gap-2">
           <Notice tone="problem">Deleted items did not load. Check the internet, then try again.</Notice>
-          <button
-            type="button"
-            onClick={() => setReloads((n) => n + 1)}
-            className="h-12 w-full rounded-xl bg-white font-semibold text-brand shadow-sm ring-1 ring-slate-200 active:bg-brand-soft"
-          >
-            Try again
-          </button>
+          <WideButton onClick={() => setReloads((n) => n + 1)}>Try again</WideButton>
         </div>
       )}
       {loaded.status === 'loading' && loaded.items.length === 0 && <EmptyNote>Loading deleted items…</EmptyNote>}
-      {loaded.status === 'ready' && loaded.items.length === 0 && <EmptyNote>Nothing deleted in the last 30 days.</EmptyNote>}
+      {loaded.status === 'ready' && loaded.items.length === 0 && <EmptyNote>Nothing deleted in the last {KEPT_DAYS} days.</EmptyNote>}
       {loaded.items.length > 0 && (
         <ItemList label="Deleted items">
           {loaded.items.map((item) => (
             <li key={`${item.kind}-${item.id}`} className="flex items-center gap-6 py-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="leading-snug font-semibold break-words">{item.name}</span>
-                <span className="text-sm text-slate-600">{deletedDetail(item, storedTime(item.deleted_at), now)}</span>
+                <span className="text-sm text-slate-600">{deletedDetail(item, now)}</span>
               </div>
               <button
                 type="button"
@@ -76,6 +74,8 @@ export function DeletedItems({ online }: { online: boolean }) {
         <RestoreQuestion
           item={restoring}
           onCancel={() => setRestoring(null)}
+          // A refusal can mean the list is old, for example another phone restored the item already.
+          onRefused={() => setReloads((n) => n + 1)}
           onRestored={() => {
             setRestoring(null)
             show(`Restored ${restoring.name}`)
@@ -88,11 +88,11 @@ export function DeletedItems({ online }: { online: boolean }) {
   )
 }
 
-function RestoreQuestion({ item, onCancel, onRestored }: { item: DeletedItem; onCancel: () => void; onRestored: () => void }) {
+function RestoreQuestion({ item, onCancel, onRefused, onRestored }: { item: DeletedItem; onCancel: () => void; onRefused: () => void; onRestored: () => void }) {
   const server = useServer()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const words = restoreWords(item, storedTime(item.deleted_at))
+  const words = restoreWords(item)
   const restore = async () => {
     setBusy(true)
     setProblem(null)
@@ -101,6 +101,7 @@ function RestoreQuestion({ item, onCancel, onRestored }: { item: DeletedItem; on
     } catch (e) {
       setProblem(e instanceof RestoreRefused ? e.message : 'The restore did not go through. Check the internet, then try again.')
       setBusy(false)
+      if (e instanceof RestoreRefused) onRefused()
       return
     }
     onRestored()

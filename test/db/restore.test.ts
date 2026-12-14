@@ -90,6 +90,32 @@ describe('Restore', () => {
     expect(await live(mara, 'orders', [order])).toEqual({ [order]: true })
   })
 
+  it('brings back an Order that joined the Delete when it arrived from an offline phone', async () => {
+    const mara = await newStaffMember('Mara')
+    const customerId = await newCustomer(mara)
+    await deleteRecord(mara, 'customers', customerId)
+    const late = await logOrder(mara, await newProduct(mara), customerId)
+    expect(await live(mara, 'orders', [late])).toEqual({ [late]: false })
+
+    expect(await restoreWith(mara.client)({ kind: 'customer', id: customerId })).toBe(1)
+    expect(await live(mara, 'orders', [late])).toEqual({ [late]: true })
+  })
+
+  it('keeps an Order deleted on its own before its Product, when that Delete arrives after the Product\'s', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const productId = await newProduct(mara)
+    const order = await logOrder(mara, productId)
+    await deleteRecord(ben, 'products', productId, minutesAgo(30))
+    // Mara deleted the Order offline 20 minutes before Ben deleted the Product. Her upload arrives now.
+    await deleteRecord(mara, 'orders', order, minutesAgo(50))
+
+    const { data } = await mara.client.from('orders').select('deleted_by, deleted_with').eq('id', order).single()
+    expect(data).toEqual({ deleted_by: mara.id, deleted_with: null })
+    expect(await restoreWith(mara.client)({ kind: 'product', id: productId })).toBe(0)
+    expect(await live(mara, 'orders', [order])).toEqual({ [order]: false })
+  })
+
   it('refuses one Order while its Product or Customer is still deleted, and says which', async () => {
     const mara = await newStaffMember('Mara')
     const productId = await newProduct(mara, 'Ice tube')

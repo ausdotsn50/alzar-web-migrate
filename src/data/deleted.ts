@@ -1,5 +1,5 @@
 import { peso } from './money'
-import { whenText } from './when'
+import { storedTime, whenText } from './when'
 import { plural } from './words'
 
 /** How many days a deleted item can still be restored, before the Wipe. */
@@ -32,13 +32,13 @@ export function daysLeft(deletedAt: Date, now: Date = new Date()): number {
 const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order' } as const
 
 /** "Customer and 3 orders | 12 days left", "₱150.00 expense | 30 days left": the gray line of a deleted item. */
-export function deletedDetail(item: DeletedItem, deletedAt: Date, now: Date = new Date()): string {
+export function deletedDetail(item: DeletedItem, now: Date = new Date()): string {
   const what = item.kind === 'expense' ? `${peso(item.amount_centavos)} expense` : `${KIND_WORD[item.kind]}${item.orders_count ? ` and ${plural(item.orders_count, 'order')}` : ''}`
-  return `${what} | ${plural(daysLeft(deletedAt, now), 'day')} left`
+  return `${what} | ${plural(daysLeft(storedTime(item.deleted_at), now), 'day')} left`
 }
 
 /** The words of the question before a Restore: what comes back, who deleted it and when, and the button. */
-export function restoreWords(item: DeletedItem, deletedAt: Date, now: Date = new Date()): { body: string; note: string; confirmLabel: string } {
+export function restoreWords(item: DeletedItem, now: Date = new Date()): { body: string; note: string; confirmLabel: string } {
   const orders = item.orders_count ?? 0
   const body =
     item.kind === 'expense'
@@ -51,7 +51,7 @@ export function restoreWords(item: DeletedItem, deletedAt: Date, now: Date = new
   const who = item.deleted_by_name ? ` by ${item.deleted_by_name}` : ''
   return {
     body,
-    note: `Deleted${who} ${whenText(deletedAt, now)}.`,
+    note: `Deleted${who} ${whenText(storedTime(item.deleted_at), now)}.`,
     confirmLabel: (item.kind === 'product' || item.kind === 'customer') && orders ? `Restore ${item.kind} and ${plural(orders, 'order')}` : `Restore ${item.kind}`,
   }
 }
