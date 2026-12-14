@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
+import { SectionHeading } from './Section'
 
-/** A group of menu rows on More, under a section heading: 16 px, bold, all capitals by style, wide letter spacing. */
+/** A group of menu rows on More, under a section heading. */
 export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
-      <h2 className="text-base font-bold tracking-wider text-brand-dark uppercase">{title}</h2>
+      <SectionHeading>{title}</SectionHeading>
       <ul className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">{children}</ul>
     </section>
   )
