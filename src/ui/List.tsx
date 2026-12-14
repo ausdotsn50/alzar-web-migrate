@@ -15,7 +15,7 @@ export function NewButton({ label, onClick }: { label: string; onClick: () => vo
 }
 
 /** A search field. The placeholder is also its name for screen readers. */
-export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function SearchField({ label, value, onChange, autoFocus = false }: { label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <label className="relative block">
       <span className="sr-only">{label}</span>
@@ -23,6 +23,7 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
       <input
         type="search"
         placeholder={label}
+        autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="h-12 w-full rounded-xl border-2 border-brand-line bg-white pr-3 pl-10 outline-none placeholder:text-slate-500 focus:border-brand"
@@ -58,7 +59,7 @@ export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () =
   return (
     <li className="flex items-center gap-6 py-3">
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-        <span className="font-semibold leading-snug break-words">{name}</span>
+        <span className="font-semibold leading-snug break-words">{name}</span>{' '}
         {children}
       </button>
       <button type="button" aria-label={`Edit ${name}`} onClick={onEdit} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-brand active:bg-brand-soft">

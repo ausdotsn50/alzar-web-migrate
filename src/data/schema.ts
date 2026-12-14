@@ -29,6 +29,15 @@ const customers = new Table({
   deleted_at: column.text,
 })
 
+/** One row, id 'station': the settings every phone shares. */
+const station_settings = new Table({
+  delivery_fee_centavos: column.integer,
+  last_changed_by: column.text,
+  last_changed_at: column.text,
+  /** The oldest app version that may run (#39). */
+  minimum_version: column.text,
+})
+
 const orders = new Table(
   {
     product_id: column.text,
@@ -48,4 +57,4 @@ const orders = new Table(
   { indexes: { logged_at: ['logged_at'] } },
 )
 
-export const AppSchema = new Schema({ staff, products, customers, orders })
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders })
