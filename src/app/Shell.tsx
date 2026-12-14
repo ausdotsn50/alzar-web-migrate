@@ -17,7 +17,7 @@ export type ShellState = {
     cannotReachServer: boolean
   }
   /** The new address, in the last version at an old one (VITE_MOVED_TO). Then the app shows only "Alzar has moved". */
-  movedTo?: string | null
+  movedTo?: string
 }
 
 /**
@@ -26,7 +26,7 @@ export type ShellState = {
  */
 export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
   const connected = state.online && !state.sync.cannotReachServer
-  if (state.movedTo) return <Moved movedTo={state.movedTo} staffId={state.session?.staffId} online={connected} />
+  if (state.movedTo) return <Moved movedTo={state.movedTo} signedIn={state.session ? { staffId: state.session.staffId, online: connected } : undefined} />
   if (!state.session) return <SignIn online={state.online} signIn={signIn} />
   if (!state.sync.hasSynced) return <GettingData connected={connected} downloadedFraction={state.sync.downloadedFraction} />
   return (
