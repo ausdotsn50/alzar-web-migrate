@@ -17,8 +17,8 @@ export type ShellState = {
 }
 
 /**
- * Picks the first screen that applies, in the spec's order.
- * Later tickets add "Install Alzar" (#37), "Alzar has moved", and "Update needed" (#39).
+ * Picks the first screen that applies, in the spec's order. "Install Alzar" comes before it, in InstallGate.
+ * Ticket #39 adds "Alzar has moved" and "Update needed".
  */
 export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
   const connected = state.online && !state.sync.cannotReachServer
