@@ -20,3 +20,7 @@ streams:
   orders:
     auto_subscribe: true
     query: SELECT * FROM orders WHERE deleted_at IS NULL
+  # A Staff member's own messages about Orders that joined a Delete (#30), until they tap OK.
+  order_notices:
+    auto_subscribe: true
+    query: SELECT * FROM order_notices WHERE staff_id = auth.user_id() AND dismissed_at IS NULL
