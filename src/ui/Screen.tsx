@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Logo } from './Icon'
 
 /** A full screen before the tabs, such as sign-in. Its content sits in the middle and pads for safe-area insets. */
 export function FullScreen({ children }: { children: ReactNode }) {
@@ -20,5 +21,15 @@ export function Notice({ tone, children }: { tone: keyof typeof noticeTone; chil
     <p role={tone === 'problem' ? 'alert' : 'status'} className={`rounded-xl p-4 ${noticeTone[tone]}`}>
       {children}
     </p>
+  )
+}
+
+/** The logo and the title at the top of a full screen. */
+export function ScreenTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Logo />
+      <h1 className="text-xl font-bold text-brand-dark">{children}</h1>
+    </div>
   )
 }
