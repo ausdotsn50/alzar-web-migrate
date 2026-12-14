@@ -22,7 +22,7 @@ export function canShareFile(file: File): boolean {
 /** Opens the share sheet with the file. It must run from a tap. Closing the sheet without a choice is not a problem. */
 export async function shareFile(file: File): Promise<void> {
   try {
-    await navigator.share({ files: [file], title: file.name })
+    await navigator.share({ files: [file] })
   } catch (e) {
     if (!(e instanceof DOMException && e.name === 'AbortError')) throw e
   }

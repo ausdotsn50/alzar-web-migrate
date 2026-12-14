@@ -3,7 +3,7 @@ import type { ExpenseLine } from './expenses'
 import type { DayRange, SalesReport } from './report'
 import type { OrderLine } from './sales'
 import { typeLabel } from './station'
-import { businessDay, clockTime, storedTime } from './when'
+import { sortableStamp, storedTime } from './when'
 
 // The Excel export of the Sales report (ticket #14, point 4): one .xlsx file for the range, with the sheets By day,
 // Orders, and Expenses. Money is in pesos, as numbers with two decimals, so Excel can add them up.
@@ -13,8 +13,8 @@ export const exportFileName = ({ from, to }: DayRange) => `alzar-${from}-to-${to
 
 const PESOS = '#,##0.00'
 const pesos = (centavos: number) => centavos / 100
-/** "2026-12-14 9:00 AM", the Business day and the time in Manila. */
-const stamp = (loggedAt: string) => `${businessDay(storedTime(loggedAt))} ${clockTime(storedTime(loggedAt))}`
+/** "2026-12-14 09:00", so the column sorts in time order in Excel. */
+const stamp = (loggedAt: string) => sortableStamp(storedTime(loggedAt))
 const oldestFirst = <T extends { logged_at: string }>(list: T[]) => [...list].sort((a, b) => storedTime(a.logged_at).getTime() - storedTime(b.logged_at).getTime())
 
 /** A sheet from rows, with the money columns shown as pesos. */
@@ -49,7 +49,7 @@ export function exportWorkbook(report: SalesReport, orders: OrderLine[], expense
     wb,
     sheet(
       [
-        ['Date and time', 'Product', 'Quantity', 'Type', 'Customer', 'Unit price', 'Delivery fee', 'Total', 'Logged by'],
+        ['Date and time', 'Product', 'Quantity', 'Type', 'Customer', 'Unit price', 'Delivery fee per unit', 'Total', 'Logged by'],
         ...oldestFirst(orders).map((o) => [
           stamp(o.logged_at),
           o.product_name,

@@ -212,7 +212,13 @@ describe('Export to Excel file', () => {
   /** Catches the file that the page hands to the browser to download, and reads it back with SheetJS. */
   function catchDownload() {
     const files: File[] = []
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (f: File) => (files.push(f), 'blob:alzar'), revokeObjectURL: () => {} }))
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = (f: File) => (files.push(f), 'blob:alzar')
+        static revokeObjectURL = () => {}
+      },
+    )
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     return {
       files,
@@ -260,15 +266,33 @@ describe('Export to Excel file', () => {
         ['Total', 124, 2850, -2726],
       ],
       Orders: [
-        ['Date and time', 'Product', 'Quantity', 'Type', 'Customer', 'Unit price', 'Delivery fee', 'Total', 'Logged by'],
-        ['2026-12-09 11:00 AM', 'Round gallon refill', 3, 'Delivery', 'Ana Reyes', 28, 5, 99, 'Mara'],
-        ['2026-12-13 11:59 PM', 'Slim gallon refill', 1, 'Walk-in', '', 25, 0, 25, 'Mara'],
+        ['Date and time', 'Product', 'Quantity', 'Type', 'Customer', 'Unit price', 'Delivery fee per unit', 'Total', 'Logged by'],
+        ['2026-12-09 11:00', 'Round gallon refill', 3, 'Delivery', 'Ana Reyes', 28, 5, 99, 'Mara'],
+        ['2026-12-13 23:59', 'Slim gallon refill', 1, 'Walk-in', '', 25, 0, 25, 'Mara'],
       ],
       Expenses: [
         ['Date and time', 'Title', 'Amount', 'Logged by'],
-        ['2026-12-12 10:00 AM', 'Electricity', 2850, 'Ben'],
+        ['2026-12-12 10:00', 'Electricity', 2850, 'Ben'],
       ],
     })
+  })
+
+  it('offers the share sheet after a save, and says so when it does not open', async () => {
+    const download = catchDownload()
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('No', 'NotAllowedError')).mockResolvedValueOnce(undefined)
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { canShare: () => true, share }))
+    const page = await openReport()
+    await choose(page, 'Today')
+    await expectCard(page, 'Revenue₱84.00')
+    await exportFile(page)
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Not there? Share the file instead' }))
+    expect(await within(page).findByText('The share sheet did not open. Try again.')).toBeInTheDocument()
+    expect(within(page).queryByText('The file did not save. Try again.')).toBeNull()
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Not there? Share the file instead' }))
+    expect(share).toHaveBeenLastCalledWith({ files: [download.files[0]] })
+    await vi.waitFor(() => expect(within(page).queryByText('The share sheet did not open. Try again.')).toBeNull())
   })
 
   it('leaves out a deleted Order and a deleted Expense, and a new range needs a new export', async () => {
@@ -279,10 +303,14 @@ describe('Export to Excel file', () => {
 
     await exportFile(page)
     const sheets = await download.sheets()
-    expect(sheets.Orders).toHaveLength(3)
+    // The deleted 4 × Slim gallon refill at 10:00 is not there.
+    expect(sheets.Orders.slice(1)).toEqual([
+      ['2026-12-14 00:00', 'Round gallon refill', 1, 'Walk-in', '', 28, 0, 28, 'Mara'],
+      ['2026-12-14 09:00', 'Round gallon refill', 2, 'Walk-in', '', 28, 0, 56, 'Mara'],
+    ])
     expect(sheets.Expenses).toEqual([
       ['Date and time', 'Title', 'Amount', 'Logged by'],
-      ['2026-12-14 12:00 PM', 'Snacks', 15, 'Ben'],
+      ['2026-12-14 12:00', 'Snacks', 15, 'Ben'],
     ])
 
     await choose(page, 'Yesterday')
