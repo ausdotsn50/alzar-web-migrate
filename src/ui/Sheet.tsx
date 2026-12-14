@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { useHoldsUpdateBanner } from './holds'
+import { useOverlay } from './overlays'
 
 /** How far, in px, the Staff member drags the top of a sheet down before it closes on release. */
 const CLOSE_DISTANCE = 80
@@ -31,7 +31,7 @@ export function Sheet({
   const [dragged, setDragged] = useState(0)
   const [dragging, setDragging] = useState(false)
 
-  useHoldsUpdateBanner()
+  useOverlay()
   useEffect(() => {
     // The page behind the sheet must not scroll while the sheet is open.
     document.body.style.overflow = 'hidden'

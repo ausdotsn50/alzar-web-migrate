@@ -13,7 +13,6 @@ export function useServiceWorkerUpdate(): Update {
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const {
     needRefresh: [ready],
-    updateServiceWorker,
   } = useRegisterSW({
     immediate: true,
     onRegisteredSW(_url, reg) {
@@ -38,26 +37,39 @@ export function useServiceWorkerUpdate(): Update {
       ready,
       reload: async () => {
         const reg = registration.current
-        // Look again first: a failed download, or "Update needed" before the new version arrived.
-        await reg?.update()
-        const waiting = reg?.waiting ?? (await installed(reg?.installing ?? null))
-        if (!waiting) throw new Error('No new version yet.')
-        // Starts the waiting version. The page reloads when it takes over.
-        await updateServiceWorker(true)
+        let worker = reg?.waiting ?? null
+        if (!worker && reg) {
+          // Nothing waits: a failed download, or "Update needed" before the new version arrived. Look again, offline too.
+          await reg.update().catch(() => {})
+          worker = reg.waiting ?? (await installedWithin(reg.installing, INSTALL_WAIT_MS))
+        }
+        if (!worker) throw new Error('No new version yet.')
+        // The page reloads when the new version takes over. A late takeover after a failed try is not waited for.
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+        worker.postMessage({ type: 'SKIP_WAITING' })
       },
     }),
-    [ready, updateServiceWorker],
+    [ready],
   )
 }
 
-/** The worker once it has installed, or null if it fails or there is none. */
-function installed(worker: ServiceWorker | null): Promise<ServiceWorker | null> {
+/** How long Reload waits for a new version to download, so a late one cannot reload the page in the middle of a task. */
+const INSTALL_WAIT_MS = 10_000
+
+/** The worker once it has installed, or null if it fails, takes too long, or there is none. */
+function installedWithin(worker: ServiceWorker | null, ms: number): Promise<ServiceWorker | null> {
   if (!worker) return Promise.resolve(null)
   return new Promise((resolve) => {
-    const onChange = () => {
-      if (worker.state === 'installed') resolve(worker)
-      if (worker.state === 'redundant') resolve(null)
+    const done = (result: ServiceWorker | null) => {
+      clearTimeout(timer)
+      worker.removeEventListener('statechange', onChange)
+      resolve(result)
     }
+    const onChange = () => {
+      if (worker.state === 'installed') done(worker)
+      if (worker.state === 'redundant') done(null)
+    }
+    const timer = setTimeout(() => done(null), ms)
     worker.addEventListener('statechange', onChange)
     onChange()
   })

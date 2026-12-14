@@ -32,33 +32,36 @@ const manilaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', ye
 
 /**
  * The version, from the date and a counter, for example "2026.12.13-2" (ticket #15): the Manila date of the commit
- * being built, and how many commits on its first-parent line (each push to main) fall on that date, this one
- * included. Nobody types it, and on main it always goes up. Without git history it falls back to the build time.
+ * being built, and how many commits on its first-parent line fall on that date, this one included. Main takes squash
+ * merges, so each merge adds one. Nobody types it, and on main it always goes up.
+ *
+ * A build stops when it cannot count: a wrong version could sit below the minimum version and lock every phone out.
+ * The dev server and the tests do not need a real one.
  */
-function appVersion(): string {
+function appVersion(command: 'build' | 'serve'): string {
   const git = (args: string) => execSync(`git ${args}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   try {
-    // A shallow clone holds too few commits to count. Fetch the recent history; a failure leaves the count lower.
     if (git('rev-parse --is-shallow-repository') === 'true') {
-      try {
-        git('fetch --quiet --deepen=500')
-      } catch {
-        /* count what there is */
+      // A shallow clone, as on Cloudflare, holds too few commits to count. Fetch the recent history.
+      git('fetch --quiet --deepen=500')
+      if (git('rev-parse --is-shallow-repository') === 'true' && git('log --format=%h -n 500 HEAD').split('\n').length < 500) {
+        throw new Error('still shallow')
       }
     }
-    const days = git('log --first-parent --format=%ct HEAD -n 500')
+    const days = git('log --first-parent --format=%ct -n 500 HEAD')
       .split('\n')
       .map((seconds) => manilaDay.format(new Date(Number(seconds) * 1000)))
     const count = days.filter((day) => day === days[0]).length
     return `${days[0].replaceAll('-', '.')}-${count}`
-  } catch {
-    return `${manilaDay.format(new Date()).replaceAll('-', '.')}-0`
+  } catch (e) {
+    if (command === 'serve') return 'dev'
+    throw new Error(`The build cannot set the app version from git history (${e instanceof Error ? e.message : e}). See vite.config.ts.`)
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: {
-    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion()),
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion(command)),
   },
   plugins: [
     requireBuildValues(),
@@ -98,4 +101,4 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
-})
+}))

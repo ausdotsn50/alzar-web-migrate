@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-/** This build's version, for example "2026.12.13-2". The build sets it. Tests and a bare dev start see "dev". */
+/** This build's version, for example "2026.12.13-2". vite.config.ts sets it. The tests see "dev". */
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? 'dev'
 
 /** The app's updates: this version, whether a new one is ready, and the Reload that starts it. */
