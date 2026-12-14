@@ -26,7 +26,8 @@ export type ShellState = {
  */
 export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
   const connected = state.online && !state.sync.cannotReachServer
-  if (state.movedTo) return <Moved movedTo={state.movedTo} signedIn={state.session ? { staffId: state.session.staffId, online: connected } : undefined} />
+  // PREVIEW ONLY, never merge: sign in first, so the preview shows the Sign out button.
+  if (state.movedTo && state.session && state.sync.hasSynced) return <Moved movedTo={state.movedTo} signedIn={state.session ? { staffId: state.session.staffId, online: connected } : undefined} />
   if (!state.session) return <SignIn online={state.online} signIn={signIn} />
   if (!state.sync.hasSynced) return <GettingData connected={connected} downloadedFraction={state.sync.downloadedFraction} />
   return (

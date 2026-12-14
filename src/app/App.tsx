@@ -55,7 +55,7 @@ export function App() {
                 downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
                 cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
               },
-              movedTo: import.meta.env.VITE_MOVED_TO,
+              movedTo: import.meta.env.VITE_MOVED_TO ?? 'https://app.ausdotsn50.workers.dev', // PREVIEW ONLY, never merge
             }}
             signIn={signIn}
           />
