@@ -135,12 +135,14 @@ Then move the app to the new project:
 
 1. In the PowerSync dashboard, open the live instance, then its database connection.
 2. Change the connection to the new project, with `powersync_role` and its new password. The PowerSync address stays the same.
-3. In the Supabase dashboard, pause the old project. Its data stays, so you can look at it later. Phones on the old version cannot upload into the damaged database. Their changes wait on the phone.
-4. In the Cloudflare dashboard, open the Worker `app`, then Settings, then Builds, then Variables and secrets.
-5. On the Production tab, put in the address and the public key of the new project.
-6. Build `main` again. To do this, open Deployments in Cloudflare and retry the latest build. Or push a new commit to `main`.
-7. Each phone gets the new version the next time it is open and online. Each Staff member then signs in again with the same email and password. The waiting changes then upload to the new database.
-8. Compare the counts of Orders, Customers, Products, and logins with what you expect. The query in "Test a Rebuild from backup" gives them.
+3. Open Client Auth. Make sure that Use Supabase Auth is on, then click Save and Deploy. PowerSync then reads the signing key of the new project. Without it, every phone shows Offline.
+4. In the Supabase dashboard, pause the old project. Its data stays, so you can look at it later. Phones on the old version cannot upload into the damaged database. Their changes wait on the phone.
+5. In the Cloudflare dashboard, open the Worker `app`, then Settings, then Builds, then Variables and secrets.
+6. On the Production tab, put in the address and the public key of the new project.
+7. Build `main` again. To do this, open Deployments in Cloudflare and retry the latest build. Or push a new commit to `main`.
+8. When the build ends, open a terminal in the repo folder and run `npm run backend:check`. Make sure that every line starts with ✓. A line with ✗ says what to fix.
+9. Each phone gets the new version the next time it is open and online. Each Staff member then signs in again with the same email and password. The waiting changes then upload to the new database.
+10. Compare the counts of Orders, Customers, Products, and logins with what you expect. The query in "Test a Rebuild from backup" gives them.
 
 ## Test a Rebuild from backup
 
