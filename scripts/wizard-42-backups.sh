@@ -239,21 +239,22 @@ continue_or_stop() {
 # supabase ARGS runs the Supabase CLI that this repo installs.
 supabase() { npx --no-install supabase "$@"; }
 
-# project NAME_OR_REF prints "<ref> <status>" of that Supabase project, or nothing.
+# project NAME_OR_REF prints "<ref> <status> <region>" of that Supabase project, or nothing.
+# Read it with: read -r ref status region <<<"$(project NAME_OR_REF)"
 project() {
   supabase projects list -o json 2>/dev/null \
-    | jq -r --arg p "$1" '[.[] | select(.name == $p or .ref == $p)] | first // empty | .ref + " " + .status'
+    | jq -r --arg p "$1" '[.[] | select(.name == $p or .ref == $p)] | first // empty | .ref + " " + .status + " " + .region'
 }
 
-# pooler_url_ok URL REF succeeds when URL is the session pooler address of project REF, as the
+# pooler_url_ok URL REF succeeds when URL is the session pooler connection string of project REF, as the
 # Connect dialog shows it, with [YOUR-PASSWORD] still in it. The transaction pooler (port 6543) cannot dump.
 pooler_url_ok() {
   [[ "$1" == "postgresql://postgres.$2:[YOUR-PASSWORD]@"*".pooler.supabase.com:5432/postgres" ]]
 }
 
 # db_url URL PASSWORD prints URL with the password in place of [YOUR-PASSWORD]. The password is
-# percent-encoded, so a character such as @ or / does not break the address. It goes in on stdin, not
-# as an argument, so that other programs on this computer cannot read it.
+# percent-encoded, so a character such as @ or / does not break the connection string. Node gets it on
+# stdin. psql later gets the full connection string as an argument, only on this computer.
 db_url() {
   printf '%s' "$2" | node -e '
     let p = "";
@@ -262,28 +263,29 @@ db_url() {
   ' "$1"
 }
 
-# ask_db_url VAR NAME REF asks for the session pooler address and the database password of project
-# REF, tries them with one small query, and puts the full address in VAR.
+# ask_db_url VAR NAME REF asks for the session pooler connection string and the database password of
+# project REF, tries them with one small query, and puts the full connection string in VAR.
 ask_db_url() {
   local var="$1" name="$2" ref="$3" pooler="" password="" url=""
   open_url "$SUPABASE_DASH/$ref?showConnect=true"
   step "This is $name. If the Connect dialog does not open, click Connect at the top of the page."
-  step "Set the method to Session pooler, and copy the address."
+  step "Set the method to Session pooler."
+  step "Copy the connection string."
   note "It starts with postgresql://postgres.$ref: and holds [YOUR-PASSWORD]."
   while true; do
-    ask POOLER_URL "Paste the address of $name:"
+    ask POOLER_URL "Paste the connection string of $name:"
     pooler="$POOLER_URL"
     pooler_url_ok "$pooler" "$ref" && break
-    warn "That is not the session pooler address of $name. Look for port 5432 and [YOUR-PASSWORD]."
+    warn "That is not the session pooler connection string of $name. Look for port 5432 and [YOUR-PASSWORD]."
   done
   note "Typing the password shows nothing."
   while true; do
     ask_secret DB_PASSWORD "Database password of $name:"
     password="$DB_PASSWORD"; DB_PASSWORD=""
     url=$(db_url "$pooler" "$password")
-    say "Trying the address with one small query..."
+    say "Trying the connection string with one small query..."
     if psql "$url" --no-psqlrc -Atc 'select 1' >/dev/null 2>"$WORK/psql.err"; then
-      ok "the address and the password of $name work"
+      ok "the connection string and the password of $name work"
       break
     fi
     warn "The database refused: $(head -n1 "$WORK/psql.err")"
@@ -325,7 +327,7 @@ BACKUP_REPO="$OWNER/$BACKUP_REPO_NAME"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-banner "Alzar: nightly Backups in $BACKUP_REPO_NAME, and the first test Rebuild (ticket #42)"
+banner "Alzar: nightly Backups in $BACKUP_REPO_NAME, and the first test Rebuild from backup (ticket #42)"
 
 # ── 1 ──────────────────────────────────────────────────────────────────────
 stage "GitHub: the private repo $BACKUP_REPO_NAME"
@@ -354,7 +356,7 @@ say "The wizard copies $WORKFLOW_SOURCE from this repo to $WORKFLOW_PATH in $BAC
 say "The job runs every night at about 2:17 AM Philippine time, and when you click \"Run workflow\"."
 clone="$WORK/repo"
 git clone -q "$(gh repo view "$BACKUP_REPO" --json sshUrl --jq .sshUrl)" "$clone" 2>/dev/null \
-  || stop_here "git could not get $BACKUP_REPO over SSH."
+  || stop_here "git did not get $BACKUP_REPO over SSH."
 mkdir -p "$clone/.github/workflows"
 cp "$WORKFLOW_SOURCE" "$clone/$WORKFLOW_PATH"
 if [[ -z "$(git -C "$clone" status --porcelain)" ]]; then
@@ -362,7 +364,7 @@ if [[ -z "$(git -C "$clone" status --porcelain)" ]]; then
 else
   git -C "$clone" add "$WORKFLOW_PATH"
   git -C "$clone" commit -q -m "Nightly Backup of the live database (alzar-web-migrate ticket #42)"
-  git -C "$clone" push -q origin HEAD:main || stop_here "git could not push to $BACKUP_REPO."
+  git -C "$clone" push -q origin HEAD:main || stop_here "git did not push to $BACKUP_REPO."
   ok "pushed $WORKFLOW_PATH"
 fi
 say "Reading the job from GitHub..."
@@ -378,13 +380,13 @@ else continue_or_stop "GitHub shows the job Backup as \"${state:-missing}\". Ope
 pause
 
 # ── 3 ──────────────────────────────────────────────────────────────────────
-stage "Supabase: the live database address, in the repo's secrets"
+stage "Supabase: the live connection string, in the repo's secrets"
 say "The job reaches the live database through the session pooler, because GitHub's computers"
-say "cannot use the direct address. The address holds the database password."
+say "cannot use the direct connection. The connection string holds the database password."
 say "The wizard puts it only in the secrets of $BACKUP_REPO_NAME, and nowhere else."
 ask_db_url LIVE_DB_URL "alzar-live" "$LIVE_REF"
 printf '%s' "$LIVE_DB_URL" | gh secret set "$SECRET_NAME" --repo "$BACKUP_REPO" \
-  || stop_here "gh could not set the secret $SECRET_NAME."
+  || stop_here "gh did not set the secret $SECRET_NAME."
 WRITTEN_SECRET+=("$SECRET_NAME in $BACKUP_REPO_NAME")
 say "Reading the secrets of $BACKUP_REPO_NAME..."
 age=$(gh secret list --repo "$BACKUP_REPO" --json name,updatedAt \
@@ -397,7 +399,7 @@ pause
 stage "GitHub: the first Backup"
 say "The wizard starts the job, as \"Run workflow\" does, and waits for it. This takes a few minutes."
 started=$(date -u -v-1M +%Y-%m-%dT%H:%M:%SZ)
-gh workflow run backup.yml --repo "$BACKUP_REPO" >/dev/null || stop_here "gh could not start the Backup job."
+gh workflow run backup.yml --repo "$BACKUP_REPO" >/dev/null || stop_here "gh did not start the Backup job."
 run_id=""
 for _ in $(seq 24); do
   run_id=$(gh run list --repo "$BACKUP_REPO" --workflow backup.yml --event workflow_dispatch --limit 5 \
@@ -425,7 +427,7 @@ BACKUP_NAME="${artifact% *}"; days="${artifact##* }"
 if [[ "$days" -ge 29 && "$days" -le 30 ]]; then ok "GitHub keeps $BACKUP_NAME for $days days"
 else continue_or_stop "GitHub keeps $BACKUP_NAME for $days days, not 30."; fi
 gh run download "$run_id" --repo "$BACKUP_REPO" --name "$BACKUP_NAME" --dir "$WORK/backup" \
-  || stop_here "gh could not download $BACKUP_NAME."
+  || stop_here "gh did not download $BACKUP_NAME."
 for file in roles.sql schema.sql data.sql; do
   [[ -s "$WORK/backup/$file" ]] || stop_here "$BACKUP_NAME has no $file, or it is empty."
 done
@@ -438,7 +440,8 @@ stage "GitHub: an email when a Backup fails"
 say "GitHub emails the person who last changed the job's schedule. You pushed it, so that is you."
 open_url "https://github.com/settings/notifications"
 step "Find System, then Actions."
-step "Turn on Email, and tick \"Only notify for failed workflows\"."
+step "Turn on Email."
+step "Tick \"Only notify for failed workflows\"."
 step "At the top of the page, make sure that the default notifications email is an address that you read."
 if confirm "Does the Actions row show Email, with \"Only notify for failed workflows\" ticked?"; then
   ok "GitHub emails you when a Backup fails"
@@ -447,40 +450,44 @@ else
 fi
 
 # ── 6 ──────────────────────────────────────────────────────────────────────
-stage "Supabase: a spare project for the test Rebuild"
+stage "Supabase: a spare project for the test Rebuild from backup"
 say "Now the first test Rebuild from backup, as in docs/owner-runbook.md, \"Test a Rebuild from backup\"."
 say "Supabase Free allows 2 active projects, so alzar-test gives its slot to $SPARE_NAME. Its data stays."
 open_url "$SUPABASE_DASH/$TEST_REF/settings/general"
-step "This is alzar-test. Click \"Pause project\", and confirm."
+step "This is alzar-test. Click \"Pause project\"."
+step "Confirm the pause."
 pause "Press Enter after alzar-test starts to pause."
 open_url "https://supabase.com/dashboard/new"
-step "Make a new project with the name $SPARE_NAME, in any region."
+step "Make a new project with the name $SPARE_NAME, in Southeast Asia (Singapore)."
 step "Make up a database password. You need it in the next stage. The wizard deletes $SPARE_NAME at the end."
-step "When the project is ready, open Database, then Extensions, and turn on pg_cron."
+step "When the project is ready, open Database, then Extensions."
+step "Turn on pg_cron."
 pause "Press Enter after pg_cron is on."
 say "Reading your Supabase projects. This waits up to 4 minutes for $SPARE_NAME..."
-spare=""; test_status=""
+SPARE_REF=""; spare_status=""; spare_region=""; test_status=""
 for _ in $(seq 24); do
-  spare=$(project "$SPARE_NAME")
-  test_status=$(project "$TEST_REF"); test_status="${test_status#* }"
-  [[ "$spare" == *" ACTIVE_HEALTHY" && "$test_status" != "ACTIVE_HEALTHY" ]] && break
+  read -r SPARE_REF spare_status spare_region <<<"$(project "$SPARE_NAME")"
+  read -r _ test_status _ <<<"$(project "$TEST_REF")"
+  [[ "$spare_status" == "ACTIVE_HEALTHY" && "$test_status" != "ACTIVE_HEALTHY" ]] && break
   sleep 10
 done
-SPARE_REF="${spare%% *}"
 [[ -n "$SPARE_REF" ]] || stop_here "Supabase shows no project with the name $SPARE_NAME."
 [[ "$SPARE_REF" != "$LIVE_REF" && "$SPARE_REF" != "$TEST_REF" ]] || stop_here "$SPARE_NAME has the ref of the live or the test project."
-if [[ "$spare" == *" ACTIVE_HEALTHY" ]]; then ok "$SPARE_NAME ($SPARE_REF) is active"
-else continue_or_stop "$SPARE_NAME is ${spare#* }, not active yet."; fi
+if [[ "$spare_status" == "ACTIVE_HEALTHY" ]]; then ok "$SPARE_NAME ($SPARE_REF) is active"
+else continue_or_stop "$SPARE_NAME is $spare_status, not active yet."; fi
+if [[ "$spare_region" == "ap-southeast-1" ]]; then ok "$SPARE_NAME is in ap-southeast-1 (Singapore)"
+else warn "$SPARE_NAME is in $spare_region, not Singapore. The test still works, because the wizard deletes it."; fi
 if [[ "$test_status" != "ACTIVE_HEALTHY" ]]; then ok "alzar-test is $test_status"
 else continue_or_stop "alzar-test is still active. Pause it, or Supabase can refuse a third active project."; fi
-pause
-
-# ── 7 ──────────────────────────────────────────────────────────────────────
-stage "Load the Backup into $SPARE_NAME, and compare the counts"
+say "The wizard needs the connection string of $SPARE_NAME to read pg_cron, and for the load."
 ask_db_url SPARE_DB_URL "$SPARE_NAME" "$SPARE_REF"
 cron=$(psql "$SPARE_DB_URL" --no-psqlrc -Atc "select count(*) from pg_extension where extname = 'pg_cron'")
 if [[ "$cron" == "1" ]]; then ok "pg_cron is on in $SPARE_NAME"
 else continue_or_stop "pg_cron is off in $SPARE_NAME. Turn it on in Database, Extensions, before the load."; fi
+pause
+
+# ── 7 ──────────────────────────────────────────────────────────────────────
+stage "Load the Backup into $SPARE_NAME, and compare the counts"
 confirm "Load $BACKUP_NAME into $SPARE_NAME ($SPARE_REF)?" || stop_here "Nothing was loaded."
 say "Loading. This is the command of the runbook, step 7 of \"Rebuild from backup\"..."
 if ! (cd "$WORK/backup" && psql --no-psqlrc --single-transaction --variable ON_ERROR_STOP=1 \
@@ -521,15 +528,15 @@ open_url "$SUPABASE_DASH/$TEST_REF"
 step "This is alzar-test. Click \"Restore project\". It takes a few minutes."
 pause "Press Enter after you clicked Restore project."
 say "Reading your Supabase projects. This waits up to 10 minutes for alzar-test..."
-spare=""; test_status=""
+spare_status=""; test_status=""
 for _ in $(seq 60); do
-  spare=$(project "$SPARE_REF")
-  test_status=$(project "$TEST_REF"); test_status="${test_status#* }"
-  [[ ( -z "$spare" || "$spare" == *" REMOVED" ) && "$test_status" == "ACTIVE_HEALTHY" ]] && break
+  read -r _ spare_status _ <<<"$(project "$SPARE_REF")"
+  read -r _ test_status _ <<<"$(project "$TEST_REF")"
+  [[ ( -z "$spare_status" || "$spare_status" == "REMOVED" ) && "$test_status" == "ACTIVE_HEALTHY" ]] && break
   sleep 10
 done
-if [[ -z "$spare" || "$spare" == *" REMOVED" ]]; then ok "$SPARE_NAME is gone"
-else warn "$SPARE_NAME is ${spare#* }. Make sure that it goes, in the Supabase dashboard."; fi
+if [[ -z "$spare_status" || "$spare_status" == "REMOVED" ]]; then ok "$SPARE_NAME is gone"
+else warn "$SPARE_NAME is $spare_status. Make sure that it goes, in the Supabase dashboard."; fi
 if [[ "$test_status" == "ACTIVE_HEALTHY" ]]; then ok "alzar-test is active"
 else warn "alzar-test is $test_status. Make sure that it becomes active, in the Supabase dashboard."; fi
 LIVE_DB_URL=""; SPARE_DB_URL=""

@@ -109,19 +109,19 @@ The old slot keeps old changes, and it can fill the 500 MB disk of Supabase Free
 The Backup job in `alzar-backups` runs every night at about 2:17 AM Philippine time. GitHub sends you an email when it fails. One failed night loses no data, because the next night tries again. Several failed nights in a row mean that no new Backup exists, and Supabase can pause the live project.
 
 1. Open the link in the email. It shows the run of the Backup job.
-2. Find the step with ✗, and read its last lines.
+2. Find the step with ✗. Read its last lines.
 3. If they say "password authentication failed", the database password of the live project changed. Change the secret with the steps below this list.
-4. If they say that the project is paused, open the live project in the Supabase dashboard, and click "Restore project".
+4. If they say that the project is paused, open the live project in the Supabase dashboard. Click "Restore project".
 5. Click "Re-run jobs". Make sure that the run ends with success.
 
 If you reset the database password of the live project, use letters and digits only. Then change the secret:
 
-1. In the Supabase dashboard, open the live project, and click Connect.
-2. Set the method to Session pooler, and copy the connection string.
+1. In the Supabase dashboard, open the live project. Click Connect.
+2. Set the method to Session pooler. Copy the connection string.
 3. Put the new password in place of `[YOUR-PASSWORD]`.
 4. In `alzar-backups` on GitHub, open Settings, then Secrets and variables, then Actions.
-5. Edit `SUPABASE_DB_URL`, paste the connection string, and save.
-6. Open Actions, then Backup, and click "Run workflow". Make sure that the run ends with success.
+5. Edit `SUPABASE_DB_URL`. Paste the connection string. Save it.
+6. Open Actions, then Backup. Click "Run workflow". Make sure that the run ends with success.
 
 ## Rebuild from backup
 
@@ -133,8 +133,8 @@ You need `psql` on your computer, and the database password of the new project.
 2. Make a new Supabase project. Use a database password of letters and digits only, so that it fits in the connection string as it is. Keep it in your password manager.
 3. In the new project, open Database, then Extensions, and turn on pg_cron.
 4. In `alzar-backups` on GitHub, open the newest successful run of the Backup job.
-5. Under Artifacts, download the Backup, and unzip it. It holds three files: `roles.sql`, `schema.sql`, and `data.sql`.
-6. In the new project, click Connect. Set the method to Session pooler, and copy the connection string. Put the database password in place of `[YOUR-PASSWORD]`.
+5. Under Artifacts, download the Backup. Unzip it. It holds three files: `roles.sql`, `schema.sql`, and `data.sql`.
+6. In the new project, click Connect. Set the method to Session pooler. Copy the connection string. Put the database password in place of `[YOUR-PASSWORD]`.
 7. Open a terminal in the folder with the three files, and run this command. Put the connection string between the quotes.
 
    ```sh
