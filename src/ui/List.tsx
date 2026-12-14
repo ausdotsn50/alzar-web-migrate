@@ -57,19 +57,35 @@ export function ItemList({ label, children }: { label: string; children: ReactNo
  */
 /**
  * A list row that shows an amount: a bold headline, one gray line under it, and on the right the amount over its time.
- * The right column keeps 24 px from the text.
+ * The right column keeps 24 px from the text. With onOpen, the whole row is a button.
  */
-export function AmountRow({ headline, detail, amount, meta }: { headline: string; detail: ReactNode; amount: string; meta?: string }) {
-  return (
-    <li className="flex gap-6 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold leading-snug break-words">{headline}</span>
+export function AmountRow({ headline, detail, amount, meta, onOpen }: { headline: string; detail: ReactNode; amount: string; meta?: string; onOpen?: () => void }) {
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-semibold leading-snug break-words">{headline}</span>{' '}
         <span className="text-sm text-slate-600">{detail}</span>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
+      </span>{' '}
+      <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="font-bold leading-snug tabular-nums">{amount}</span>
-        {meta && <span className="text-sm text-slate-600 tabular-nums">{meta}</span>}
-      </div>
+        {meta && (
+          <>
+            {' '}
+            <span className="text-sm text-slate-600 tabular-nums">{meta}</span>
+          </>
+        )}
+      </span>
+    </>
+  )
+  return (
+    <li>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="-mx-4 flex w-[calc(100%+2rem)] gap-6 px-4 py-3 text-left active:bg-brand-soft">
+          {body}
+        </button>
+      ) : (
+        <div className="flex gap-6 py-3">{body}</div>
+      )}
     </li>
   )
 }

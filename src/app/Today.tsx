@@ -6,6 +6,8 @@ import { clockTime, hourText, storedTime } from '../data/when'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
+import { useToast } from '../ui/Toast'
+import { OrderSheet, orderHeadline } from './OrderSheet'
 
 type Filter = 'all' | OrderType
 
@@ -18,9 +20,12 @@ const plural = (n: number, word: string) => `${n} ${wordFor(n, word)}`
  * The Today tab, Sales view: variant D on the prototype branch (card revision). The Business day runs from
  * midnight to midnight in Manila, by the phone time at which each Order was logged.
  */
-export function Today() {
+export function Today({ staffId }: { staffId: string }) {
   const orders = useOrdersOfDay(useToday())
   const summary = summarize(orders)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const open = orders.find((o) => o.id === openId)
+  const { show, toast } = useToast()
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
@@ -53,7 +58,19 @@ export function Today() {
         )}
       </section>
 
-      <OrdersSection orders={orders} />
+      <OrdersSection orders={orders} onOpen={setOpenId} />
+      {open && (
+        <OrderSheet
+          order={open}
+          staffId={staffId}
+          onClose={() => setOpenId(null)}
+          onDeleted={(headline) => {
+            setOpenId(null)
+            show(`Deleted ${headline}`)
+          }}
+        />
+      )}
+      {toast}
     </div>
   )
 }
@@ -86,7 +103,7 @@ function TypeTile({ type, total }: { type: OrderType; total: TypeTotal }) {
 }
 
 /** Today's Orders grouped by hour, newest first, with All, Walk-in, and Delivery filters. */
-function OrdersSection({ orders }: { orders: OrderLine[] }) {
+function OrdersSection({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: string) => void }) {
   const [filter, setFilter] = useState<Filter>('all')
   const shown = filter === 'all' ? orders : orders.filter((o) => o.type === filter)
   const groups: { hour: string; list: OrderLine[] }[] = []
@@ -124,7 +141,7 @@ function OrdersSection({ orders }: { orders: OrderLine[] }) {
             </div>
             <ItemList label={g.hour}>
               {g.list.map((o) => (
-                <OrderRow key={o.id} order={o} />
+                <OrderRow key={o.id} order={o} onOpen={() => onOpen(o.id)} />
               ))}
             </ItemList>
           </div>
@@ -134,12 +151,13 @@ function OrdersSection({ orders }: { orders: OrderLine[] }) {
   )
 }
 
-/** The sale as the headline, then the customer, the type, and who logged it, and the amount over its time. */
-function OrderRow({ order: o }: { order: OrderLine }) {
+/** The sale as the headline, then the customer, the type, and who logged it, and the amount over its time. A tap opens it. */
+function OrderRow({ order: o, onOpen }: { order: OrderLine; onOpen: () => void }) {
   const parts = [o.customer_name, typeLabel(o.type), o.logged_by_name && `by ${o.logged_by_name}`].filter(Boolean)
   return (
     <AmountRow
-      headline={`${o.quantity} × ${o.product_name}`}
+      headline={orderHeadline(o)}
+      onOpen={onOpen}
       amount={peso(o.total_centavos)}
       meta={clockTime(storedTime(o.logged_at))}
       detail={
