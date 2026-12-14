@@ -4,7 +4,7 @@ import { useServer } from '../data/server'
 import { useWaitingChanges } from '../data/station'
 import { clockTime, dayHeading, storedTime } from '../data/when'
 import { Chip } from '../ui/Chip'
-import { EmptyNote, ItemList } from '../ui/List'
+import { EmptyNote, ItemList, WideButton } from '../ui/List'
 import { Notice } from '../ui/Screen'
 
 /** Lines in one page of the Change log. */
@@ -97,7 +97,7 @@ export function ChangeLog({ online }: { online: boolean }) {
       {loaded.status === 'failed' && (
         <div className="flex flex-col gap-2">
           <Notice tone="problem">The Change log did not load. Check the internet, then try again.</Notice>
-          <PageButton onClick={() => setReloads((n) => n + 1)}>Try again</PageButton>
+          <WideButton onClick={() => setReloads((n) => n + 1)}>Try again</WideButton>
         </div>
       )}
       {loaded.status === 'loading' && loaded.lines.length === 0 && <EmptyNote>Loading the Change log…</EmptyNote>}
@@ -125,23 +125,10 @@ export function ChangeLog({ online }: { online: boolean }) {
 
       {moreState === 'failed' && <Notice tone="problem">More lines did not load. Check the internet, then try again.</Notice>}
       {loaded.more && (
-        <PageButton onClick={showMore} disabled={moreState === 'loading'}>
+        <WideButton onClick={showMore} disabled={moreState === 'loading'}>
           {moreState === 'loading' ? 'Loading…' : 'Show more'}
-        </PageButton>
+        </WideButton>
       )}
     </div>
-  )
-}
-
-function PageButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="h-12 w-full rounded-xl bg-white font-semibold text-brand shadow-sm ring-1 ring-slate-200 active:bg-brand-soft disabled:text-slate-500"
-    >
-      {children}
-    </button>
   )
 }

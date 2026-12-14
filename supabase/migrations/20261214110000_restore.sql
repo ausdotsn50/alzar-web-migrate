@@ -93,6 +93,16 @@ begin
     end if;
     return new;
   end if;
+  -- A Delete that staff made on this Order before its Product's or Customer's Delete took it, but that arrived after:
+  -- the Order stays deleted on its own, so a Restore of the item does not bring it back (ticket #6, rule 2).
+  if writer is not null and not cascading and old.deleted_with is not null and new.deleted_at < old.deleted_at then
+    if to_jsonb(new) - stamped is distinct from to_jsonb(old) - stamped then
+      raise exception 'An Order cannot change. Delete it and log it again.' using errcode = 'check_violation';
+    end if;
+    new.deleted_with := null;
+    new.deleted_by := writer;
+    return new;
+  end if;
   if writer is not null and not cascading then
     new.deleted_with := old.deleted_with;
   end if;
@@ -160,13 +170,13 @@ $$;
 -- Delete shows with its Product or Customer, not on its own. For a Product or Customer, the Orders and their total are
 -- those that a Restore brings back: an Order whose other item is also deleted stays with that item's Delete.
 create function public.deleted_items()
-returns table (kind text, id uuid, name text, amount_centavos integer, orders_count integer, deleted_at timestamptz, deleted_by_name text)
+returns table (kind text, id uuid, name text, amount_centavos bigint, orders_count integer, deleted_at timestamptz, deleted_by_name text)
 language sql
 stable
 security invoker
 set search_path = ''
 as $$
-  select 'product', p.id, p.name, coalesce(sum(o.total_centavos), 0)::integer, count(o.id)::integer, p.deleted_at, s.name
+  select 'product', p.id, p.name, coalesce(sum(o.total_centavos), 0)::bigint, count(o.id)::integer, p.deleted_at, s.name
   from public.products p
   left join public.staff s on s.id = p.deleted_by
   left join public.orders o on o.deleted_with = p.id
@@ -174,7 +184,7 @@ as $$
   where p.deleted_at > now() - interval '30 days'
   group by p.id, s.name
   union all
-  select 'customer', c.id, c.name, coalesce(sum(o.total_centavos), 0)::integer, count(o.id)::integer, c.deleted_at, s.name
+  select 'customer', c.id, c.name, coalesce(sum(o.total_centavos), 0)::bigint, count(o.id)::integer, c.deleted_at, s.name
   from public.customers c
   left join public.staff s on s.id = c.deleted_by
   left join public.orders o on o.deleted_with = c.id
@@ -182,13 +192,13 @@ as $$
   where c.deleted_at > now() - interval '30 days'
   group by c.id, s.name
   union all
-  select 'order', o.id, o.quantity || ' × ' || p.name, o.total_centavos, null, o.deleted_at, s.name
+  select 'order', o.id, o.quantity || ' × ' || p.name, o.total_centavos::bigint, null, o.deleted_at, s.name
   from public.orders o
   join public.products p on p.id = o.product_id
   left join public.staff s on s.id = o.deleted_by
   where o.deleted_with is null and o.deleted_at > now() - interval '30 days'
   union all
-  select 'expense', e.id, e.title, e.amount_centavos, null, e.deleted_at, s.name
+  select 'expense', e.id, e.title, e.amount_centavos::bigint, null, e.deleted_at, s.name
   from public.expenses e
   left join public.staff s on s.id = e.deleted_by
   where e.deleted_at > now() - interval '30 days'
@@ -210,9 +220,9 @@ declare
   writer uuid := auth.uid();
   item_deleted_at timestamptz;
   item_name text;
-  amount integer;
+  amount bigint;
   blocker text;
-  back integer := 0;
+  brought_back integer := 0;
 begin
   if writer is null then
     raise exception 'Sign in to restore.' using errcode = 'insufficient_privilege';
@@ -274,13 +284,13 @@ begin
       where o.id = other.order_id
       returning o.deleted_at
     )
-    select count(*) filter (where moved.deleted_at is null)::integer into back from moved;
+    select count(*) filter (where moved.deleted_at is null)::integer into brought_back from moved;
   end if;
   perform set_config('alzar.restoring', '', true);
 
   perform private.add_change_log_line(now(), writer, kind, item_id::text, item_name, 'restore',
-    new_value => amount::text, orders_count => case when kind in ('product', 'customer') then back end);
-  return back;
+    new_value => amount::text, orders_count => case when kind in ('product', 'customer') then brought_back end);
+  return brought_back;
 end;
 $$;
 
