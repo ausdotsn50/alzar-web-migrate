@@ -35,11 +35,15 @@ export function titlesToOffer(past: string[], typed: string): string[] {
   return past.filter((t) => t.toLowerCase() !== q && t.toLowerCase().includes(q)).slice(0, 6)
 }
 
+/** The longest title the server takes, in letters. */
+export const MAX_TITLE_LETTERS = 60
+
 export type ExpenseDraft = { title: string; amountCentavos: number | null }
 
 /** What an Expense still needs, as the words of the button, or null when it can be logged. */
 export function missingFromExpense({ title, amountCentavos: c }: ExpenseDraft): 'Enter what it was for' | 'Enter an amount' | null {
-  if (!title.trim()) return 'Enter what it was for'
+  // The server refuses a longer title, and a refused upload would block the upload queue.
+  if (!title.trim() || [...title.trim()].length > MAX_TITLE_LETTERS) return 'Enter what it was for'
   if (c === null || !Number.isInteger(c) || c <= 0 || c > MAX_PESO_CENTAVOS) return 'Enter an amount'
   return null
 }

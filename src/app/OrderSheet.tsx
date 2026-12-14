@@ -1,7 +1,7 @@
 import { peso } from '../data/money'
 import type { OrderLine } from '../data/sales'
 import { typeLabel, useDeleteRecord } from '../data/station'
-import { clockTime, storedTime } from '../data/when'
+import { loggedText } from '../data/when'
 import { FixedRecordSheet } from './FixedRecordSheet'
 
 /** "3 × Round gallon refill", the sale that names an Order. */
@@ -21,7 +21,7 @@ export function OrderSheet({ order, staffId, onClose, onDeleted }: { order: Orde
         ['Customer', order.customer_name ? `${order.customer_name}, ${order.customer_address}` : 'No customer'],
         ['Type', typeLabel(order.type)],
         ['Price', `${peso(order.unit_price_centavos)} each${fee}`],
-        ['Logged', `${clockTime(storedTime(order.logged_at))}${order.logged_by_name ? ` by ${order.logged_by_name}` : ''}`],
+        ['Logged', loggedText(order.logged_at, order.logged_by_name)],
       ]}
       effect="It stops counting in Revenue."
       onDelete={() => deleteOrder(order.id)}

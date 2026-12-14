@@ -6,6 +6,11 @@ import { Question } from '../ui/Question'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
 
+const CANNOT_CHANGE = {
+  order: 'An order cannot change. To fix it, delete it and log it again.',
+  expense: 'An expense cannot change. To fix it, delete it and log it again.',
+}
+
 /**
  * The sheet of a record that cannot change after staff log it: an Order or an Expense. It shows the details its row
  * leaves out and "Delete <kind>", which asks first. After the Delete, onDeleted closes the sheet, the question with it.
@@ -25,8 +30,8 @@ export function FixedRecordSheet({
   amountCentavos: number
   /** The rows of the sheet: a term and its value. */
   details: [string, string][]
-  /** What the Delete does to the figures, after the name and amount in the question. */
-  effect: string
+  /** What the Delete does to the figures, after the name and amount in the question, if the approved words say it. */
+  effect?: string
   onDelete: () => Promise<void>
   onClose: () => void
   onDeleted: () => void
@@ -40,7 +45,7 @@ export function FixedRecordSheet({
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-slate-600">An {kind} cannot change. To fix it, delete it and log it again.</p>
+          <p className="text-sm text-slate-600">{CANNOT_CHANGE[kind]}</p>
           <button
             type="button"
             onClick={() => setAsking(true)}
@@ -70,7 +75,7 @@ export function FixedRecordSheet({
           onConfirm={run}
         >
           <p>
-            {title}, {peso(amountCentavos)}. {effect}
+            {title}, {peso(amountCentavos)}.{effect && ` ${effect}`}
           </p>
           {failed && <Notice tone="problem">The {kind} did not delete on this phone. Try again.</Notice>}
         </Question>

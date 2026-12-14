@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { missingFromExpense, titlesToOffer, useLogExpense, usePastTitles } from '../data/expenses'
+import { MAX_TITLE_LETTERS, missingFromExpense, titlesToOffer, useLogExpense, usePastTitles } from '../data/expenses'
 import { parsePeso, peso } from '../data/money'
 import { Chip } from '../ui/Chip'
 import { fieldClass, PesoField, SaveButton, useSave } from '../ui/Form'
@@ -37,10 +37,10 @@ export function LogExpenseSheet({ staffId, onClose, onLogged }: { staffId: strin
               id={titleId}
               value={title}
               autoFocus
-              maxLength={60}
+              maxLength={MAX_TITLE_LETTERS}
               enterKeyHint="next"
               placeholder="For example: Electricity"
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setTitle([...e.target.value].slice(0, MAX_TITLE_LETTERS).join(''))}
               className={`${fieldClass} h-12`}
             />
           </div>
