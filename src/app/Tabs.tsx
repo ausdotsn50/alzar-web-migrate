@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStaffName } from '../data/station'
+import { useStaffName, useWaitingChanges } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Register } from './Register'
 
@@ -16,8 +16,11 @@ const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: stri
   { key: 'more', label: 'More', icon: 'more', heading: () => ({ title: 'More', subtitle: 'Settings and records' }) },
 ]
 
-/** The five tabs, after sign-in and the first download. Register opens first. */
-export function Tabs({ staffId }: { staffId: string }) {
+/**
+ * The five tabs, after sign-in and the first download. Register opens first.
+ * `online` is whether the phone can reach the server. The header shows it as Synced or Offline.
+ */
+export function Tabs({ staffId, online }: { staffId: string; online: boolean }) {
   const [tab, setTab] = useState<Tab>('register')
   const name = useStaffName(staffId)
 
@@ -32,11 +35,13 @@ export function Tabs({ staffId }: { staffId: string }) {
             <h1 className="text-xl leading-tight font-bold break-words text-brand-dark">{title}</h1>
             <p className="text-sm leading-snug text-slate-600">{subtitle}</p>
           </div>
+          <SyncStatus online={online} />
         </div>
+        {!online && <WaitingStrip />}
       </header>
 
       {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
-      <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">{tab === 'register' && <Register />}</main>
+      <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">{tab === 'register' && <Register staffId={staffId} />}</main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white">
         <div className="px-safe-tight grid grid-cols-5">
@@ -64,4 +69,28 @@ export function Tabs({ staffId }: { staffId: string }) {
       </nav>
     </div>
   )
+}
+
+/** One word, so the greeting keeps its room. While offline, the strip under the header gives the details. */
+function SyncStatus({ online }: { online: boolean }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${online ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}
+    >
+      <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} aria-hidden />
+      {online ? 'Synced' : 'Offline'}
+    </span>
+  )
+}
+
+/** Says how many changes wait on this phone to sync. */
+function WaitingStrip() {
+  const waiting = useWaitingChanges()
+  const text =
+    waiting === 0
+      ? 'New orders save on this phone. They sync when you are back online.'
+      : waiting === 1
+        ? '1 change waits on this phone. It syncs when you are back online.'
+        : `${waiting} changes wait on this phone. They sync when you are back online.`
+  return <p className="px-safe border-t border-amber-200 bg-amber-50 py-2 text-sm text-amber-900">{text}</p>
 }

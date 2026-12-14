@@ -1,5 +1,6 @@
-// The one module through which screens read the phone's local copy of the Station's data.
-import { useQuery } from '@powersync/react'
+// The one module through which screens read and write the phone's local copy of the Station's data.
+import { usePowerSync, useQuery } from '@powersync/react'
+import { useCallback } from 'react'
 
 export type Product = { id: string; name: string; base_price_centavos: number }
 
@@ -15,4 +16,42 @@ export function useProducts(): Product[] {
 export function useStaffName(staffId: string): string | null {
   const { data } = useQuery<{ name: string }>('SELECT name FROM staff WHERE id = ?', [staffId])
   return data[0]?.name ?? null
+}
+
+/** Order total = (unit price + Delivery fee per unit) × quantity, in centavos. */
+export function orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity }: { unitPriceCentavos: number; deliveryFeeCentavos: number; quantity: number }): number {
+  return (unitPriceCentavos + deliveryFeeCentavos) * quantity
+}
+
+/** How many changes on this phone wait in the upload queue. Each logged Order is one change. */
+export function useWaitingChanges(): number {
+  const { data } = useQuery<{ n: number }>('SELECT COUNT(*) AS n FROM ps_crud')
+  return data[0]?.n ?? 0
+}
+
+export type NewOrder = { product: Product; quantity: number }
+
+/**
+ * Logs a Walk-in order on the phone, online or offline. It saves the Product's price as it is now,
+ * a Delivery fee per unit of ₱0, and the phone time. PowerSync puts it in the upload queue, and the
+ * upload sends it under the Staff member's login when the phone is online. Resolves to its total.
+ */
+export function useLogOrder(staffId: string): (order: NewOrder) => Promise<number> {
+  const db = usePowerSync()
+  return useCallback(
+    async ({ product, quantity }) => {
+      if (!Number.isInteger(quantity) || quantity < 1) throw new Error('The quantity must be a whole number above 0.')
+      const unitPriceCentavos = product.base_price_centavos
+      const deliveryFeeCentavos = 0
+      const total = orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity })
+      // uuid() makes the ID on the phone, so two offline phones never make the same one.
+      await db.execute(
+        `INSERT INTO orders (id, product_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+         VALUES (uuid(), ?, 'walk-in', ?, ?, ?, ?, ?, ?)`,
+        [product.id, quantity, unitPriceCentavos, deliveryFeeCentavos, total, staffId, new Date().toISOString()],
+      )
+      return total
+    },
+    [db, staffId],
+  )
 }

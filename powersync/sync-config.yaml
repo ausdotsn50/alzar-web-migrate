@@ -11,3 +11,6 @@ streams:
   products:
     auto_subscribe: true
     query: SELECT * FROM products WHERE deleted_at IS NULL
+  orders:
+    auto_subscribe: true
+    query: SELECT * FROM orders WHERE deleted_at IS NULL

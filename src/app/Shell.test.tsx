@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { signInWith } from '../backend/auth'
@@ -115,5 +115,14 @@ describe('Getting the station\'s data', () => {
     renderWithLocalCopy(<Shell state={{ ...signedIn, online: false, sync: { hasSynced: true, downloadedFraction: null, cannotReachServer: false } }} signIn={signIn} />, db)
 
     expect(await screen.findByRole('heading', { name: 'Hi, Mara' })).toBeInTheDocument()
+  })
+
+  it('says Offline in the header when the phone has a network but cannot reach the server', async () => {
+    const db = await openLocalCopy()
+    await db.execute('INSERT INTO staff (id, name) VALUES (?, ?)', [MARA, 'Mara'])
+    const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
+    renderWithLocalCopy(<Shell state={{ ...signedIn, online: true, sync: { hasSynced: true, downloadedFraction: null, cannotReachServer: true } }} signIn={signIn} />, db)
+
+    expect(within(await screen.findByRole('banner')).getByText('Offline')).toBeInTheDocument()
   })
 })
