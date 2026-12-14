@@ -81,3 +81,10 @@ export function dayHeading(at: Date, now: Date = new Date()): string {
 export function daysRange(from: string, to: string): { start: string; end: string } {
   return { start: businessDayRange(from).start, end: businessDayRange(to).end }
 }
+
+const clock24Format = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** "2026-12-09 09:00": the Business day and the 24-hour time in Manila. As text, it sorts in time order. */
+export function sortableStamp(at: Date): string {
+  return `${businessDay(at)} ${clock24Format.format(at)}`
+}
