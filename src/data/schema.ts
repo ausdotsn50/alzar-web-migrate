@@ -64,4 +64,19 @@ const orders = new Table(
   { indexes: { logged_at: ['logged_at'] } },
 )
 
-export const AppSchema = new Schema({ staff, products, customers, station_settings, orders })
+/**
+ * A Staff member's messages about an Order they logged offline that joined a Delete when it arrived, so it left Revenue
+ * (#30). The server writes them, and they sync only to that Staff member until they tap OK. The id is the Order's id.
+ */
+const order_notices = new Table({
+  staff_id: column.text,
+  headline: column.text,
+  total_centavos: column.integer,
+  logged_at: column.text,
+  /** 'product' or 'customer'. */
+  item_kind: column.text,
+  item_name: column.text,
+  dismissed_at: column.text,
+})
+
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, order_notices })

@@ -115,6 +115,35 @@ describe('Orders', () => {
     expect(data).toEqual({ deleted_at: '2026-12-14T02:00:00+00:00', deleted_by: ben.id, logged_by: mara.id })
   })
 
+  it('stores an Order for a deleted Product as deleted, joined to that Delete', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const productId = await newProduct(mara)
+    await mara.client.from('products').update({ deleted_at: '2026-12-14T03:00:00.000Z' }).eq('id', productId)
+
+    // Ben logged it offline before he saw the Delete.
+    const order = walkInOrder(productId)
+    const { error } = await ben.client.from('orders').insert(order)
+    expect(error).toBeNull()
+
+    const { data } = await ben.client.from('orders').select('logged_by, deleted_at, deleted_by, deleted_with').eq('id', order.id).single()
+    expect(data).toEqual({ logged_by: ben.id, deleted_at: '2026-12-14T03:00:00+00:00', deleted_by: mara.id, deleted_with: productId })
+  })
+
+  it('stores a Delivery order for a deleted Customer as deleted, joined to that Delete', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = await newProduct(mara)
+    const customerId = randomUUID()
+    await mara.client.from('customers').insert({ id: customerId, name: 'Ana Reyes', address: 'Purok 4' })
+    await mara.client.from('customers').update({ deleted_at: '2026-12-14T03:00:00.000Z' }).eq('id', customerId)
+
+    const order = { ...walkInOrder(productId), customer_id: customerId, type: 'delivery', delivery_fee_centavos: 500, total_centavos: 6600 }
+    expect((await mara.client.from('orders').insert(order)).error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('deleted_at, deleted_with').eq('id', order.id).single()
+    expect(data).toEqual({ deleted_at: '2026-12-14T03:00:00+00:00', deleted_with: customerId })
+  })
+
   it('accepts a second Delete of the same Order from another phone, and keeps the first Delete', async () => {
     const mara = await newStaffMember('Mara')
     const ben = await newStaffMember('Ben')
