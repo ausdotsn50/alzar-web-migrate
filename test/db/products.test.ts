@@ -63,14 +63,16 @@ describe('Products', () => {
     expect(error?.code).toBe('42501')
   })
 
-  it('refuses a Product with a blank name or with no base price', async () => {
+  it('refuses a Product with a blank name, with no base price, or with a base price of ₱0', async () => {
     const mara = await newStaffMember('Mara')
 
     const { error: noName } = await mara.client.from('products').insert({ id: randomUUID(), name: ' ', base_price_centavos: 2800 })
     const { error: noPrice } = await mara.client.from('products').insert({ id: randomUUID(), name: 'Round gallon refill' })
+    const { error: zeroPrice } = await mara.client.from('products').insert({ id: randomUUID(), name: 'Round gallon refill', base_price_centavos: 0 })
 
     expect(noName?.code).toBe('23514')
     expect(noPrice?.code).toBe('23502')
+    expect(zeroPrice?.code).toBe('23514')
   })
 
   it('leaves the saved unit price and total of past Orders as they were after a price change', async () => {

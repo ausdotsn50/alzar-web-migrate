@@ -29,7 +29,7 @@ export function Products({ staffId }: { staffId: string }) {
           {found.map((p) => (
             <ItemRow key={p.id} name={p.name} onEdit={() => setEditing(p)}>
               <span className="text-sm text-slate-600">
-                {peso(p.base_price_centavos)}, {lastChangedText(p.last_changed_by_name, p.last_changed_at)}
+                {peso(p.base_price_centavos)}, {lastChangedText(p)}
               </span>
             </ItemRow>
           ))}

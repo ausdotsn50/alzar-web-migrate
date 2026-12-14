@@ -219,4 +219,15 @@ describe('Upload from the phone', () => {
     const { data } = await mara.client.from('orders').select('deleted_by').eq('id', order.id).single()
     expect(data).toEqual({ deleted_by: ben.id })
   })
+
+  it('takes an Order whose total passes ₱21,474,836.47, the largest 32-bit number of centavos', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = randomUUID()
+    await mara.client.from('products').insert({ id: productId, name: 'Water dispenser', base_price_centavos: 9_999_999 })
+
+    const { error } = await mara.client.from('orders').insert({ ...walkInOrder(productId), quantity: 9_999, unit_price_centavos: 9_999_999, total_centavos: 99_989_990_001 })
+
+    expect(error).toBeNull()
+  })
 })
+
