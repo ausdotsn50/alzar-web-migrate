@@ -26,7 +26,7 @@ The tests use two seams (spec #19, "Testing Decisions").
 - `npm run test:db` signs in to a local Supabase stack through Supabase's API. Start the stack first with `npm run db:start`. If you change a migration, run `npm run db:reset`.
 - `npm run test:all` runs both.
 
-GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). Merge a pull request only when both jobs pass.
+GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). When both jobs pass, you can merge the pull request.
 
 ## Owner tasks
 
@@ -34,12 +34,12 @@ Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-run
 
 ## Deploy
 
-Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `app`, the same as in `wrangler.jsonc`. In the Worker's build settings, use these values:
+Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `app`, the same as in `wrangler.jsonc`. In the Worker's build configuration, use these values:
 
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 - Preview command: `npx wrangler preview`. It needs the `previews` block in `wrangler.jsonc`.
-- Build variables: the three names in `.env.example`, under Settings > Builds > Variables and secrets. The Builds section has two tabs, Production (`main`) and Previews Base (every other branch). A value in one tab does not reach the other, so fill in both. A branch copies Previews Base at its first build and keeps that copy, so a branch built before a change to Previews Base does not get the change. Until ticket #41, both tabs hold the test values. After #41, Production holds the live values.
+- Build variables: the three names in `.env.example`, under Settings > Builds > Variables and secrets. The Builds section has two tabs, Production (`main`) and Previews Base (every other branch). A value in one tab does not reach the other, so fill in both. A branch copies Previews Base at its first build and keeps that copy. A branch built before a change to Previews Base does not get the change. Production holds the live values (ticket #41). Previews Base holds the test values.
 
 If a build variable is empty, `npm run build` stops and names it. The build then fails in Cloudflare and on GitHub, so you do not get a blank page.
 
@@ -47,9 +47,9 @@ A push to `main` goes live at `app.ausdotsn50.workers.dev`. Each other branch ge
 
 ## Database and sync changes
 
-These steps are for the test project. The owner does the same for the live project at launch.
+These steps are for the test project. For the live project, the owner does steps 1, 2, and 4 with the live project and the live instance. After step 1, link the folder to the test project again.
 
-1. Apply the migrations with `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
+1. Apply the migrations with `npx supabase link --project-ref <ref>`, then `npx supabase db push --remote`. Without `--remote`, the CLI pushes to the local stack.
 2. Deploy `powersync/sync-config.yaml` with `npm run sync:deploy`. To see the change first, add `-- --dry-run`. For the live instance, use the PowerSync dashboard: open the instance, then Sync Streams, paste the file, and click Deploy.
 3. Run `npm run sync:status`. Make sure that the active configuration lists every table, and that "Initial replication done" is true.
 4. For each login, run `supabase/queries/add-staff-member.sql` in the Supabase SQL editor, with its email and name.
