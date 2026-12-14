@@ -25,59 +25,61 @@ update public.station_settings set delivery_fee_centavos_changed_at = last_chang
 alter table public.station_settings alter column delivery_fee_centavos_changed_at set not null;
 
 -- Runs before every write, for the fields named in the trigger's arguments.
--- A field's incoming time is the "<field>_changed_at" the upload sent. A write that changes a field but sends no time
--- for it (the owner in the SQL editor, or an app from before this ticket) uses its last_changed_at, else the server time.
--- A field whose incoming time is earlier than the stored one keeps the stored value and time.
--- Then last_changed_at becomes the latest field time. The next trigger sets "last changed by" only if that moved.
+-- A field's incoming time is the "<field>_changed_at" the upload sent. For each field:
+-- - an earlier incoming time keeps the stored value and time;
+-- - an equal time with a different value keeps the larger value as text, so the result does not depend on which
+--   upload arrives last. A login's write that changes a field but sends no time for it also lands here;
+-- - a write with no login (the owner in the SQL editor) that sends no time takes the server time.
+-- Then last_changed_at becomes the latest field time. stamp_writer and guard_station_setting set "last changed by"
+-- only if that moved.
 create function private.apply_later_field_changes() returns trigger
 language plpgsql
 set search_path = ''
 as $$
 declare
-  n jsonb := to_jsonb(new);
-  o jsonb;
+  incoming jsonb := to_jsonb(new);
+  stored jsonb;
   field text;
   stamp text;
   sent timestamptz;
+  kept timestamptz;
   latest timestamptz;
 begin
   if tg_op = 'INSERT' then
     foreach field in array tg_argv loop
       stamp := field || '_changed_at';
-      if n ->> stamp is null then
-        n := n || jsonb_build_object(stamp, coalesce(new.last_changed_at, now()));
+      if incoming ->> stamp is null then
+        incoming := incoming || jsonb_build_object(stamp, coalesce(new.last_changed_at, now()));
       end if;
     end loop;
   else
-    o := to_jsonb(old);
+    stored := to_jsonb(old);
     foreach field in array tg_argv loop
       stamp := field || '_changed_at';
-      if (n ->> stamp)::timestamptz is distinct from (o ->> stamp)::timestamptz then
-        sent := (n ->> stamp)::timestamptz;
-      elsif n -> field is distinct from o -> field then
-        sent := case when new.last_changed_at is distinct from old.last_changed_at then new.last_changed_at else now() end;
-      else
+      sent := (incoming ->> stamp)::timestamptz;
+      kept := (stored ->> stamp)::timestamptz;
+      if sent is not distinct from kept and incoming -> field is not distinct from stored -> field then
         continue;
       end if;
-      if sent < (o ->> stamp)::timestamptz then
-        n := n || jsonb_build_object(field, o -> field, stamp, o -> stamp);
-      else
-        n := n || jsonb_build_object(stamp, sent);
+      if sent is not distinct from kept and auth.uid() is null then
+        incoming := incoming || jsonb_build_object(stamp, now());
+      elsif sent < kept or (sent = kept and (incoming ->> field) < (stored ->> field)) then
+        incoming := incoming || jsonb_build_object(field, stored -> field, stamp, stored -> stamp);
       end if;
     end loop;
   end if;
 
-  latest := (n ->> (tg_argv[0] || '_changed_at'))::timestamptz;
+  latest := (incoming ->> (tg_argv[0] || '_changed_at'))::timestamptz;
   foreach field in array tg_argv loop
-    latest := greatest(latest, (n ->> (field || '_changed_at'))::timestamptz);
+    latest := greatest(latest, (incoming ->> (field || '_changed_at'))::timestamptz);
   end loop;
-  n := n || jsonb_build_object('last_changed_at', latest);
-  new := jsonb_populate_record(new, n);
+  incoming := incoming || jsonb_build_object('last_changed_at', latest);
+  new := jsonb_populate_record(new, incoming);
   return new;
 end;
 $$;
 
--- Triggers of one table run in name order, so apply_later_field_changes runs before stamp_writer and guard_station_setting.
+-- Triggers of one table run in name order, so apply_later_field_changes runs before guard_station_setting and stamp_writer.
 create trigger apply_later_field_changes
 before insert or update on public.products
 for each row execute function private.apply_later_field_changes('name', 'base_price_centavos');
@@ -138,9 +140,3 @@ begin
   return new;
 end;
 $$;
-
--- The guard must run after apply_later_field_changes, so it takes a name that sorts after it.
-drop trigger guard_station_setting on public.station_settings;
-create trigger guard_station_setting_after_fields
-before update on public.station_settings
-for each row execute function private.guard_station_setting();

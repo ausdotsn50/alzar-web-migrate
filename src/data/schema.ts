@@ -7,7 +7,7 @@ const staff = new Table({
   name: column.text,
 })
 
-// "<field>_changed_at" is the phone time of the field's last change. The later one wins on the server (#26).
+// Each "<field>_changed_at" column is the phone time of that field's last change. The later one wins on the server (#26).
 
 const products = new Table({
   name: column.text,
