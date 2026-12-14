@@ -5,6 +5,7 @@ import { Customers } from './Customers'
 import { More } from './More'
 import { Products } from './Products'
 import { Register } from './Register'
+import { Today } from './Today'
 
 type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
@@ -28,6 +29,10 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
   const name = useStaffName(staffId)
 
   const { title, subtitle } = TABS.find((t) => t.key === tab)!.heading(name)
+  const openTab = (t: Tab) => {
+    setTab(t)
+    window.scrollTo(0, 0)
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100">
@@ -45,7 +50,8 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
 
       {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
       <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
-        {tab === 'register' && <Register staffId={staffId} />}
+        {tab === 'register' && <Register staffId={staffId} onOpenToday={() => openTab('today')} />}
+        {tab === 'today' && <Today />}
         {tab === 'products' && <Products staffId={staffId} />}
         {tab === 'customers' && <Customers staffId={staffId} />}
         {tab === 'more' && <More staffId={staffId} />}
@@ -60,10 +66,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
                 key={t.key}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => {
-                  setTab(t.key)
-                  window.scrollTo(0, 0)
-                }}
+                onClick={() => openTab(t.key)}
                 className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? 'text-brand-dark' : 'text-slate-600'}`}
               >
                 <span className={`grid h-8 w-12 place-items-center rounded-full ${active ? 'bg-brand-soft text-brand' : ''}`}>
