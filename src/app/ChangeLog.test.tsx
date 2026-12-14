@@ -2,7 +2,8 @@ import { PowerSyncContext } from '@powersync/react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ChangeLogContext, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
+import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy } from '../test/local-copy'
 import { BEN, MARA, NOW } from '../test/screens'
 import { Tabs } from './Tabs'
@@ -59,9 +60,9 @@ type Station = Awaited<ReturnType<typeof station>>
 function screens(db: Station, log: Log, online: boolean) {
   return (
     <PowerSyncContext.Provider value={db}>
-      <ChangeLogContext.Provider value={log.read}>
+      <ServerContext.Provider value={{ readChangeLog: log.read, readDeleted: async () => [], restore: async () => 0 } satisfies Server}>
         <Tabs staffId={MARA} online={online} />
-      </ChangeLogContext.Provider>
+      </ServerContext.Provider>
     </PowerSyncContext.Provider>
   )
 }

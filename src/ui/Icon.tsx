@@ -15,6 +15,7 @@ const paths = {
   search: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.5-4.5" />,
   back: <path d="M15 5l-7 7 7 7" />,
   log: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />,
+  restore: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
 }
 
 export type IconName = keyof typeof paths

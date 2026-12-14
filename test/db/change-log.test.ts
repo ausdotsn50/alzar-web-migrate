@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { readChangeLogWith } from '../../src/backend/changeLog'
+import { readChangeLogWith } from '../../src/backend/server'
 import { newStaffMember, signedOut, type TestStaff } from './helpers'
 
 // Ticket #32: the Change log. Triggers write one line for each create, edit, Delete, and Restore, with the phone time

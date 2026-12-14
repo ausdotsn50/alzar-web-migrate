@@ -1,8 +1,8 @@
 import { useStatus } from '@powersync/react'
 import { useEffect, useMemo, useState } from 'react'
 import { signInWith } from '../backend/auth'
-import { readChangeLogWith } from '../backend/changeLog'
-import { ChangeLogContext } from '../data/changeLog'
+import { serverWith } from '../backend/server'
+import { ServerContext } from '../data/server'
 import { connector, db, supabase } from '../backend/client'
 import { watchStaffSession, type StaffSession } from '../backend/session'
 import { Shell } from './Shell'
@@ -15,7 +15,7 @@ export function App() {
   const online = useOnline()
   const status = useStatus()
   const signIn = useMemo(() => signInWith(supabase), [])
-  const readChangeLog = useMemo(() => readChangeLogWith(supabase), [])
+  const server = useMemo(() => serverWith(supabase), [])
 
   useEffect(() => watchStaffSession(supabase, setSession), [])
 
@@ -37,7 +37,7 @@ export function App() {
   if (session === undefined || !dbReady) return null
 
   return (
-    <ChangeLogContext.Provider value={readChangeLog}>
+    <ServerContext.Provider value={server}>
       <Shell
         state={{
           session,
@@ -50,6 +50,6 @@ export function App() {
         }}
         signIn={signIn}
       />
-    </ChangeLogContext.Provider>
+    </ServerContext.Provider>
   )
 }
