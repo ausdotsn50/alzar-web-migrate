@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSignOutWhenUnused } from '../data/account'
 import { useStaffName, useWaitingChanges } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Customers } from './Customers'
@@ -28,6 +29,7 @@ const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: stri
 export function Tabs({ staffId, online }: { staffId: string; online: boolean }) {
   const [tab, setTab] = useState<Tab>('register')
   const name = useStaffName(staffId)
+  useSignOutWhenUnused(online)
 
   const { title, subtitle } = TABS.find((t) => t.key === tab)!.heading(name)
   const openTab = (t: Tab) => {
