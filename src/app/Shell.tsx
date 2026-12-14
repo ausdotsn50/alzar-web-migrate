@@ -3,6 +3,7 @@ import type { StaffSession } from '../backend/session'
 import { GettingData } from './GettingData'
 import { SignIn } from './SignIn'
 import { Tabs } from './Tabs'
+import { UpdateNeededGate } from './Updates'
 
 export type ShellState = {
   /** The signed-in Staff member, kept on the phone, so it holds offline too. */
@@ -17,12 +18,16 @@ export type ShellState = {
 }
 
 /**
- * Picks the first screen that applies, in the spec's order. "Install Alzar" comes before it, in InstallGate.
- * Ticket #39 adds "Alzar has moved" and "Update needed".
+ * Picks the first screen that applies, in the spec's order. "Install Alzar" comes before it, in InstallGate. "Update
+ * needed" reads the minimum version from the local copy, so it comes after the first download.
  */
 export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
   const connected = state.online && !state.sync.cannotReachServer
   if (!state.session) return <SignIn online={state.online} signIn={signIn} />
   if (!state.sync.hasSynced) return <GettingData connected={connected} downloadedFraction={state.sync.downloadedFraction} />
-  return <Tabs staffId={state.session.staffId} online={connected} />
+  return (
+    <UpdateNeededGate>
+      <Tabs staffId={state.session.staffId} online={connected} />
+    </UpdateNeededGate>
+  )
 }

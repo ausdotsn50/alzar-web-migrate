@@ -8,6 +8,7 @@ import { Products } from './Products'
 import { OrderNotices } from './OrderNotices'
 import { Register } from './Register'
 import { Today } from './Today'
+import { UpdateBanner, useBannerShows } from './Updates'
 
 type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
 
@@ -30,6 +31,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
   const [tab, setTab] = useState<Tab>('register')
   const name = useStaffName(staffId)
   useSignOutWhenUnused(online)
+  const banner = useBannerShows()
 
   const { title, subtitle } = TABS.find((t) => t.key === tab)!.heading(name)
   const openTab = (t: Tab) => {
@@ -51,8 +53,9 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
         {!online && <WaitingStrip />}
       </header>
 
-      {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
-      <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
+      {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space, and
+          80 px more while the update banner shows: 73 px for the banner and 8 px of space. */}
+      <main className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+176px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
         <OrderNotices staffId={staffId} />
         {tab === 'register' && <Register staffId={staffId} onOpenToday={() => openTab('today')} />}
         {tab === 'today' && <Today staffId={staffId} />}
@@ -62,6 +65,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white">
+        <UpdateBanner />
         <div className="px-safe-tight grid grid-cols-5">
           {TABS.map((t) => {
             const active = t.key === tab
