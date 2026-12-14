@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -27,13 +28,44 @@ function requireBuildValues(): Plugin {
   }
 }
 
+const manilaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/**
+ * The version, from the date and a counter, for example "2026.12.13-2" (ticket #15): the Manila date of the commit
+ * being built, and how many commits on its first-parent line (each push to main) fall on that date, this one
+ * included. Nobody types it, and on main it always goes up. Without git history it falls back to the build time.
+ */
+function appVersion(): string {
+  const git = (args: string) => execSync(`git ${args}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  try {
+    // A shallow clone holds too few commits to count. Fetch the recent history; a failure leaves the count lower.
+    if (git('rev-parse --is-shallow-repository') === 'true') {
+      try {
+        git('fetch --quiet --deepen=500')
+      } catch {
+        /* count what there is */
+      }
+    }
+    const days = git('log --first-parent --format=%ct HEAD -n 500')
+      .split('\n')
+      .map((seconds) => manilaDay.format(new Date(Number(seconds) * 1000)))
+    const count = days.filter((day) => day === days[0]).length
+    return `${days[0].replaceAll('-', '.')}-${count}`
+  } catch {
+    return `${manilaDay.format(new Date()).replaceAll('-', '.')}-0`
+  }
+}
+
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion()),
+  },
   plugins: [
     requireBuildValues(),
     react(),
     tailwindcss(),
     VitePWA({
-      // The spec asks for prompt mode with a "New version ready" banner. Ticket #39 adds the banner.
+      // Prompt mode: a new version waits for Reload on the "New version ready" banner (ticket #15).
       registerType: 'prompt',
       injectRegister: false,
       manifest: {

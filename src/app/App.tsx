@@ -2,6 +2,8 @@ import { useStatus } from '@powersync/react'
 import { useEffect, useMemo, useState } from 'react'
 import { changePasswordWith, signInWith, signOutWith } from '../backend/auth'
 import { AccountContext } from '../data/account'
+import { UpdateContext } from '../data/update'
+import { useServiceWorkerUpdate } from '../backend/updates'
 import { serverWith } from '../backend/server'
 import { ServerContext } from '../data/server'
 import { connector, db, supabase } from '../backend/client'
@@ -17,6 +19,8 @@ export function App() {
   const status = useStatus()
   const signIn = useMemo(() => signInWith(supabase), [])
   const server = useMemo(() => serverWith(supabase), [])
+  // Keeps the app on the phone so it opens offline, and offers each new version.
+  const update = useServiceWorkerUpdate()
   const account = useMemo(() => ({ changePassword: changePasswordWith(supabase), signOut: signOutWith(supabase, db, connector) }), [])
 
   useEffect(() => watchStaffSession(supabase, setSession), [])
@@ -41,18 +45,20 @@ export function App() {
   return (
     <ServerContext.Provider value={server}>
       <AccountContext.Provider value={account}>
-        <Shell
-          state={{
-            session,
-            online,
-            sync: {
-              hasSynced: status.hasSynced === true,
-              downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
-              cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
-            },
-          }}
-          signIn={signIn}
-        />
+        <UpdateContext.Provider value={update}>
+          <Shell
+            state={{
+              session,
+              online,
+              sync: {
+                hasSynced: status.hasSynced === true,
+                downloadedFraction: status.downloadProgress?.downloadedFraction ?? null,
+                cannotReachServer: status.dataFlowStatus.downloadError !== undefined,
+              },
+            }}
+            signIn={signIn}
+          />
+        </UpdateContext.Provider>
       </AccountContext.Provider>
     </ServerContext.Provider>
   )

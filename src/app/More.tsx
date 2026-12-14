@@ -3,6 +3,7 @@ import type { ChangeLine } from '../data/changeLog'
 import { KEPT_DAYS, type DeletedItem } from '../data/deleted'
 import { peso } from '../data/money'
 import { useServer } from '../data/server'
+import { useUpdate } from '../data/update'
 import { useDeliveryFee, useStaffName } from '../data/station'
 import { storedTime, whenText } from '../data/when'
 import { plural } from '../data/words'
@@ -23,6 +24,7 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
   const fee = useDeliveryFee()
   const server = useServer()
   const name = useStaffName(staffId)
+  const { version } = useUpdate()
   const [sheet, setSheet] = useState<'fee' | 'password' | 'signout' | null>(null)
   const [page, setPage] = useState<'report' | 'log' | 'deleted' | null>(null)
   // The rows read again each time the tab shows them, so they are new after a page closes.
@@ -46,6 +48,7 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
             <MenuRow icon="key" name="Change password" detail="For your login only" onClick={() => setSheet('password')} />
             <MenuRow icon="person" name="Sign out" detail={name ? `Signed in as ${name}` : undefined} onClick={() => setSheet('signout')} />
           </MenuGroup>
+          <p className="text-center text-sm text-slate-600">Version {version}</p>
         </>
       )}
       {page === 'report' && <SalesReport onBack={closePage} />}
