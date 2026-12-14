@@ -4,16 +4,18 @@ import { useProducts, type ProductListing } from '../data/station'
 import { lastChangedText } from '../data/when'
 import { EmptyNote, ItemList, ItemRow, matchesSearch, NewButton, SearchField } from '../ui/List'
 import { useToast } from '../ui/Toast'
+import { DeleteItemQuestion } from './DeleteItemQuestion'
 import { ProductSheet } from './ProductSheet'
 
 /**
  * The Products tab: variant PA on the prototype branch. A New button and a search above one A to Z list,
- * with an edit icon on each row. The delete icon comes in #29.
+ * with an edit icon and a delete icon on each row. Delete is only on the row, not in the edit sheet.
  */
 export function Products({ staffId }: { staffId: string }) {
   const products = useProducts()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<ProductListing | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<ProductListing | null>(null)
   const { show, toast } = useToast()
   const found = products.filter((p) => matchesSearch(query, p.name))
   return (
@@ -27,7 +29,7 @@ export function Products({ staffId }: { staffId: string }) {
       ) : (
         <ItemList label="Products">
           {found.map((p) => (
-            <ItemRow key={p.id} name={p.name} onEdit={() => setEditing(p)}>
+            <ItemRow key={p.id} name={p.name} onEdit={() => setEditing(p)} onDelete={() => setDeleting(p)}>
               <span className="text-sm text-slate-600">
                 {peso(p.base_price_centavos)}, {lastChangedText(p)}
               </span>
@@ -43,6 +45,18 @@ export function Products({ staffId }: { staffId: string }) {
           onSaved={(name) => {
             show(`${editing === 'new' ? 'Added' : 'Saved'} ${name}`)
             setEditing(null)
+          }}
+        />
+      )}
+      {deleting && (
+        <DeleteItemQuestion
+          kind="product"
+          item={deleting}
+          staffId={staffId}
+          onCancel={() => setDeleting(null)}
+          onDeleted={(name) => {
+            setDeleting(null)
+            show(`Deleted ${name}`)
           }}
         />
       )}

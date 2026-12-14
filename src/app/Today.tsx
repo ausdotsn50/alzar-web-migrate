@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { peso } from '../data/money'
 import { summarize, useOrdersOfDay, useToday, type OrderLine, type TypeTotal } from '../data/sales'
 import { ORDER_TYPES, typeLabel, type OrderType } from '../data/station'
+import { plural, wordFor } from '../data/words'
 import { clockTime, hourText, storedTime } from '../data/when'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
@@ -12,9 +13,6 @@ import { OrderSheet, orderHeadline } from './OrderSheet'
 type Filter = 'all' | OrderType
 
 const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, ...ORDER_TYPES.map((t) => ({ key: t.type, label: t.label }))]
-
-const wordFor = (n: number, word: string) => (n === 1 ? word : `${word}s`)
-const plural = (n: number, word: string) => `${n} ${wordFor(n, word)}`
 
 /**
  * The Today tab, Sales view: variant D on the prototype branch (card revision). The Business day runs from
