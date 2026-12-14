@@ -62,4 +62,38 @@ describe('Products', () => {
 
     expect(error?.code).toBe('42501')
   })
+
+  it('refuses a Product with a blank name or with no base price', async () => {
+    const mara = await newStaffMember('Mara')
+
+    const { error: noName } = await mara.client.from('products').insert({ id: randomUUID(), name: ' ', base_price_centavos: 2800 })
+    const { error: noPrice } = await mara.client.from('products').insert({ id: randomUUID(), name: 'Round gallon refill' })
+
+    expect(noName?.code).toBe('23514')
+    expect(noPrice?.code).toBe('23502')
+  })
+
+  it('leaves the saved unit price and total of past Orders as they were after a price change', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = randomUUID()
+    await mara.client.from('products').insert({ id: productId, name: 'Round gallon refill', base_price_centavos: 2800 })
+    const orderId = randomUUID()
+    await mara.client.from('orders').insert({
+      id: orderId,
+      product_id: productId,
+      type: 'walk-in',
+      quantity: 2,
+      unit_price_centavos: 2800,
+      delivery_fee_centavos: 0,
+      total_centavos: 5600,
+      logged_at: '2026-12-14T01:23:45.678Z',
+    })
+
+    const { error } = await mara.client.from('products').update({ base_price_centavos: 3000, last_changed_at: '2026-12-14T02:00:00.000Z' }).eq('id', productId)
+    expect(error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('unit_price_centavos, total_centavos').eq('id', orderId).single()
+    expect(data).toEqual({ unit_price_centavos: 2800, total_centavos: 5600 })
+  })
 })
+

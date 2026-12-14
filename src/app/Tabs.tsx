@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStaffName, useWaitingChanges } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Customers } from './Customers'
+import { Products } from './Products'
 import { Register } from './Register'
 
 type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
@@ -44,6 +45,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
       {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space. */}
       <main className="px-safe flex-1 pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
         {tab === 'register' && <Register staffId={staffId} />}
+        {tab === 'products' && <Products staffId={staffId} />}
         {tab === 'customers' && <Customers staffId={staffId} />}
       </main>
 
