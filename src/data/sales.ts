@@ -9,11 +9,14 @@ export type OrderLine = {
   id: string
   type: OrderType
   quantity: number
+  unit_price_centavos: number
+  delivery_fee_centavos: number
   total_centavos: number
   logged_at: string
   product_id: string
   product_name: string
   customer_name: string | null
+  customer_address: string | null
   logged_by_name: string | null
 }
 
@@ -25,8 +28,8 @@ export type OrderLine = {
 export function useOrdersOfDay(day: string): OrderLine[] {
   const { start, end } = businessDayRange(day)
   const { data } = useQuery<OrderLine>(
-    `SELECT o.id, o.type, o.quantity, o.total_centavos, o.logged_at,
-            o.product_id, p.name AS product_name, c.name AS customer_name, s.name AS logged_by_name
+    `SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
+            o.product_id, p.name AS product_name, c.name AS customer_name, c.address AS customer_address, s.name AS logged_by_name
      FROM orders o
      JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
      LEFT JOIN customers c ON c.id = o.customer_id

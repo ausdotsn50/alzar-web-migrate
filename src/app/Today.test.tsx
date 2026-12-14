@@ -35,8 +35,8 @@ async function station(orders: LoggedOrder[]) {
 
 type Station = Awaited<ReturnType<typeof station>>
 
-async function openToday(db: Station) {
-  renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
+async function openToday(db: Station, { online = true } = {}) {
+  renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
   await userEvent.click(screen.getByRole('button', { name: 'Today' }))
   // The figures fill in once the Orders load from the phone's copy. A day with Orders shows at least one row.
   const count = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM orders')).n
@@ -93,7 +93,7 @@ describe('Today tab: Sales', () => {
 
     const list = await screen.findByRole('list', { name: 'By product' })
     const rows = within(list).getAllByRole('listitem')
-    expect(rows.map((r) => r.textContent)).toEqual(['Round gallon refill6 sold₱183.00', 'Slim gallon refill1 sold₱25.00'])
+    expect(rows.map((r) => r.textContent)).toEqual(['Round gallon refill 6 sold ₱183.00', 'Slim gallon refill 1 sold ₱25.00'])
   })
 
   it('groups today’s Orders by hour, newest first, each with the sale, the customer, the type, who logged it, the amount, and the time', async () => {
@@ -194,6 +194,62 @@ describe('Deletes on this phone', () => {
 
     const card = await screen.findByRole('region', { name: 'Revenue today' })
     expect(await within(card).findByText('₱109.00')).toBeInTheDocument()
+  })
+})
+
+describe('Delete an Order', () => {
+  async function openDeliveryOrder(db: Station, options?: { online: boolean }) {
+    await openToday(db, options)
+    await userEvent.click(screen.getByRole('button', { name: /^3 × Round gallon refill/ }))
+    return screen.findByRole('dialog', { name: '3 × Round gallon refill' })
+  }
+
+  it('opens a tapped Order in a sheet with its customer, type, price, and who logged it', async () => {
+    const sheet = await openDeliveryOrder(await station(DAY))
+
+    expect(within(sheet).getByText('₱99.00')).toBeInTheDocument()
+    expect(within(sheet).getByText('Ana Reyes, Purok 4')).toBeInTheDocument()
+    expect(within(sheet).getByText('Delivery')).toBeInTheDocument()
+    expect(within(sheet).getByText('₱28.00 each + ₱5.00 delivery fee')).toBeInTheDocument()
+    expect(within(sheet).getByText('7:18 PM by Ben')).toBeInTheDocument()
+  })
+
+  it('asks first, naming the Order and its amount, and keeps the Order on Cancel', async () => {
+    const db = await station(DAY)
+    const sheet = await openDeliveryOrder(db)
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete order' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Delete this order?' })
+    expect(within(question).getByText('3 × Round gallon refill, ₱99.00')).toBeInTheDocument()
+    expect(within(question).getByText('You can restore it for 30 days.')).toBeInTheDocument()
+
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Revenue today' })).getByText('₱208.00')).toBeInTheDocument()
+    expect(await db.getNextCrudTransaction()).toBeNull()
+  })
+
+  it('deletes it offline: the Order leaves Revenue, the counts, and the lists at once, and the Delete waits to upload', async () => {
+    const db = await station(DAY)
+    const sheet = await openDeliveryOrder(db, { online: false })
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete order' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Delete this order?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete order' }))
+
+    expect(await screen.findByText('Deleted 3 × Round gallon refill')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const card = screen.getByRole('region', { name: 'Revenue today' })
+    expect(await within(card).findByText('₱109.00')).toBeInTheDocument()
+    expect(within(card).getByText('3')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Delivery' })).getByText('0 orders')).toBeInTheDocument()
+    expect(screen.queryByText('3 × Round gallon refill')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'By product' })).getByText('3 sold')).toBeInTheDocument()
+
+    const queued = await db.getNextCrudTransaction()
+    expect(queued?.crud).toHaveLength(1)
+    expect(queued!.crud[0].op).toBe('PATCH')
+    expect(queued!.crud[0].opData).toEqual({ deleted_at: NOW.toISOString(), deleted_by: MARA })
   })
 })
 

@@ -193,6 +193,20 @@ export function missingFromOrder({ type, customerId, quantity }: Pick<NewOrder, 
  * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
  * when the phone is online. Resolves to its total.
  */
+/**
+ * Deletes one Order on the phone: it records who deleted it and when, and uploads later if the phone is offline.
+ * An Order deleted already stays as it was.
+ */
+export function useDeleteOrder(staffId: string): (id: string) => Promise<void> {
+  const db = usePowerSync()
+  return useCallback(
+    async (id) => {
+      await db.execute('UPDATE orders SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL', [new Date().toISOString(), staffId, id])
+    },
+    [db, staffId],
+  )
+}
+
 export function useLogOrder(staffId: string): (order: NewOrder) => Promise<number> {
   const db = usePowerSync()
   return useCallback(
