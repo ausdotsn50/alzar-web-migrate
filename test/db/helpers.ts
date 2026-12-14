@@ -11,6 +11,11 @@ export function signedOut(): SupabaseClient {
   return createClient(url, publishableKey, noSession)
 }
 
+/** A client with the secret key, as the owner's server jobs have: it passes every rule and may run the Wipe. */
+export function asOwner(): SupabaseClient {
+  return createClient(url, secretKey, noSession)
+}
+
 export type TestStaff = { id: string; email: string; name: string; client: SupabaseClient }
 
 /**
@@ -18,7 +23,7 @@ export type TestStaff = { id: string; email: string; name: string; client: Supab
  * then signs in with email and password, the same path as the app.
  */
 export async function newStaffMember(name: string): Promise<TestStaff> {
-  const serviceClient = createClient(url, secretKey, noSession)
+  const serviceClient = asOwner()
   const email = `${name.toLowerCase()}-${randomUUID()}@test.alzar`
   const password = randomUUID()
   const { data, error } = await serviceClient.auth.admin.createUser({ email, password, email_confirm: true })
