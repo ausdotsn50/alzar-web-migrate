@@ -115,6 +115,21 @@ describe('Orders', () => {
     expect(data).toEqual({ deleted_at: '2026-12-14T02:00:00+00:00', deleted_by: ben.id, logged_by: mara.id })
   })
 
+  it('accepts a second Delete of the same Order from another phone, and keeps the first Delete', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const order = walkInOrder(await newProduct(mara))
+    await mara.client.from('orders').insert(order)
+    await mara.client.from('orders').update({ deleted_at: '2026-12-14T02:00:00.000Z', deleted_by: mara.id }).eq('id', order.id)
+
+    // Ben's phone was offline and deleted the same Order a minute later.
+    const { error } = await ben.client.from('orders').update({ deleted_at: '2026-12-14T02:01:00.000Z', deleted_by: ben.id }).eq('id', order.id)
+    expect(error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('deleted_at, deleted_by').eq('id', order.id).single()
+    expect(data).toEqual({ deleted_at: '2026-12-14T02:00:00+00:00', deleted_by: mara.id })
+  })
+
   it('refuses to bring back a deleted Order through a change', async () => {
     const mara = await newStaffMember('Mara')
     const order = walkInOrder(await newProduct(mara))

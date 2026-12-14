@@ -45,9 +45,45 @@ export function EmptyNote({ children }: { children: ReactNode }) {
 /** One list for items of one kind, rows split by a thin line. */
 export function ItemList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
+    <ul aria-label={label} className="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
       {children}
     </ul>
+  )
+}
+
+/**
+ * A list row that shows an amount: a bold headline, one gray line under it, and on the right the amount over its time.
+ * The right column keeps 24 px from the text. With onOpen, the whole row is a button.
+ */
+export function AmountRow({ headline, detail, amount, meta, onOpen }: { headline: string; detail: ReactNode; amount: string; meta?: string; onOpen?: () => void }) {
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-semibold leading-snug break-words">{headline}</span>{' '}
+        <span className="text-sm text-slate-600">{detail}</span>
+      </span>{' '}
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="font-bold leading-snug tabular-nums">{amount}</span>
+        {meta && (
+          <>
+            {' '}
+            <span className="text-sm text-slate-600 tabular-nums">{meta}</span>
+          </>
+        )}
+      </span>
+    </>
+  )
+  return (
+    <li>
+      {onOpen ? (
+        // The button reaches across ItemList's 16 px side padding, so the whole row width takes the tap.
+        <button type="button" onClick={onOpen} className="-mx-4 flex w-[calc(100%+2rem)] gap-6 px-4 py-3 text-left active:bg-brand-soft">
+          {body}
+        </button>
+      ) : (
+        <div className="flex gap-6 py-3">{body}</div>
+      )}
+    </li>
   )
 }
 
@@ -55,25 +91,6 @@ export function ItemList({ label, children }: { label: string; children: ReactNo
  * A row: the bold name, the lines under it, and the edit icon on the right, 24 px from the text.
  * A long name wraps. A tap on the text or on the pencil opens the edit sheet.
  */
-/**
- * A list row that shows an amount: a bold headline, one gray line under it, and on the right the amount over its time.
- * The right column keeps 24 px from the text.
- */
-export function AmountRow({ headline, detail, amount, meta }: { headline: string; detail: ReactNode; amount: string; meta?: string }) {
-  return (
-    <li className="flex gap-6 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold leading-snug break-words">{headline}</span>
-        <span className="text-sm text-slate-600">{detail}</span>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="font-bold leading-snug tabular-nums">{amount}</span>
-        {meta && <span className="text-sm text-slate-600 tabular-nums">{meta}</span>}
-      </div>
-    </li>
-  )
-}
-
 export function ItemRow({ name, onEdit, children }: { name: string; onEdit: () => void; children: ReactNode }) {
   return (
     <li className="flex items-center gap-6 py-3">
