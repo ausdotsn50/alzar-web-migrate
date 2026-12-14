@@ -5,12 +5,26 @@ const CLOSE_DISTANCE = 80
 
 /**
  * A sheet that slides up from the bottom over a dimmed screen. The title sits at the top at 20 px:
- * the name in bold, the detail under it in regular gray.
+ * the name in bold, the detail under it in regular gray. A note, if any, sits under them at 14 px gray.
  *
  * It closes when the Staff member drags its top down, taps the dimmed part, or presses Escape.
  * It has no visible X, so a long name keeps the full width. A Close button stays for screen readers.
  */
-export function Sheet({ title, detail, onClose, children, footer }: { title: string; detail: ReactNode; onClose: () => void; children: ReactNode; footer: ReactNode }) {
+export function Sheet({
+  title,
+  detail,
+  note,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string
+  detail?: ReactNode
+  note?: ReactNode
+  onClose: () => void
+  children: ReactNode
+  footer: ReactNode
+}) {
   const titleId = useId()
   const dragStart = useRef<number | null>(null)
   const [dragged, setDragged] = useState(0)
@@ -70,7 +84,8 @@ export function Sheet({ title, detail, onClose, children, footer }: { title: str
             <h2 id={titleId} className="text-xl leading-tight font-bold break-words">
               {title}
             </h2>
-            <div className="mt-1 text-xl leading-tight text-slate-600 tabular-nums">{detail}</div>
+            {detail && <div className="mt-1 text-xl leading-tight text-slate-600 tabular-nums">{detail}</div>}
+            {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
           </div>
         </div>
         <button type="button" onClick={onClose} className="sr-only">
