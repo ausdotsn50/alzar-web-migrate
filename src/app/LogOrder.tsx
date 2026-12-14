@@ -31,7 +31,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
       detail={
         <>
           {peso(product.base_price_centavos)} each
-          {type === 'delivery' && <p className="mt-1 text-base">+ {peso(deliveryFeeCentavos)} delivery fee each</p>}
+          {type === 'delivery' && <p className="mt-1">+ {peso(deliveryFeeCentavos)} delivery fee</p>}
         </>
       }
       onClose={onClose}
@@ -100,7 +100,7 @@ function TypeSwitch({ value, onChange, deliveryReady }: { value: OrderType; onCh
           aria-checked={value === o.type}
           disabled={o.type === 'delivery' && !deliveryReady}
           onClick={() => onChange(o.type)}
-          className={`h-12 rounded-xl border-2 font-bold ${value === o.type ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-700'} disabled:opacity-50`}
+          className={`h-12 rounded-xl border-2 font-semibold ${value === o.type ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-700'} disabled:opacity-50`}
         >
           {o.label}
         </button>

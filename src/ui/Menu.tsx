@@ -19,11 +19,13 @@ export function MenuRow({ icon, name, detail, onClick }: { icon: IconName; name:
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
           <Icon name={icon} className="h-5 w-5" />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-semibold leading-snug break-words">{name}</span>{' '}
-          <span className="text-sm text-slate-600">{detail}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-6">
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="font-semibold leading-snug break-words">{name}</span>{' '}
+            <span className="text-sm text-slate-600">{detail}</span>
+          </span>
+          <Icon name="chevron" className="h-5 w-5 shrink-0 text-slate-500" />
         </span>
-        <Icon name="chevron" className="h-5 w-5 shrink-0 text-slate-500" />
       </button>
     </li>
   )

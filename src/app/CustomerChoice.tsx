@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCustomers } from '../data/station'
 import { EmptyNote, matchesSearch, SearchField } from '../ui/List'
 
@@ -12,6 +12,15 @@ export function CustomerChoice({ customerId, required, onChange }: { customerId:
   const [picking, setPicking] = useState(false)
   const [query, setQuery] = useState('')
   const chosen = customers.find((c) => c.id === customerId) ?? null
+  // If the chosen Customer leaves the list, for example after a Delete, the Order no longer has it.
+  const seen = useRef(false)
+  useEffect(() => {
+    if (chosen) seen.current = true
+    else if (customerId && seen.current) {
+      seen.current = false
+      onChange(null)
+    }
+  }, [chosen, customerId, onChange])
   const found = customers.filter((c) => matchesSearch(query, c.name, c.address))
 
   const choose = (id: string | null) => {

@@ -68,7 +68,7 @@ describe('Log order sheet: Walk-in or Delivery', () => {
     await chooseCustomer(sheet, 'ana', 'Ana Reyes')
     await userEvent.click(within(sheet).getByRole('button', { name: '2' }))
 
-    expect(within(sheet).getByText('+ ₱5.00 delivery fee each')).toBeInTheDocument()
+    expect(within(sheet).getByText('+ ₱5.00 delivery fee')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Log order ₱66.00' })).toBeEnabled()
   })
 
@@ -133,7 +133,33 @@ describe('Log order sheet: Walk-in or Delivery', () => {
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Delivery' }))
     await chooseCustomer(sheet, 'ana', 'Ana Reyes')
 
-    expect(within(sheet).getByText('+ ₱7.00 delivery fee each')).toBeInTheDocument()
+    expect(within(sheet).getByText('+ ₱7.00 delivery fee')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Log order ₱35.00' })).toBeEnabled()
   })
+
+  it('keeps the Delivery fee that an earlier Order saved after the fee changes', async () => {
+    const db = await station()
+    const sheet = await openLogOrder(db)
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Delivery' }))
+    await chooseCustomer(sheet, 'ana', 'Ana Reyes')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Log order ₱33.00' }))
+    await screen.findByText('Order logged | ₱33.00')
+
+    await db.execute("UPDATE station_settings SET delivery_fee_centavos = 700 WHERE id = 'station'")
+
+    expect(await db.getAll('SELECT delivery_fee_centavos, total_centavos FROM orders')).toEqual([{ delivery_fee_centavos: 500, total_centavos: 3300 }])
+  })
+
+  it('drops the chosen Customer when it is deleted on this phone while the sheet is open', async () => {
+    const db = await station()
+    const sheet = await openLogOrder(db)
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Delivery' }))
+    await chooseCustomer(sheet, 'ana', 'Ana Reyes')
+
+    await db.execute("UPDATE customers SET deleted_at = '2026-12-14T02:00:00.000Z' WHERE id = ?", [ANA])
+
+    expect(await within(sheet).findByRole('button', { name: 'Choose a customer' })).toBeDisabled()
+    expect(within(sheet).getByText('Needed for a delivery')).toBeInTheDocument()
+  })
 })
+

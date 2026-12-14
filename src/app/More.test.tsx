@@ -34,7 +34,7 @@ describe('More tab', () => {
   it('shows the Station group with the Delivery fee per unit', async () => {
     await openMore(await station())
 
-    const group = screen.getByRole('region', { name: 'Station' })
+    const group = await screen.findByRole('region', { name: 'Station' })
     expect(within(group).getByRole('heading', { name: 'Station' })).toBeInTheDocument()
     expect(await within(group).findByRole('button', { name: 'Delivery fee ₱5.00 for each unit' })).toBeInTheDocument()
   })
