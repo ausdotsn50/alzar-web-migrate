@@ -37,7 +37,8 @@ export function ChangeLog({ online }: { online: boolean }) {
   useEffect(() => {
     if (!online) return
     const number = ++loadNumber.current
-    setLoaded((l) => ({ ...l, status: 'loading' }))
+    // Lines already shown stay while the first page loads again, but "Show more" waits for the new first page.
+    setLoaded((l) => ({ ...l, more: false, status: 'loading' }))
     setMoreState('idle')
     read({ kind: filter, limit: PAGE_SIZE + 1 }).then(
       (rows) => number === loadNumber.current && setLoaded({ lines: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE, status: 'ready' }),
