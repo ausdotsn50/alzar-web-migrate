@@ -30,6 +30,14 @@ export function hourText(at: Date): string {
   return hourFormat.format(at).replace(/\s/g, ' ')
 }
 
+/**
+ * A time from the phone's copy as a Date. A time that came from the server can be Postgres text, such as
+ * "2026-12-14 01:23:45.678Z" or "2026-12-14 01:23:45.678912+00", which Safari on an iPhone does not read.
+ */
+export function storedTime(text: string): Date {
+  return new Date(text.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00'))
+}
+
 /** "8:30 AM", with plain spaces. */
 export function clockTime(at: Date): string {
   return timeFormat.format(at).replace(/\s/g, ' ')
@@ -47,7 +55,7 @@ export function whenText(at: Date, now: Date = new Date()): string {
 /** "last changed by Ben on Friday". The name is left out until the Staff member names have synced. */
 export function lastChangedText({ last_changed_by_name: name, last_changed_at: at }: LastChange, now: Date = new Date()): string {
   const who = name ? ` by ${name}` : ''
-  return at ? `last changed${who} ${whenText(new Date(at), now)}` : `last changed${who}`
+  return at ? `last changed${who} ${whenText(storedTime(at), now)}` : `last changed${who}`
 }
 
 /** "Last changed by Ben on Friday", to stand alone as a sentence. */

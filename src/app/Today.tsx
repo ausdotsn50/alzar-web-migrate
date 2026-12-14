@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { peso } from '../data/money'
 import { summarize, useOrdersOfDay, useToday, type OrderLine, type TypeTotal } from '../data/sales'
-import type { OrderType } from '../data/station'
-import { clockTime, hourText } from '../data/when'
+import { ORDER_TYPES, typeLabel, type OrderType } from '../data/station'
+import { clockTime, hourText, storedTime } from '../data/when'
 import { Icon } from '../ui/Icon'
-import { EmptyNote } from '../ui/List'
-import { AmountRow, SectionHeading } from '../ui/Section'
+import { AmountRow, EmptyNote, ItemList } from '../ui/List'
+import { SectionHeading } from '../ui/Section'
 
 type Filter = 'all' | OrderType
 
-const TYPE_LABEL: Record<OrderType, string> = { 'walk-in': 'Walk-in', delivery: 'Delivery' }
+const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, ...ORDER_TYPES.map((t) => ({ key: t.type, label: t.label }))]
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const wordFor = (n: number, word: string) => (n === 1 ? word : `${word}s`)
+const plural = (n: number, word: string) => `${n} ${wordFor(n, word)}`
 
 /**
  * The Today tab, Sales view: variant D on the prototype branch (card revision). The Business day runs from
@@ -40,19 +41,15 @@ export function Today() {
       </div>
 
       <section aria-labelledby="by-product" className="flex flex-col gap-3">
-        <div id="by-product">
-          <SectionHeading>By product</SectionHeading>
-        </div>
+        <SectionHeading id="by-product">By product</SectionHeading>
         {summary.byProduct.length === 0 ? (
           <EmptyNote>Nothing sold yet today.</EmptyNote>
         ) : (
-          <ul aria-label="By product" className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
+          <ItemList label="By product">
             {summary.byProduct.map((r) => (
-              <li key={r.productId} className="py-3">
-                <AmountRow headline={r.name} detail={`${r.units} sold`} amount={peso(r.centavos)} />
-              </li>
+              <AmountRow key={r.productId} headline={r.name} detail={`${r.units} sold`} amount={peso(r.centavos)} />
             ))}
-          </ul>
+          </ItemList>
         )}
       </section>
 
@@ -65,7 +62,7 @@ export function Today() {
 function Count({ n, word }: { n: number; word: string }) {
   return (
     <p className="tabular-nums">
-      <span className="text-xl font-bold">{n}</span> <span className="text-sm text-white">{n === 1 ? word : `${word}s`}</span>
+      <span className="text-xl font-bold">{n}</span> <span className="text-sm text-white">{wordFor(n, word)}</span>
     </p>
   )
 }
@@ -77,10 +74,10 @@ function TypeDot({ type }: { type: OrderType }) {
 /** A tile with the type, its total, and its order count, in the same order as the Revenue card. */
 function TypeTile({ type, total }: { type: OrderType; total: TypeTotal }) {
   return (
-    <section aria-label={TYPE_LABEL[type]} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+    <section aria-label={typeLabel(type)} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
       <p className="flex items-center gap-2 text-sm text-slate-600">
         <TypeDot type={type} />
-        {TYPE_LABEL[type]}
+        {typeLabel(type)}
       </p>
       <p className="mt-1 text-xl font-bold tabular-nums">{peso(total.centavos)}</p>
       <p className="mt-1 text-sm text-slate-600">{plural(total.count, 'order')}</p>
@@ -94,30 +91,23 @@ function OrdersSection({ orders }: { orders: OrderLine[] }) {
   const shown = filter === 'all' ? orders : orders.filter((o) => o.type === filter)
   const groups: { hour: string; list: OrderLine[] }[] = []
   for (const o of shown) {
-    const hour = hourText(new Date(o.logged_at))
+    const hour = hourText(storedTime(o.logged_at))
     const last = groups[groups.length - 1]
     if (last?.hour === hour) last.list.push(o)
     else groups.push({ hour, list: [o] })
   }
-  const filters: { key: Filter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'walk-in', label: 'Walk-in' },
-    { key: 'delivery', label: 'Delivery' },
-  ]
   return (
     <section aria-labelledby="orders" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div id="orders">
-          <SectionHeading>Orders</SectionHeading>
-        </div>
+        <SectionHeading id="orders">Orders</SectionHeading>
         <div className="flex gap-2">
-          {filters.map((f) => (
+          {FILTERS.map((f) => (
             <button
               key={f.key}
               type="button"
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
-              className={`h-9 rounded-full px-3 text-sm font-semibold ${filter === f.key ? 'bg-brand-dark text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
+              className={`h-11 rounded-full px-4 text-xs font-semibold ${filter === f.key ? 'bg-brand-dark text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}
             >
               {f.label}
             </button>
@@ -132,13 +122,11 @@ function OrdersSection({ orders }: { orders: OrderLine[] }) {
               <h3 className="text-sm font-semibold text-slate-600">{g.hour}</h3>
               <div className="h-px flex-1 bg-slate-300" />
             </div>
-            <ul aria-label={g.hour} className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">
+            <ItemList label={g.hour}>
               {g.list.map((o) => (
-                <li key={o.id} className="py-3">
-                  <OrderRow order={o} />
-                </li>
+                <OrderRow key={o.id} order={o} />
               ))}
-            </ul>
+            </ItemList>
           </div>
         ))}
       </div>
@@ -148,12 +136,12 @@ function OrdersSection({ orders }: { orders: OrderLine[] }) {
 
 /** The sale as the headline, then the customer, the type, and who logged it, and the amount over its time. */
 function OrderRow({ order: o }: { order: OrderLine }) {
-  const parts = [o.customer_name, TYPE_LABEL[o.type], o.logged_by_name && `by ${o.logged_by_name}`].filter(Boolean)
+  const parts = [o.customer_name, typeLabel(o.type), o.logged_by_name && `by ${o.logged_by_name}`].filter(Boolean)
   return (
     <AmountRow
       headline={`${o.quantity} × ${o.product_name}`}
       amount={peso(o.total_centavos)}
-      meta={clockTime(new Date(o.logged_at))}
+      meta={clockTime(storedTime(o.logged_at))}
       detail={
         <span className="flex items-start gap-2">
           <span className="flex h-5 items-center">
