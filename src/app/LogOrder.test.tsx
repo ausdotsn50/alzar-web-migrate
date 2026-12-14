@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
@@ -163,5 +163,38 @@ describe('Logging an Order', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await db.getNextCrudTransaction()).toBeNull()
+  })
+
+  it('closes when the Staff member drags the sheet down, and logs nothing', async () => {
+    const db = await station()
+    const sheet = await openLogOrder(db)
+    const title = within(sheet).getByRole('heading', { name: 'Round gallon refill' })
+
+    fireEvent.pointerDown(title, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(title, { clientY: 180, pointerId: 1 })
+    fireEvent.pointerMove(title, { clientY: 260, pointerId: 1 })
+    fireEvent.pointerUp(title, { clientY: 260, pointerId: 1 })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await db.getNextCrudTransaction()).toBeNull()
+  })
+
+  it('stays open after a short drag', async () => {
+    const sheet = await openLogOrder()
+    const title = within(sheet).getByRole('heading', { name: 'Round gallon refill' })
+
+    fireEvent.pointerDown(title, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(title, { clientY: 120, pointerId: 1 })
+    fireEvent.pointerUp(title, { clientY: 120, pointerId: 1 })
+
+    expect(screen.getByRole('dialog', { name: 'Round gallon refill' })).toBeInTheDocument()
+  })
+
+  it('closes with the Escape key', async () => {
+    await openLogOrder()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

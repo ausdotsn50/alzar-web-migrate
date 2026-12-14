@@ -1,37 +1,81 @@
-import { useEffect, useId, type ReactNode } from 'react'
-import { Icon } from './Icon'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+
+/** How far, in px, the Staff member drags the top of a sheet down before it closes on release. */
+const CLOSE_DISTANCE = 80
 
 /**
- * A sheet that slides up from the bottom over a dimmed screen. A tap on the dimmed part or on Close closes it.
- * The title sits at the top at 24 px: the name in bold, the detail under it in regular gray.
+ * A sheet that slides up from the bottom over a dimmed screen. The title sits at the top at 20 px:
+ * the name in bold, the detail under it in regular gray.
+ *
+ * It closes when the Staff member drags its top down, taps the dimmed part, or presses Escape.
+ * It has no visible X, so a long name keeps the full width. A Close button stays for screen readers.
  */
 export function Sheet({ title, detail, onClose, children, footer }: { title: string; detail: ReactNode; onClose: () => void; children: ReactNode; footer: ReactNode }) {
   const titleId = useId()
+  const dragStart = useRef<number | null>(null)
+  const [dragged, setDragged] = useState(0)
+  const [dragging, setDragging] = useState(false)
 
   useEffect(() => {
     // The page behind the sheet must not scroll while the sheet is open.
     document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKey)
     }
-  }, [])
+  }, [onClose])
+
+  const drag = {
+    onPointerDown: (e: PointerEvent) => {
+      dragStart.current = e.clientY
+      setDragging(true)
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (dragStart.current !== null) setDragged(Math.max(0, e.clientY - dragStart.current))
+    },
+    onPointerUp: (e: PointerEvent) => {
+      if (dragStart.current === null) return
+      const distance = e.clientY - dragStart.current
+      dragStart.current = null
+      setDragging(false)
+      if (distance >= CLOSE_DISTANCE) onClose()
+      else setDragged(0)
+    },
+    onPointerCancel: () => {
+      dragStart.current = null
+      setDragging(false)
+      setDragged(0)
+    },
+  }
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="pb-safe relative flex max-h-[92dvh] flex-col rounded-t-3xl bg-white shadow-2xl">
-        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
-        <div className="px-safe flex items-start gap-3 pt-3 pb-4">
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-2xl leading-tight font-bold break-words">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        style={{ transform: `translateY(${dragged}px)` }}
+        className={`pb-safe relative flex max-h-[92dvh] flex-col rounded-t-3xl bg-white shadow-2xl ${dragging ? '' : 'transition-transform'}`}
+      >
+        {/* The handle and the title are the place to drag the sheet down. */}
+        <div {...drag} className="touch-none select-none">
+          <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
+          <div className="px-safe pt-3 pb-4">
+            <h2 id={titleId} className="text-xl leading-tight font-bold break-words">
               {title}
             </h2>
-            <div className="mt-1 text-2xl leading-tight text-slate-600 tabular-nums">{detail}</div>
+            <div className="mt-1 text-xl leading-tight text-slate-600 tabular-nums">{detail}</div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 grid h-12 w-12 shrink-0 place-items-center rounded-full bg-slate-100">
-            <Icon name="close" className="h-5 w-5" />
-          </button>
         </div>
+        <button type="button" onClick={onClose} className="sr-only">
+          Close
+        </button>
         <div className="px-safe flex-1 overflow-y-auto pb-4">{children}</div>
         <div className="px-safe border-t border-slate-200 pt-3 pb-3">{footer}</div>
       </div>
