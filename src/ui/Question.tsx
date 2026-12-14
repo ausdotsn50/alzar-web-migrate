@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useHoldsUpdateBanner } from './holds'
 
 /**
  * The question that the app asks before a Delete or a Restore: prototype D's delete question. It slides up from the
@@ -31,6 +32,7 @@ export function Question({
   const bodyId = useId()
   const running = useRef(false)
 
+  useHoldsUpdateBanner()
   useEffect(() => {
     // Capture Escape first, so the sheet under the question stays open.
     const onKey = (e: KeyboardEvent) => {
