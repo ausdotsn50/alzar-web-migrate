@@ -1,0 +1,27 @@
+import type { SignIn as SignInFn } from '../backend/auth'
+import type { StaffSession } from '../backend/session'
+import { GettingData } from './GettingData'
+import { SignIn } from './SignIn'
+import { Tabs } from './Tabs'
+
+export type ShellState = {
+  /** The signed-in Staff member, kept on the phone, so it holds offline too. */
+  session: StaffSession | null
+  online: boolean
+  sync: {
+    hasSynced: boolean
+    downloadedFraction: number | null
+    /** The phone has a network but cannot reach the sync service, for example on Wi-Fi with no internet. */
+    cannotReachServer: boolean
+  }
+}
+
+/**
+ * Picks the first screen that applies, in the spec's order.
+ * Later tickets add "Install Alzar" (#37), "Alzar has moved", and "Update needed" (#39).
+ */
+export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
+  if (!state.session) return <SignIn online={state.online} signIn={signIn} />
+  if (!state.sync.hasSynced) return <GettingData connected={state.online && !state.sync.cannotReachServer} downloadedFraction={state.sync.downloadedFraction} />
+  return <Tabs staffId={state.session.staffId} />
+}

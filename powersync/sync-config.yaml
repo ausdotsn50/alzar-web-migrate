@@ -1,0 +1,13 @@
+# PowerSync Sync Streams: what each phone's local copy holds.
+# Deploy it in the PowerSync dashboard (instance > Sync Streams > Deploy), or with `powersync deploy sync-config`.
+# Deleted items and the Change log stay off the phones (ADR 0002).
+config:
+  edition: 3
+
+streams:
+  staff:
+    auto_subscribe: true
+    query: SELECT id, name FROM staff
+  products:
+    auto_subscribe: true
+    query: SELECT * FROM products WHERE deleted_at IS NULL
