@@ -1,0 +1,181 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
+import { BEN, MARA } from '../test/screens'
+import { Tabs } from './Tabs'
+
+// Ticket #35: the Sales report, from the Orders and Expenses on the phone.
+
+const ROUND = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e01'
+const SLIM = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e02'
+const ANA = '1c2d3e4f-0000-4000-8000-000000000001'
+
+// Monday 14 December 2026, 9:00 PM in Manila (UTC+8).
+const NOW = new Date('2026-12-14T13:00:00.000Z')
+
+type Logged = { product: string; quantity: number; unit: number; customer?: string; fee?: number; at: string; deleted?: boolean }
+
+/**
+ * Orders and Expenses around two Business day edges, midnight in Manila (16:00 UTC):
+ * - Dec 14: 2 × ₱28 at 9:00 AM, 1 × ₱28 at 12:00 midnight exactly; Snacks ₱15. A deleted 4 × ₱25 and a deleted ₱99.99.
+ * - Dec 13: 1 × ₱25 at 11:59:59 PM.
+ * - Dec 12: Electricity ₱2,850, no sales: a negative day.
+ * - Dec 9: a Delivery order, 3 × (₱28 + ₱5) = ₱99.
+ * - Dec 1: 2 × ₱25 at 12:00 midnight exactly.
+ * - Nov 30: 1 × ₱25 at 11:59:59 PM. Nov 20: 10 × ₱28.
+ */
+const ORDERS: Logged[] = [
+  { product: ROUND, quantity: 2, unit: 2800, at: '2026-12-14T01:00:00.000Z' },
+  { product: ROUND, quantity: 1, unit: 2800, at: '2026-12-13T16:00:00.000Z' },
+  { product: SLIM, quantity: 4, unit: 2500, at: '2026-12-14T02:00:00.000Z', deleted: true },
+  { product: SLIM, quantity: 1, unit: 2500, at: '2026-12-13T15:59:59.000Z' },
+  { product: ROUND, quantity: 3, unit: 2800, customer: ANA, fee: 500, at: '2026-12-09T03:00:00.000Z' },
+  { product: SLIM, quantity: 2, unit: 2500, at: '2026-11-30T16:00:00.000Z' },
+  { product: SLIM, quantity: 1, unit: 2500, at: '2026-11-30T15:59:59.000Z' },
+  { product: ROUND, quantity: 10, unit: 2800, at: '2026-11-20T03:00:00.000Z' },
+]
+
+const EXPENSES = [
+  { title: 'Snacks', amount: 1500, at: '2026-12-14T04:00:00.000Z' },
+  { title: 'Gasoline', amount: 9999, at: '2026-12-14T05:00:00.000Z', deleted: true },
+  { title: 'Electricity', amount: 285000, at: '2026-12-12T02:00:00.000Z' },
+]
+
+let n = 0
+const nextId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
+
+async function station() {
+  const db = await openLocalCopy()
+  await db.execute('INSERT INTO staff (id, name) VALUES (?, ?), (?, ?)', [MARA, 'Mara', BEN, 'Ben'])
+  await db.execute('INSERT INTO products (id, name, base_price_centavos) VALUES (?, ?, ?), (?, ?, ?)', [ROUND, 'Round gallon refill', 2800, SLIM, 'Slim gallon refill', 2500])
+  await db.execute('INSERT INTO customers (id, name, address) VALUES (?, ?, ?)', [ANA, 'Ana Reyes', 'Purok 4'])
+  for (const o of ORDERS) {
+    const fee = o.fee ?? 0
+    await db.execute(
+      `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nextId(), o.product, o.customer ?? null, o.customer ? 'delivery' : 'walk-in', o.quantity, o.unit, fee, (o.unit + fee) * o.quantity, MARA, o.at, o.deleted ? o.at : null],
+    )
+  }
+  for (const e of EXPENSES) {
+    await db.execute('INSERT INTO expenses (id, title, amount_centavos, logged_by, logged_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)', [nextId(), e.title, e.amount, BEN, e.at, e.deleted ? e.at : null])
+  }
+  await markSynced(db)
+  return db
+}
+
+async function openReport() {
+  renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station())
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
+  const page = screen.getByRole('dialog', { name: 'Sales report' })
+  // The figures fill in once the Orders load from the phone's copy.
+  await within(page).findByRole('list', { name: 'By product' })
+  return page
+}
+
+/** Waits for the Net income card to show these figures: a new range loads from the phone's copy. */
+const expectCard = (page: HTMLElement, text: string) =>
+  vi.waitFor(() => expect(within(page).getByRole('region', { name: 'Net income' })).toHaveTextContent(text))
+
+async function choose(page: HTMLElement, chip: string) {
+  await userEvent.click(within(page).getByRole('button', { name: chip }))
+  expect(within(page).getByRole('button', { name: chip })).toHaveAttribute('aria-pressed', 'true')
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('Sales report', () => {
+  it('opens on This month with Net income, Revenue, Expenses, the types, and By product', async () => {
+    const page = await openReport()
+
+    expect(within(page).getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(page).getByText('Dec 1 to Dec 14, 2026')).toBeInTheDocument()
+    // Revenue ₱56 + ₱28 + ₱25 + ₱99 + ₱50 = ₱258. Expenses ₱15 + ₱2,850 = ₱2,865.
+    await expectCard(page, 'Net income−₱2,607.00Revenue₱258.00Expenses₱2,865.00')
+    expect(within(page).getByRole('region', { name: 'Walk-in' })).toHaveTextContent('Walk-in₱159.004 orders')
+    expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱99.001 order')
+    const byProduct = within(page).getByRole('list', { name: 'By product' })
+    expect(within(byProduct).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Round gallon refill 6 sold ₱183.00', 'Slim gallon refill 3 sold ₱75.00'])
+  })
+
+  it('counts an Order by its Business day in Manila, on both sides of midnight', async () => {
+    const page = await openReport()
+
+    await choose(page, 'Today')
+    expect(within(page).getByText('Dec 14, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income₱69.00Revenue₱84.00Expenses₱15.00')
+
+    await choose(page, 'Yesterday')
+    expect(within(page).getByText('Dec 13, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income₱25.00Revenue₱25.00Expenses₱0.00')
+
+    await choose(page, 'Last month')
+    expect(within(page).getByText('Nov 1 to Nov 30, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income₱305.00Revenue₱305.00Expenses₱0.00')
+  })
+
+  it('runs a week from Monday to Sunday', async () => {
+    const page = await openReport()
+
+    await choose(page, 'This week')
+    expect(within(page).getByText('Dec 14, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Revenue₱84.00')
+
+    await choose(page, 'Last week')
+    expect(within(page).getByText('Dec 7 to Dec 13, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income−₱2,726.00Revenue₱124.00Expenses₱2,850.00')
+  })
+
+  it('shows one row a day in By day, and a negative day in red with a minus sign', async () => {
+    const page = await openReport()
+    await choose(page, 'Last week')
+    await expectCard(page, 'Revenue₱124.00')
+
+    const byDay = within(page).getByRole('list', { name: 'By day' })
+    const rows = within(byDay).getAllByRole('listitem')
+    expect(rows.map((li) => li.textContent)).toEqual([
+      'Sun, Dec 13₱25.00Rev: ₱25.00 | Exp: ₱0.00',
+      'Sat, Dec 12−₱2,850.00Rev: ₱0.00 | Exp: ₱2,850.00',
+      'Fri, Dec 11₱0.00Rev: ₱0.00 | Exp: ₱0.00',
+      'Thu, Dec 10₱0.00Rev: ₱0.00 | Exp: ₱0.00',
+      'Wed, Dec 9₱99.00Rev: ₱99.00 | Exp: ₱0.00',
+      'Tue, Dec 8₱0.00Rev: ₱0.00 | Exp: ₱0.00',
+      'Mon, Dec 7₱0.00Rev: ₱0.00 | Exp: ₱0.00',
+    ])
+    expect(within(rows[1]).getByText('−₱2,850.00')).toHaveClass('text-red-700')
+    expect(within(rows[0]).getByText('₱25.00', { selector: 'span.font-bold' })).not.toHaveClass('text-red-700')
+  })
+
+  it('takes a Custom range that cannot end after today', async () => {
+    const page = await openReport()
+    await choose(page, 'Custom')
+
+    const to = within(page).getByLabelText('To')
+    expect(to).toHaveAttribute('max', '2026-12-14')
+    fireEvent.change(within(page).getByLabelText('From'), { target: { value: '2026-12-12' } })
+    fireEvent.change(to, { target: { value: '2026-12-20' } })
+
+    expect(to).toHaveValue('2026-12-14')
+    expect(within(page).getByText('Dec 12 to Dec 14, 2026')).toBeInTheDocument()
+    await expectCard(page, 'Net income−₱2,756.00Revenue₱109.00Expenses₱2,865.00')
+  })
+
+  it('says when nothing sold in the range', async () => {
+    const page = await openReport()
+    await choose(page, 'Custom')
+    fireEvent.change(within(page).getByLabelText('From'), { target: { value: '2026-10-01' } })
+    fireEvent.change(within(page).getByLabelText('To'), { target: { value: '2026-10-02' } })
+
+    expect(await within(page).findByText('Nothing sold in this range.')).toBeInTheDocument()
+    await expectCard(page, 'Net income₱0.00')
+  })
+})
