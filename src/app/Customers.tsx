@@ -80,11 +80,11 @@ function Search({ value, onChange }: { value: string; onChange: (v: string) => v
 function CustomerRow({ customer: c, onEdit }: { customer: Customer; onEdit: () => void }) {
   return (
     <li className="flex items-center gap-6 py-3">
-      <div onClick={onEdit} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 text-left">
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
         <span className="font-semibold leading-snug break-words">{c.name}</span>
         <span className="leading-snug break-words text-slate-800">{c.address}</span>
         <span className="text-sm text-slate-600">{lastChangedText(c.last_changed_by_name, c.last_changed_at)}</span>
-      </div>
+      </button>
       <button type="button" aria-label={`Edit ${c.name}`} onClick={onEdit} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-brand active:bg-brand-soft">
         <Icon name="pencil" className="h-5 w-5" />
       </button>

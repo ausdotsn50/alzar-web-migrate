@@ -132,6 +132,7 @@ describe('New customer', () => {
     await userEvent.type(within(sheet).getByLabelText('Name'), '  Ana Reyes ')
     await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 4, house with the blue gate')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
+    await screen.findByText('Added Ana Reyes')
 
     const queued = await db.getNextCrudTransaction()
     expect(queued?.crud).toHaveLength(1)
@@ -251,5 +252,19 @@ describe('Edit customer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Ana Reyes' }))
 
     expect(screen.queryByText(/Another customer has this name/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Edit customer with nothing changed', () => {
+  it('keeps Save changes off, so no false last change is written', async () => {
+    const db = await station([{ id: ANA, name: 'Ana Reyes', address: 'Purok 4' }])
+    await openCustomers(db)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Ana Reyes' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit customer' })
+
+    await userEvent.type(within(sheet).getByLabelText('Address'), ' ')
+
+    expect(within(sheet).getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    expect(await db.getNextCrudTransaction()).toBeNull()
   })
 })

@@ -33,6 +33,8 @@ export function CustomerSheet({
   const nameId = useId()
   const addressId = useId()
   const missing = missingFromCustomer({ name, address })
+  // Saving with nothing changed would write a false "last changed by".
+  const unchanged = customer !== undefined && name.trim() === customer.name && address.trim() === customer.address
   const typed = name.trim().toLowerCase()
   const twin = typed ? customers.find((c) => c.id !== customer?.id && c.name.trim().toLowerCase() === typed) : undefined
 
@@ -44,7 +46,7 @@ export function CustomerSheet({
       footer={
         <button
           type="button"
-          disabled={missing !== null || saving}
+          disabled={missing !== null || unchanged || saving}
           onClick={async () => {
             setSaving(true)
             setFailed(false)
