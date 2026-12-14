@@ -12,7 +12,9 @@
     "test:db": "vitest run --project db",
     "test:all": "vitest run",
     "db:start": "supabase start",
-    "db:reset": "supabase db reset"
+    "db:reset": "supabase db reset",
+    "sync:status": "node scripts/powersync-test.mjs status",
+    "sync:deploy": "node scripts/powersync-test.mjs deploy sync-config"
   },
   "dependencies": {
     "@journeyapps/wa-sqlite": "^2.0.11",
