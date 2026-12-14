@@ -21,7 +21,8 @@ export type ShellState = {
  * Later tickets add "Install Alzar" (#37), "Alzar has moved", and "Update needed" (#39).
  */
 export function Shell({ state, signIn }: { state: ShellState; signIn: SignInFn }) {
+  const connected = state.online && !state.sync.cannotReachServer
   if (!state.session) return <SignIn online={state.online} signIn={signIn} />
-  if (!state.sync.hasSynced) return <GettingData connected={state.online && !state.sync.cannotReachServer} downloadedFraction={state.sync.downloadedFraction} />
-  return <Tabs staffId={state.session.staffId} />
+  if (!state.sync.hasSynced) return <GettingData connected={connected} downloadedFraction={state.sync.downloadedFraction} />
+  return <Tabs staffId={state.session.staffId} online={connected} />
 }
