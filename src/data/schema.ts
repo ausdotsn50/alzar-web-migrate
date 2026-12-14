@@ -64,6 +64,19 @@ const orders = new Table(
   { indexes: { logged_at: ['logged_at'] } },
 )
 
+/** Money the Station spent (#31). It never changes after staff log it, except its Delete. */
+const expenses = new Table(
+  {
+    title: column.text,
+    amount_centavos: column.integer,
+    logged_by: column.text,
+    logged_at: column.text,
+    deleted_by: column.text,
+    deleted_at: column.text,
+  },
+  { indexes: { logged_at: ['logged_at'] } },
+)
+
 /**
  * A Staff member's messages about an Order they logged offline that joined a Delete when it arrived, so it left Revenue
  * (#30). The server writes them, and they sync only to that Staff member until they tap OK. The id is the Order's id.
@@ -79,4 +92,4 @@ const order_notices = new Table({
   dismissed_at: column.text,
 })
 
-export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, order_notices })
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, order_notices })
