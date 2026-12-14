@@ -71,7 +71,7 @@ describe('New version ready', () => {
     await userEvent.click(within(banner).getByRole('button', { name: 'Reload' }))
     expect(within(banner).getByRole('button', { name: 'Reloading…' })).toBeDisabled()
     act(() => vi.advanceTimersByTime(15_000))
-    expect(within(banner).getByText('The new version did not load. Try again.')).toBeInTheDocument()
+    expect(within(banner).getByText('It did not load. Try again.')).toBeInTheDocument()
     await userEvent.click(within(banner).getByRole('button', { name: 'Reload' }))
     expect(update.reload).toHaveBeenCalledTimes(2)
     vi.useRealTimers()

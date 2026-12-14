@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@powersync/react'
 import { isBelowMinimum, useUpdate } from '../data/update'
-import { useSomethingOpen } from '../ui/holds'
+import { useOverlayOpen } from '../ui/overlays'
 import { FullScreen, ScreenTitle } from '../ui/Screen'
 
 /** How long a Reload may take before the app says it did not finish. */
@@ -36,38 +36,35 @@ function ReloadButton({ reloading, onClick, big = false }: { reloading: boolean;
       type="button"
       disabled={reloading}
       onClick={onClick}
-      className={`${big ? 'min-h-14 w-full text-lg' : 'min-h-11 shrink-0 px-4'} rounded-xl bg-brand font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600`}
+      className={`${big ? 'min-h-14 w-full text-lg' : 'min-h-12 shrink-0 px-4'} rounded-xl bg-brand font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600`}
     >
       {reloading ? 'Reloading…' : 'Reload'}
     </button>
   )
 }
 
-/**
- * "New version ready", above the tab bar (ticket #15). It waits while a sheet, question, or page is open, and it has no
- * close button: it stays until someone taps Reload. A reload keeps the upload queue, so no change is lost.
- */
-export function UpdateBanner() {
-  const { ready } = useUpdate()
-  const held = useSomethingOpen()
-  const { reloading, stuck, start } = useReload()
-  if (!ready || held) return null
-  return (
-    <div role="status" aria-label="New version ready" className="px-safe flex flex-col gap-2 border-b border-slate-200 bg-brand-soft py-3">
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 font-semibold text-brand-dark">New version ready</p>
-        <ReloadButton reloading={reloading} onClick={start} />
-      </div>
-      {stuck && <p className="text-sm text-slate-700">The new version did not load. Try again.</p>}
-    </div>
-  )
-}
-
-/** Whether the banner shows now, so the page can keep its last row clear of it. */
+/** Whether the banner shows now: a new version waits and no sheet, question, or page is open. */
 export function useBannerShows(): boolean {
   const { ready } = useUpdate()
-  const held = useSomethingOpen()
+  const held = useOverlayOpen()
   return ready && !held
+}
+
+/**
+ * "New version ready", above the tab bar (ticket #15). It waits while a sheet, question, or page is open, and it has no
+ * close button: it stays until someone taps Reload. A reload keeps the upload queue, so no change is lost. It stays one
+ * line high, so the page can keep its last row clear of it.
+ */
+export function UpdateBanner() {
+  const shows = useBannerShows()
+  const { reloading, stuck, start } = useReload()
+  if (!shows) return null
+  return (
+    <div role="status" aria-label="New version ready" className="px-safe flex items-center gap-3 border-b border-slate-200 bg-brand-soft py-3">
+      <p className="min-w-0 flex-1 font-semibold text-brand-dark">{stuck ? 'It did not load. Try again.' : 'New version ready'}</p>
+      <ReloadButton reloading={reloading} onClick={start} />
+    </div>
+  )
 }
 
 /**
@@ -76,8 +73,10 @@ export function useBannerShows(): boolean {
  */
 export function UpdateNeededGate({ children }: { children: ReactNode }) {
   const { version } = useUpdate()
-  const { data } = useQuery<{ minimum_version: string | null }>("SELECT minimum_version FROM station_settings WHERE id = 'station'")
+  const { data, isLoading } = useQuery<{ minimum_version: string | null }>("SELECT minimum_version FROM station_settings WHERE id = 'station'")
   const { reloading, stuck, start } = useReload()
+  // Wait for the minimum version, so the tabs do not flash before the gate.
+  if (isLoading) return null
   if (!isBelowMinimum(version, data[0]?.minimum_version)) return children
   return (
     <FullScreen>

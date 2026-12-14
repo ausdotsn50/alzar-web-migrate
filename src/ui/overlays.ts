@@ -2,29 +2,29 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 // How many sheets, questions, and pages are open. The "New version ready" banner waits while any is, so it never
 // covers a half-entered Order.
-let open = 0
+let openCount = 0
 const listeners = new Set<() => void>()
-const tell = () => listeners.forEach((listener) => listener())
+const notify = () => listeners.forEach((listener) => listener())
 
-/** Holds the update banner back while the calling sheet, question, or page is open. */
-export function useHoldsUpdateBanner() {
+/** Counts the calling sheet, question, or page as open while it is mounted. */
+export function useOverlay() {
   useEffect(() => {
-    open++
-    tell()
+    openCount++
+    notify()
     return () => {
-      open--
-      tell()
+      openCount--
+      notify()
     }
   }, [])
 }
 
 /** Whether a sheet, question, or page is open. */
-export function useSomethingOpen(): boolean {
+export function useOverlayOpen(): boolean {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    () => open > 0,
+    () => openCount > 0,
   )
 }

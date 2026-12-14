@@ -1,5 +1,5 @@
 import { useEffect, useId, type ReactNode } from 'react'
-import { useHoldsUpdateBanner } from './holds'
+import { useOverlay } from './overlays'
 import { Icon } from './Icon'
 
 /**
@@ -8,7 +8,7 @@ import { Icon } from './Icon'
  */
 export function Page({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
   const titleId = useId()
-  useHoldsUpdateBanner()
+  useOverlay()
   useEffect(() => {
     // The tab behind the page must not scroll while the page is open.
     document.body.style.overflow = 'hidden'

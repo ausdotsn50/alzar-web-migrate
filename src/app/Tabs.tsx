@@ -54,8 +54,8 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
       </header>
 
       {/* The bottom padding keeps the last tile clear of the fixed tab bar: 64 px for the bar plus 32 px of space, and
-          72 px more while the update banner shows. */}
-      <main className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+168px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
+          80 px more while the update banner shows: 73 px for the banner and 8 px of space. */}
+      <main className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+176px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
         <OrderNotices staffId={staffId} />
         {tab === 'register' && <Register staffId={staffId} onOpenToday={() => openTab('today')} />}
         {tab === 'today' && <Today staffId={staffId} />}
