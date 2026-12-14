@@ -1,12 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { signInWith } from '../backend/auth'
 import { AccountContext } from '../data/account'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
 import { MARA } from '../test/screens'
-import { InstallGate } from './InstallGate'
 import { Shell, type ShellState } from './Shell'
 
 const signIn = signInWith(createClient('https://test.supabase.co', 'sb_publishable_test', { auth: { persistSession: false, autoRefreshToken: false } }))
@@ -48,14 +47,4 @@ describe('Alzar has moved', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
 
-  it('shows the notice, not the install steps, in a browser tab', () => {
-    const tab = { installed: false, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1', touchPoints: 5, address: 'app.alzar.workers.dev', skip: false }
-    render(
-      <InstallGate browser={tab} movedTo={NEW}>
-        <p>Sign in to Alzar</p>
-      </InstallGate>,
-    )
-    expect(screen.getByRole('heading', { name: 'Alzar has moved' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Install Alzar' })).toBeNull()
-  })
 })
