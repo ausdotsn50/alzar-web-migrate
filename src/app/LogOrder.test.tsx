@@ -74,22 +74,33 @@ describe('Log order sheet', () => {
     expect(within(sheet).getByRole('button', { name: 'Log order ₱336.00' })).toBeEnabled()
   })
 
-  it('takes only a whole number above 0', async () => {
+  it('asks for a quantity when the field is empty', async () => {
     const sheet = await openLogOrder()
-    const quantity = within(sheet).getByLabelText('Quantity')
 
-    await userEvent.clear(quantity)
+    await userEvent.clear(within(sheet).getByLabelText('Quantity'))
+
     expect(within(sheet).getByRole('button', { name: 'Enter a quantity' })).toBeDisabled()
-
-    await userEvent.type(quantity, '0')
-    expect(within(sheet).getByRole('button', { name: 'Enter a quantity' })).toBeDisabled()
-
-    await userEvent.clear(quantity)
-    await userEvent.type(quantity, '-3.')
-    expect(quantity).toHaveValue('3')
   })
 
-  it('logs a Walk-in order with no customer', async () => {
+  it('asks for a quantity above 0', async () => {
+    const sheet = await openLogOrder()
+
+    await userEvent.clear(within(sheet).getByLabelText('Quantity'))
+    await userEvent.type(within(sheet).getByLabelText('Quantity'), '0')
+
+    expect(within(sheet).getByRole('button', { name: 'Enter a quantity' })).toBeDisabled()
+  })
+
+  it('takes only the digits of a typed quantity, so it stays a whole number', async () => {
+    const sheet = await openLogOrder()
+
+    await userEvent.clear(within(sheet).getByLabelText('Quantity'))
+    await userEvent.type(within(sheet).getByLabelText('Quantity'), '-3.')
+
+    expect(within(sheet).getByLabelText('Quantity')).toHaveValue('3')
+  })
+
+  it('shows a Walk-in order with no customer', async () => {
     const sheet = await openLogOrder()
 
     expect(within(sheet).getByText('Walk-in')).toBeInTheDocument()
@@ -132,6 +143,16 @@ describe('Logging an Order', () => {
 
     expect(await screen.findByText('Order logged | ₱84.00')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('logs one Order when the Staff member taps Log order twice fast', async () => {
+    const db = await station()
+    const sheet = await openLogOrder(db)
+
+    await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Log order ₱28.00' }))
+
+    await screen.findByText('Order logged | ₱28.00')
+    expect((await db.getNextCrudTransaction())?.crud).toHaveLength(1)
   })
 
   it('logs nothing when the Staff member closes the sheet', async () => {

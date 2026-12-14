@@ -30,6 +30,7 @@ create index orders_product_id on public.orders (product_id);
 
 -- Runs before every write of an Order:
 -- - sets "logged by" and "deleted by" from the login. A write with no login (the owner in the SQL editor) keeps the values it gives.
+-- - ignores "the Delete it went with" from a login. Only the server sets it, in the cascade of a Customer or Product Delete (ticket #29).
 -- - refuses any change except its Delete. The same upload sent twice changes nothing, so it passes.
 create function private.guard_order() returns trigger
 language plpgsql
@@ -41,11 +42,17 @@ declare
 begin
   if tg_op = 'INSERT' then
     new.logged_by := coalesce(writer, new.logged_by);
+    if writer is not null then
+      new.deleted_with := null;
+    end if;
     new.deleted_by := case when new.deleted_at is null then null else coalesce(writer, new.deleted_by) end;
     return new;
   end if;
 
   new.logged_by := old.logged_by;
+  if writer is not null then
+    new.deleted_with := old.deleted_with;
+  end if;
   if to_jsonb(new) - stamped is distinct from to_jsonb(old) - stamped
     or (new.deleted_at is distinct from old.deleted_at and (old.deleted_at is not null or new.deleted_at is null))
     or (new.deleted_with is distinct from old.deleted_with and new.deleted_at is not distinct from old.deleted_at) then

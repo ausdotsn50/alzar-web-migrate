@@ -29,28 +29,40 @@ export function useWaitingChanges(): number {
   return data[0]?.n ?? 0
 }
 
+/** The quantity of an Order is a whole number above 0. */
+export function isValidQuantity(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity > 0
+}
+
+export type OrderPrice = { unitPriceCentavos: number; deliveryFeeCentavos: number; totalCentavos: number }
+
+/** The price of a Walk-in order: the Product's price as it is now, and a Delivery fee per unit of ₱0. */
+export function walkInPrice(product: Product, quantity: number): OrderPrice {
+  const unitPriceCentavos = product.base_price_centavos
+  const deliveryFeeCentavos = 0
+  return { unitPriceCentavos, deliveryFeeCentavos, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity }) }
+}
+
 export type NewOrder = { product: Product; quantity: number }
 
 /**
- * Logs a Walk-in order on the phone, online or offline. It saves the Product's price as it is now,
- * a Delivery fee per unit of ₱0, and the phone time. PowerSync puts it in the upload queue, and the
- * upload sends it under the Staff member's login when the phone is online. Resolves to its total.
+ * Logs a Walk-in order on the phone, online or offline, at its walkInPrice and the phone time.
+ * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
+ * when the phone is online. Resolves to its total.
  */
 export function useLogOrder(staffId: string): (order: NewOrder) => Promise<number> {
   const db = usePowerSync()
   return useCallback(
     async ({ product, quantity }) => {
-      if (!Number.isInteger(quantity) || quantity < 1) throw new Error('The quantity must be a whole number above 0.')
-      const unitPriceCentavos = product.base_price_centavos
-      const deliveryFeeCentavos = 0
-      const total = orderTotal({ unitPriceCentavos, deliveryFeeCentavos, quantity })
+      if (!isValidQuantity(quantity)) throw new Error('The quantity must be a whole number above 0.')
+      const price = walkInPrice(product, quantity)
       // uuid() makes the ID on the phone, so two offline phones never make the same one.
       await db.execute(
         `INSERT INTO orders (id, product_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
          VALUES (uuid(), ?, 'walk-in', ?, ?, ?, ?, ?, ?)`,
-        [product.id, quantity, unitPriceCentavos, deliveryFeeCentavos, total, staffId, new Date().toISOString()],
+        [product.id, quantity, price.unitPriceCentavos, price.deliveryFeeCentavos, price.totalCentavos, staffId, new Date().toISOString()],
       )
-      return total
+      return price.totalCentavos
     },
     [db, staffId],
   )

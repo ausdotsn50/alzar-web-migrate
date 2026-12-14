@@ -125,6 +125,19 @@ describe('Orders', () => {
     expect(error?.message).toBe('An Order cannot change. Delete it and log it again.')
   })
 
+  it('ignores "the Delete it went with" from the phone, on a new Order and on a Delete', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = await newProduct(mara)
+    const arrivedDeleted = { ...walkInOrder(productId), deleted_at: '2026-12-14T02:00:00.000Z', deleted_with: productId }
+    const deletedLater = walkInOrder(productId)
+    await mara.client.from('orders').insert([arrivedDeleted, deletedLater])
+
+    await mara.client.from('orders').update({ deleted_at: '2026-12-14T02:00:00.000Z', deleted_with: productId }).eq('id', deletedLater.id)
+
+    const { data } = await mara.client.from('orders').select('deleted_with').in('id', [arrivedDeleted.id, deletedLater.id])
+    expect(data).toEqual([{ deleted_with: null }, { deleted_with: null }])
+  })
+
   it('accepts the same upload twice, as the phone sends it again after a dropped answer', async () => {
     const mara = await newStaffMember('Mara')
     const order = walkInOrder(await newProduct(mara))

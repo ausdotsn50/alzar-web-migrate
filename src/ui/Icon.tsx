@@ -6,6 +6,8 @@ const paths = {
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12l5 5 9-10" />,
+  minus: <path d="M5 12h14" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 }
 
 export type IconName = keyof typeof paths
