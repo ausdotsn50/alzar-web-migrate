@@ -1,4 +1,3 @@
-import { createContext, useContext } from 'react'
 import { peso } from './money'
 import { plural } from './words'
 
@@ -33,13 +32,6 @@ export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']
  * shown. It rejects when the server cannot be reached.
  */
 export type ChangeLogReader = (page: { kind: ChangeFilter; after?: Pick<ChangeLine, 'changed_at' | 'id'>; limit: number }) => Promise<ChangeLine[]>
-
-const noReader: ChangeLogReader = () => Promise.reject(new Error('The app gave no Change log reader.'))
-
-/** The Change log reader. The app gives the Supabase one, and screen tests give their own. */
-export const ChangeLogContext = createContext<ChangeLogReader>(noReader)
-
-export const useChangeLogReader = () => useContext(ChangeLogContext)
 
 const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee' } as const
 const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const

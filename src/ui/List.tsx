@@ -109,3 +109,17 @@ export function ItemRow({ name, onEdit, onDelete, children }: { name: string; on
     </li>
   )
 }
+
+/** A full-width white button under a list, such as "Show more" or "Try again". */
+export function WideButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="h-12 w-full rounded-xl bg-white font-semibold text-brand shadow-sm ring-1 ring-slate-200 active:bg-brand-soft disabled:text-slate-500"
+    >
+      {children}
+    </button>
+  )
+}
