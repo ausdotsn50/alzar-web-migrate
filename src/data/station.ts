@@ -65,13 +65,21 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
       const address = draft.address.trim()
       const now = new Date().toISOString()
       if (id) {
-        await db.execute('UPDATE customers SET name = ?, address = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [name, address, staffId, now, id])
+        // Each changed field gets the phone time of its change, so the later change wins per field on the server (#26).
+        await db.execute(
+          `UPDATE customers SET
+             name_changed_at = CASE WHEN name IS ? THEN name_changed_at ELSE ? END, name = ?,
+             address_changed_at = CASE WHEN address IS ? THEN address_changed_at ELSE ? END, address = ?,
+             last_changed_by = ?, last_changed_at = ?
+           WHERE id = ?`,
+          [name, now, name, address, now, address, staffId, now, id],
+        )
       } else {
         // uuid() makes the ID on the phone, so two offline phones never make the same one.
         await db.execute(
-          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
-          [name, address, staffId, now, staffId, now],
+          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [name, address, staffId, now, staffId, now, now, now],
         )
       }
       return name
@@ -104,19 +112,21 @@ export function useSaveProduct(staffId: string): (product: ProductDraft & { id?:
       const name = draft.name.trim()
       const now = new Date().toISOString()
       if (id) {
-        await db.execute('UPDATE products SET name = ?, base_price_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = ?', [
-          name,
-          draft.basePriceCentavos,
-          staffId,
-          now,
-          id,
-        ])
+        // Each changed field gets the phone time of its change, so the later change wins per field on the server (#26).
+        await db.execute(
+          `UPDATE products SET
+             name_changed_at = CASE WHEN name IS ? THEN name_changed_at ELSE ? END, name = ?,
+             base_price_centavos_changed_at = CASE WHEN base_price_centavos IS ? THEN base_price_centavos_changed_at ELSE ? END, base_price_centavos = ?,
+             last_changed_by = ?, last_changed_at = ?
+           WHERE id = ?`,
+          [name, now, name, draft.basePriceCentavos, now, draft.basePriceCentavos, staffId, now, id],
+        )
       } else {
         // uuid() makes the ID on the phone, so two offline phones never make the same one.
         await db.execute(
-          `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?)`,
-          [name, draft.basePriceCentavos, staffId, now, staffId, now],
+          `INSERT INTO products (id, name, base_price_centavos, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, base_price_centavos_changed_at)
+           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [name, draft.basePriceCentavos, staffId, now, staffId, now, now, now],
         )
       }
       return name
@@ -230,11 +240,12 @@ export function useSetDeliveryFee(staffId: string): (centavos: number) => Promis
   return useCallback(
     async (centavos) => {
       if (!isValidDeliveryFee(centavos)) throw new Error('Enter a fee')
-      await db.execute("UPDATE station_settings SET delivery_fee_centavos = ?, last_changed_by = ?, last_changed_at = ? WHERE id = 'station'", [
-        centavos,
-        staffId,
-        new Date().toISOString(),
-      ])
+      const now = new Date().toISOString()
+      // The fee's own change time lets the later change win on the server (#26).
+      await db.execute(
+        "UPDATE station_settings SET delivery_fee_centavos = ?, delivery_fee_centavos_changed_at = ?, last_changed_by = ?, last_changed_at = ? WHERE id = 'station'",
+        [centavos, now, staffId, now],
+      )
     },
     [db, staffId],
   )
