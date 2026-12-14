@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { read, utils } from 'xlsx'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
 import { BEN, MARA } from '../test/screens'
 import { Tabs } from './Tabs'
@@ -204,5 +205,87 @@ describe('Sales report', () => {
 
     expect(await within(page).findByText('Nothing sold in this range.')).toBeInTheDocument()
     await expectCard(page, 'Net income₱0.00')
+  })
+})
+
+describe('Export to Excel file', () => {
+  /** Catches the file that the page hands to the browser to download, and reads it back with SheetJS. */
+  function catchDownload() {
+    const files: File[] = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (f: File) => (files.push(f), 'blob:alzar'), revokeObjectURL: () => {} }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    return {
+      files,
+      sheets: async () => {
+        const wb = read(await files[0].arrayBuffer())
+        return Object.fromEntries(wb.SheetNames.map((name) => [name, utils.sheet_to_json(wb.Sheets[name], { header: 1 })]))
+      },
+    }
+  }
+
+  /** Taps Export once the export code has loaded: it loads in its own file when the page opens. */
+  async function exportFile(page: HTMLElement) {
+    const button = within(page).getByRole('button', { name: 'Export to Excel file' })
+    await vi.waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('saves one file for the range, named by it, with By day, Orders, and Expenses, deleted ones left out', async () => {
+    const download = catchDownload()
+    const page = await openReport()
+    await choose(page, 'Last week')
+    await expectCard(page, 'Revenue₱124.00')
+
+    await exportFile(page)
+
+    expect(download.files.map((f) => f.name)).toEqual(['alzar-2026-12-07-to-2026-12-13.xlsx'])
+    expect(within(page).getByRole('status')).toHaveTextContent(
+      'Saved alzar-2026-12-07-to-2026-12-13.xlsx. On Android, open Downloads. On iPhone, open Files, then Downloads.',
+    )
+    expect(await download.sheets()).toEqual({
+      'By day': [
+        ['Date', 'Revenue', 'Expenses', 'Net income'],
+        ['2026-12-07', 0, 0, 0],
+        ['2026-12-08', 0, 0, 0],
+        ['2026-12-09', 99, 0, 99],
+        ['2026-12-10', 0, 0, 0],
+        ['2026-12-11', 0, 0, 0],
+        ['2026-12-12', 0, 2850, -2850],
+        ['2026-12-13', 25, 0, 25],
+        ['Total', 124, 2850, -2726],
+      ],
+      Orders: [
+        ['Date and time', 'Product', 'Quantity', 'Type', 'Customer', 'Unit price', 'Delivery fee', 'Total', 'Logged by'],
+        ['2026-12-09 11:00 AM', 'Round gallon refill', 3, 'Delivery', 'Ana Reyes', 28, 5, 99, 'Mara'],
+        ['2026-12-13 11:59 PM', 'Slim gallon refill', 1, 'Walk-in', '', 25, 0, 25, 'Mara'],
+      ],
+      Expenses: [
+        ['Date and time', 'Title', 'Amount', 'Logged by'],
+        ['2026-12-12 10:00 AM', 'Electricity', 2850, 'Ben'],
+      ],
+    })
+  })
+
+  it('leaves out a deleted Order and a deleted Expense, and a new range needs a new export', async () => {
+    const download = catchDownload()
+    const page = await openReport()
+    await choose(page, 'Today')
+    await expectCard(page, 'Revenue₱84.00')
+
+    await exportFile(page)
+    const sheets = await download.sheets()
+    expect(sheets.Orders).toHaveLength(3)
+    expect(sheets.Expenses).toEqual([
+      ['Date and time', 'Title', 'Amount', 'Logged by'],
+      ['2026-12-14 12:00 PM', 'Snacks', 15, 'Ben'],
+    ])
+
+    await choose(page, 'Yesterday')
+    expect(within(page).queryByRole('status')).toBeNull()
   })
 })
