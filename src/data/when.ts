@@ -63,3 +63,8 @@ export function lastChangedSentence(item: LastChange, now: Date = new Date()): s
   const text = lastChangedText(item, now)
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** "9:30 AM by Ben", the Logged line of an Order or an Expense of today. */
+export function loggedText(loggedAt: string, byName: string | null): string {
+  return `${clockTime(storedTime(loggedAt))}${byName ? ` by ${byName}` : ''}`
+}

@@ -33,3 +33,8 @@ export function parsePesoOrZero(text: string): number | null {
 export function pesoField(centavos: number): string {
   return (centavos / 100).toFixed(2)
 }
+
+/** A peso amount that can be below zero, such as Net income: "−₱174.00", with a true minus sign. */
+export function signedPeso(centavos: number): string {
+  return centavos < 0 ? `−${peso(-centavos)}` : peso(centavos)
+}
