@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 export function Chip({ pressed, onClick, children }: { pressed?: boolean; onClick: () => void; children: ReactNode }) {
   const look = pressed ? 'bg-brand-dark text-white' : pressed === false ? 'bg-white text-slate-700 ring-1 ring-slate-200' : 'bg-white text-brand-dark ring-1 ring-brand-line active:bg-brand-soft'
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} className={`h-9 rounded-full px-3 text-sm font-semibold ${look}`}>
+    <button type="button" aria-pressed={pressed} onClick={onClick} className={`h-9 shrink-0 rounded-full px-3 text-sm font-semibold whitespace-nowrap ${look}`}>
       {children}
     </button>
   )

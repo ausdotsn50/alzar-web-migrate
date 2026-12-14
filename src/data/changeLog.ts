@@ -1,0 +1,65 @@
+import { createContext, useContext } from 'react'
+import { peso } from './money'
+import { plural } from './words'
+
+/** One line of the Change log, as the server keeps it. Times are ISO text. Values are text, money in centavos. */
+export type ChangeLine = {
+  id: number
+  changed_at: string
+  staff_name: string | null
+  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee'
+  record_name: string
+  action: 'create' | 'edit' | 'delete' | 'restore'
+  field: string | null
+  old_value: string | null
+  new_value: string | null
+  orders_count: number | null
+}
+
+/** The filters of the Change log page, in order, with the words for "No changes to …". */
+export const CHANGE_FILTERS = [
+  { kind: 'all', label: 'All', empty: 'No changes yet.' },
+  { kind: 'product', label: 'Products', empty: 'No changes to products.' },
+  { kind: 'customer', label: 'Customers', empty: 'No changes to customers.' },
+  { kind: 'order', label: 'Orders', empty: 'No changes to orders.' },
+  { kind: 'expense', label: 'Expenses', empty: 'No changes to expenses.' },
+  { kind: 'fee', label: 'Fee', empty: 'No changes to fee.' },
+] as const
+
+export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']
+
+/**
+ * One page of the Change log from the server: the newest lines by phone time, of one kind or all, after a line already
+ * shown. It rejects when the server cannot be reached.
+ */
+export type ChangeLogReader = (page: { kind: ChangeFilter; after?: Pick<ChangeLine, 'changed_at' | 'id'>; limit: number }) => Promise<ChangeLine[]>
+
+const noReader: ChangeLogReader = () => Promise.reject(new Error('The app gave no Change log reader.'))
+
+/** The Change log reader. The app gives the Supabase one, and screen tests give their own. */
+export const ChangeLogContext = createContext<ChangeLogReader>(noReader)
+
+export const useChangeLogReader = () => useContext(ChangeLogContext)
+
+const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee' } as const
+const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const
+
+const money = (centavos: string | null) => (centavos === null ? '' : peso(Number(centavos)))
+
+/** What changed, in a few words, then who changed it: "Price ₱22.00 to ₱25.00 | Ben". The headline names the record. */
+export function changeText(line: ChangeLine): string {
+  const what = changeWords(line)
+  return line.staff_name ? `${what} | ${line.staff_name}` : what
+}
+
+function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders }: ChangeLine): string {
+  if (kind === 'fee') return `${money(from)} to ${money(to)}`
+  if (kind === 'expense') return `${money(to)} expense ${DONE_WORD[action]}`
+  if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
+  if (action === 'edit') {
+    if (field === 'name') return `Name was ${from}`
+    if (field === 'address') return `Address was ${from}`
+    return `Price ${money(from)} to ${money(to)}`
+  }
+  return `${KIND_WORD[kind]} ${DONE_WORD[action]}${orders ? ` with ${plural(orders, 'order')}` : ''}`
+}
