@@ -9,7 +9,7 @@ Alzar-WRS is an offline web app (a PWA) that the Station's staff use to log orde
 - `supabase/queries/`: saved queries that the owner runs in the Supabase SQL editor.
 - `powersync/sync-config.yaml`: the PowerSync Sync Streams, which say what each phone holds.
 - `wrangler.jsonc`: the Cloudflare Workers configuration that serves the build.
-- `backups/backup.yml`: the nightly Backup job. It runs in the private repo `alzar-backups`, never in this repo. `scripts/wizard-42-backups.sh` puts it there (ticket #42).
+- `backups/backup.yml`: the nightly Backup job. It runs in the private repo `alzar-wrs-backups`, never in this repo. `scripts/wizard-42-backups.sh` puts it there (ticket #42).
 
 ## Run it on your computer
 
