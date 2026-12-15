@@ -163,9 +163,9 @@ function OrdersSection({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: s
   )
 }
 
-/** The sale as the headline, then the customer, the type, and who logged it, and the amount over its time. A tap opens it. */
+/** The sale as the headline, then the customer and the type, and the amount over its time. A tap opens the sheet, which says who logged it. */
 function OrderRow({ order: o, onOpen }: { order: OrderLine; onOpen: () => void }) {
-  const parts = [o.customer_name, typeLabel(o.type), o.logged_by_name && `by ${o.logged_by_name}`].filter(Boolean)
+  const parts = [o.customer_name, typeLabel(o.type)].filter(Boolean)
   return (
     <AmountRow
       headline={orderHeadline(o)}
