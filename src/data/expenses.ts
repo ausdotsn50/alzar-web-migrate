@@ -2,6 +2,7 @@
 import { usePowerSync, useQuery } from '@powersync/react'
 import { useCallback } from 'react'
 import { MAX_PESO_CENTAVOS } from './money'
+import { rowsOf, type Rows } from './rows'
 import { businessDayRange } from './when'
 
 /** An Expense as Today shows it, with the current name of the Staff member who logged it. */
@@ -10,19 +11,19 @@ export type ExpenseLine = { id: string; title: string; amount_centavos: number; 
 /** The Expenses of one Business day that are not deleted, newest first. */
 export function useExpensesOfDay(day: string): ExpenseLine[] {
   const { start, end } = businessDayRange(day)
-  return useExpensesBetween(start, end)
+  return useExpensesBetween(start, end).rows
 }
 
 /** The Expenses that are not deleted, logged from `start` up to but not including `end` (ISO times), newest first. */
-export function useExpensesBetween(start: string, end: string): ExpenseLine[] {
-  const { data } = useQuery<ExpenseLine>(
+export function useExpensesBetween(start: string, end: string): Rows<ExpenseLine> {
+  const result = useQuery<ExpenseLine>(
     `SELECT e.id, e.title, e.amount_centavos, e.logged_at, s.name AS logged_by_name
      FROM expenses e LEFT JOIN staff s ON s.id = e.logged_by
      WHERE e.deleted_at IS NULL AND julianday(e.logged_at) >= julianday(?) AND julianday(e.logged_at) < julianday(?)
      ORDER BY julianday(e.logged_at) DESC`,
     [start, end],
   )
-  return data
+  return rowsOf(result)
 }
 
 /** The titles of Expenses logged before, each once (any capitals), most recently used first. */

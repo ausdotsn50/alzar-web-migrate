@@ -277,6 +277,25 @@ describe('Export to Excel file', () => {
     })
   })
 
+  it('stays off from a range change until the new range loads, so a file never holds the old range', async () => {
+    const download = catchDownload()
+    const page = await openReport()
+    await expectCard(page, 'Revenue₱258.00')
+    const button = within(page).getByRole('button', { name: 'Export to Excel file' })
+    await vi.waitFor(() => expect(button).toBeEnabled())
+
+    // Both taps land before the phone's copy can answer for the new range.
+    fireEvent.click(within(page).getByRole('button', { name: 'Today' }))
+    fireEvent.click(button)
+    expect(download.files).toEqual([])
+    expect(button).toBeDisabled()
+
+    await exportFile(page)
+    const sheets = await download.sheets()
+    expect(sheets.Orders.slice(1).map((row) => (row as string[])[0])).toEqual(['2026-12-14 00:00', '2026-12-14 09:00'])
+    expect(sheets.Expenses.slice(1).map((row) => (row as string[])[0])).toEqual(['2026-12-14 12:00'])
+  })
+
   it('offers the share sheet after a save, and says so when it does not open', async () => {
     const download = catchDownload()
     const share = vi.fn().mockRejectedValueOnce(new DOMException('No', 'NotAllowedError')).mockResolvedValueOnce(undefined)

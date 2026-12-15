@@ -14,7 +14,7 @@ Every new or changed screen follows these rules. Every screen also needs the own
 | Section heading | 16 px, bold, all capitals, wide letter spacing | For example "BY PRODUCT" and "ORDERS". Write the words in sentence case and let the style show them in capitals, so screen readers read words |
 | Hour heading | 14 px, semibold, gray, on a thin line | For example "7 PM". The line runs to the right edge and the text lines up with the cards |
 | Body | 16 px, regular or semibold | Names, products, amounts |
-| Secondary | 14 px, regular, gray | Quantity and product, time, who logged the order |
+| Secondary | 14 px, regular, gray | Customer and type, time, who logged an expense |
 | Small | 12 px, semibold | Chips and tab labels only, never text that staff read |
 
 ## Rules
