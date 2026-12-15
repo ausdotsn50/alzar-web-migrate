@@ -247,19 +247,24 @@ project() {
 }
 
 # pooler_url_ok URL REF succeeds when URL is the session pooler connection string of project REF, as the
-# Connect dialog shows it, with [YOUR-PASSWORD] still in it. The transaction pooler (port 6543) cannot dump.
+# Connect dialog shows it, with its password placeholder still in it. Supabase writes the placeholder as
+# [YOUR-DATABASE-PASSWORD] now, and wrote [YOUR-PASSWORD] before. The transaction pooler (port 6543) cannot dump.
 pooler_url_ok() {
-  [[ "$1" == "postgresql://postgres.$2:[YOUR-PASSWORD]@"*".pooler.supabase.com:5432/postgres" ]]
+  local placeholder
+  for placeholder in "[YOUR-DATABASE-PASSWORD]" "[YOUR-PASSWORD]"; do
+    [[ "$1" == "postgresql://postgres.$2:$placeholder@"*".pooler.supabase.com:5432/postgres" ]] && return 0
+  done
+  return 1
 }
 
-# db_url URL PASSWORD prints URL with the password in place of [YOUR-PASSWORD]. The password is
+# db_url URL PASSWORD prints URL with the password in place of the placeholder. The password is
 # percent-encoded, so a character such as @ or / does not break the connection string. Node gets it on
 # stdin. psql later gets the full connection string as an argument, only on this computer.
 db_url() {
   printf '%s' "$2" | node -e '
     let p = "";
     process.stdin.on("data", (d) => (p += d)).on("end", () =>
-      process.stdout.write(process.argv[1].replace("[YOUR-PASSWORD]", () => encodeURIComponent(p))));
+      process.stdout.write(process.argv[1].replace(/\[YOUR-(DATABASE-)?PASSWORD\]/, () => encodeURIComponent(p))));
   ' "$1"
 }
 
@@ -271,12 +276,12 @@ ask_db_url() {
   step "This is $name. If the Connect dialog does not open, click Connect at the top of the page."
   step "Set the method to Session pooler."
   step "Copy the connection string."
-  note "It starts with postgresql://postgres.$ref: and holds [YOUR-PASSWORD]."
+  note "It starts with postgresql://postgres.$ref: and holds [YOUR-DATABASE-PASSWORD]."
   while true; do
     ask POOLER_URL "Paste the connection string of $name:"
     pooler="$POOLER_URL"
     pooler_url_ok "$pooler" "$ref" && break
-    warn "That is not the session pooler connection string of $name. Look for port 5432 and [YOUR-PASSWORD]."
+    warn "That is not the session pooler connection string of $name. Look for port 5432 and [YOUR-DATABASE-PASSWORD]."
   done
   note "Typing the password shows nothing."
   while true; do
