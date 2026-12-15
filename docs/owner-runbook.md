@@ -106,7 +106,7 @@ The old slot keeps old changes, and it can fill the 500 MB disk of Supabase Free
 
 ## When a Backup fails
 
-The Backup job in `alzar-backups` runs every night at about 2:17 AM Philippine time. GitHub sends you an email when it fails. One failed night loses no data, because the next night tries again. Several failed nights in a row mean that no new Backup exists, and Supabase can pause the live project.
+The Backup job in `alzar-wrs-backups` runs every night at about 2:17 AM Philippine time. GitHub sends you an email when it fails. One failed night loses no data, because the next night tries again. Several failed nights in a row mean that no new Backup exists, and Supabase can pause the live project.
 
 1. Open the link in the email. It shows the run of the Backup job.
 2. Find the step with ✗. Read its last lines.
@@ -119,20 +119,20 @@ If you reset the database password of the live project, use letters and digits o
 1. In the Supabase dashboard, open the live project. Click Connect.
 2. Set the method to Session pooler. Copy the connection string.
 3. Put the new password in place of `[YOUR-DATABASE-PASSWORD]`.
-4. In `alzar-backups` on GitHub, open Settings, then Secrets and variables, then Actions.
+4. In `alzar-wrs-backups` on GitHub, open Settings, then Secrets and variables, then Actions.
 5. Edit `SUPABASE_DB_URL`. Paste the connection string. Save it.
 6. Open Actions, then Backup. Click "Run workflow". Make sure that the run ends with success.
 
 ## Rebuild from backup
 
-If the live Supabase project is lost or its data is damaged, use this task. The nightly Backup runs in the private repo `alzar-backups`. Orders that reached Supabase after the last Backup are lost, and staff log them again. Orders that still wait on a phone upload to the new database.
+If the live Supabase project is lost or its data is damaged, use this task. The nightly Backup runs in the private repo `alzar-wrs-backups`. Orders that reached Supabase after the last Backup are lost, and staff log them again. Orders that still wait on a phone upload to the new database.
 
 You need `psql` on your computer, and the database password of the new project.
 
 1. In the Supabase dashboard, pause the test project `alzar-wrs-test`. Supabase Free allows only 2 active projects.
 2. Make a new Supabase project. Use a database password of letters and digits only, so that it fits in the connection string as it is. Keep it in your password manager.
 3. In the new project, open Database, then Extensions, and turn on pg_cron.
-4. In `alzar-backups` on GitHub, open the newest successful run of the Backup job.
+4. In `alzar-wrs-backups` on GitHub, open the newest successful run of the Backup job.
 5. Under Artifacts, download the Backup. Unzip it. It holds three files: `roles.sql`, `schema.sql`, and `data.sql`.
 6. In the new project, click Connect. Set the method to Session pooler. Copy the connection string. Put the database password in place of `[YOUR-DATABASE-PASSWORD]`.
 7. Open a terminal in the folder with the three files, and run this command. Put the connection string between the quotes.
@@ -167,7 +167,7 @@ Then move the app to the new project:
 
 Do this before launch, and then every 3 months. The test project gives its slot to a spare project, so the live app does not change. The spare is a new, empty project, because the load stops on the tables that `alzar-wrs-test` already has.
 
-1. In `alzar-backups` on GitHub, open the Backup job, and click "Run workflow".
+1. In `alzar-wrs-backups` on GitHub, open the Backup job, and click "Run workflow".
 2. Wait until the run ends with success.
 3. In the Supabase dashboard, pause `alzar-wrs-test`. Its data stays.
 4. Make a new Supabase project with the name `alzar-wrs-spare`.
