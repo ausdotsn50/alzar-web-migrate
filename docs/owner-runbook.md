@@ -118,7 +118,7 @@ If you reset the database password of the live project, use letters and digits o
 
 1. In the Supabase dashboard, open the live project. Click Connect.
 2. Set the method to Session pooler. Copy the connection string.
-3. Put the new password in place of `[YOUR-PASSWORD]`.
+3. Put the new password in place of `[YOUR-DATABASE-PASSWORD]`.
 4. In `alzar-backups` on GitHub, open Settings, then Secrets and variables, then Actions.
 5. Edit `SUPABASE_DB_URL`. Paste the connection string. Save it.
 6. Open Actions, then Backup. Click "Run workflow". Make sure that the run ends with success.
@@ -134,7 +134,7 @@ You need `psql` on your computer, and the database password of the new project.
 3. In the new project, open Database, then Extensions, and turn on pg_cron.
 4. In `alzar-backups` on GitHub, open the newest successful run of the Backup job.
 5. Under Artifacts, download the Backup. Unzip it. It holds three files: `roles.sql`, `schema.sql`, and `data.sql`.
-6. In the new project, click Connect. Set the method to Session pooler. Copy the connection string. Put the database password in place of `[YOUR-PASSWORD]`.
+6. In the new project, click Connect. Set the method to Session pooler. Copy the connection string. Put the database password in place of `[YOUR-DATABASE-PASSWORD]`.
 7. Open a terminal in the folder with the three files, and run this command. Put the connection string between the quotes.
 
    ```sh

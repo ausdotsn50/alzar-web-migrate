@@ -43,12 +43,15 @@ jobs:
           version: 3.6.0
 
       # The three parts of Supabase's backup guide. The owner's runbook loads them in this order.
+      # The data comes only from public (the Station's data) and auth (the logins). Alzar keeps no files in
+      # Supabase Storage, and a new project refuses the postgres role a load into storage tables such as
+      # storage.buckets_vectors (ticket #42, first test Rebuild from backup).
       - name: Dump roles, schema, and data
         run: |
           mkdir backup
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup/roles.sql --role-only
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup/schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/data.sql --data-only --use-copy
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/data.sql --data-only --use-copy --schema public,auth
 
       - name: Make sure that the dump holds the Orders
         run: grep -q '^COPY "public"."orders"' backup/data.sql
