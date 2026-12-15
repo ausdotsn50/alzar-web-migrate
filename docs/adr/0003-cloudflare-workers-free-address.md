@@ -18,4 +18,4 @@ The plan was `app.alzar.workers.dev`, but the Cloudflare account was made with t
 - The Supabase address, the Supabase public key, and the PowerSync address live in Cloudflare's build settings, one set for live and one for previews. They are public by design. No password or service key goes into Cloudflare or this repo.
 - The test Supabase project takes the second free Supabase slot. A Rebuild from backup pauses it first, and the quarterly test rebuild uses it as its spare.
 
-Research: [Which free static hosts can serve the PWA, and what does each allow?](https://github.com/ausdotsn50/alzar-web-migrate/issues/12). Decision: [Where is the PWA hosted, and at what web address?](https://github.com/ausdotsn50/alzar-web-migrate/issues/13).
+Research: [Which free static hosts can serve the PWA, and what does each allow?](https://github.com/ausdotsn50/alzar-wrs/issues/12). Decision: [Where is the PWA hosted, and at what web address?](https://github.com/ausdotsn50/alzar-wrs/issues/13).

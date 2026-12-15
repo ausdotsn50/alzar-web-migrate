@@ -346,7 +346,7 @@ if gh repo view "$BACKUP_REPO" >/dev/null 2>&1; then
   note "$BACKUP_REPO exists already. The wizard keeps it."
 elif confirm "Make the private repo $BACKUP_REPO on GitHub?"; then
   gh repo create "$BACKUP_REPO" --private --disable-wiki --disable-issues \
-    --description "Nightly Backups of the Alzar live database. Steps: docs/owner-runbook.md in alzar-web-migrate." >/dev/null
+    --description "Nightly Backups of the Alzar live database. Steps: docs/owner-runbook.md in alzar-wrs." >/dev/null
 else
   stop_here "The Backups need the repo."
 fi
@@ -372,7 +372,7 @@ if [[ -z "$(git -C "$clone" status --porcelain)" ]]; then
   note "$BACKUP_REPO_NAME has this Backup job already."
 else
   git -C "$clone" add "$WORKFLOW_PATH"
-  git -C "$clone" commit -q -m "Nightly Backup of the live database (alzar-web-migrate ticket #42)"
+  git -C "$clone" commit -q -m "Nightly Backup of the live database (alzar-wrs ticket #42)"
   git -C "$clone" push -q origin HEAD:main || stop_here "git did not push to $BACKUP_REPO."
   ok "pushed $WORKFLOW_PATH"
 fi

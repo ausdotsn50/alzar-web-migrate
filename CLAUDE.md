@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues on ausdotsn50/alzar-web-migrate, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on ausdotsn50/alzar-wrs, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
