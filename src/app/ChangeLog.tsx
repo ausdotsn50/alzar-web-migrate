@@ -3,7 +3,7 @@ import { CHANGE_FILTERS, changeText, type ChangeFilter, type ChangeLine } from '
 import { useServer } from '../data/server'
 import { useWaitingChanges } from '../data/station'
 import { clockTime, dayHeading, storedTime } from '../data/when'
-import { Chip } from '../ui/Chip'
+import { Chip, ChipRow } from '../ui/Chip'
 import { EmptyNote, ItemList, WideButton } from '../ui/List'
 import { Notice } from '../ui/Screen'
 
@@ -78,7 +78,7 @@ export function ChangeLog({ online }: { online: boolean }) {
           {waiting === 1 ? '1 change on this phone is still syncing. It shows here after it syncs.' : `${waiting} changes on this phone are still syncing. They show here after they sync.`}
         </p>
       )}
-      <div role="group" aria-label="Show changes to" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+      <ChipRow label="Show changes to">
         {CHANGE_FILTERS.map((f) => (
           <Chip
             key={f.kind}
@@ -92,7 +92,7 @@ export function ChangeLog({ online }: { online: boolean }) {
             {f.label}
           </Chip>
         ))}
-      </div>
+      </ChipRow>
 
       {loaded.status === 'failed' && (
         <div className="flex flex-col gap-2">
