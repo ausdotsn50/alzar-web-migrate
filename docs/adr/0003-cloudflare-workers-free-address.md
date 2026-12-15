@@ -1,10 +1,12 @@
 # Host the PWA on Cloudflare Workers at a free workers.dev address
 
-The PWA is a folder of static files served by Cloudflare Workers with static assets, at `app.ausdotsn50.workers.dev`. Cloudflare allows commercial use on its free plan, serves static files with no traffic limit, and sends cache headers that suit a service worker. Each push to `main` builds and goes live through Workers Builds. Other branches build at preview links that use a separate test Supabase project and test PowerSync instance.
+The PWA is a folder of static files served by Cloudflare Workers with static assets, at `alzar-wrs.ausdotsn50.workers.dev`. Cloudflare allows commercial use on its free plan, serves static files with no traffic limit, and sends cache headers that suit a service worker. Each push to `main` builds and goes live through Workers Builds. Other branches build at preview links that use a separate test Supabase project and test PowerSync instance.
 
 The address is the app's identity on each phone: the installed app, its service worker, and its unsynced changes belong to it. A new address means every phone signs out, installs the app again, and signs in. So the address was chosen once, before any phone installs the app.
 
-The plan was `app.alzar.workers.dev`, but the Cloudflare account was made with the name `ausdotsn50` (ticket #20). The address follows the account name, so it is `app.ausdotsn50.workers.dev`.
+The plan was `app.alzar.workers.dev`, but the Cloudflare account was made with the name `ausdotsn50` (ticket #20). The address follows the account name, so the app went live at `app.ausdotsn50.workers.dev`.
+
+On 2026-12-15, the owner renamed the project to Alzar-WRS and the Worker to `alzar-wrs`. The address is now `alzar-wrs.ausdotsn50.workers.dev`. The old address stopped at once. A phone that installed the app from it must sync, sign out, and install from the new address.
 
 ## Considered Options
 

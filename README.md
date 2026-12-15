@@ -1,6 +1,6 @@
-# Alzar
+# Alzar-WRS
 
-Alzar is an offline web app (a PWA) that the Station's staff use to log orders. The plan is in the spec, issue #19. Terms follow `GLOSSARY.md`, and every screen follows `docs/design-principles.md`.
+Alzar-WRS is an offline web app (a PWA) that the Station's staff use to log orders. On the phones, its name is Alzar. The plan is in the spec, issue #19. Terms follow `GLOSSARY.md`, and every screen follows `docs/design-principles.md`.
 
 ## Parts
 
@@ -35,7 +35,7 @@ Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-run
 
 ## Deploy
 
-Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `app`, the same as in `wrangler.jsonc`. In the Worker's build configuration, use these values:
+Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker's name in the dashboard must be `alzar-wrs`, the same as in `wrangler.jsonc`. In the Worker's build configuration, use these values:
 
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
@@ -44,7 +44,7 @@ Cloudflare Workers Builds builds every push of this repo (ADR 0003). The Worker'
 
 If a build variable is empty, `npm run build` stops and names it. The build then fails in Cloudflare and on GitHub, so you do not get a blank page.
 
-A push to `main` goes live at `app.ausdotsn50.workers.dev`. Each other branch gets its own preview link.
+A push to `main` goes live at `alzar-wrs.ausdotsn50.workers.dev`. Each other branch gets its own preview link.
 
 ## Database and sync changes
 
