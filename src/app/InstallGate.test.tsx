@@ -15,7 +15,7 @@ const ANDROID_SAMSUNG = 'Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-A145F) Apple
 const ANDROID_TABLET_DESKTOP_SITE = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
-const tab = (userAgent: string, touchPoints = 5): Browser => ({ installed: false, userAgent, touchPoints, address: 'app.alzar.workers.dev', skip: false })
+const tab = (userAgent: string, touchPoints = 5): Browser => ({ installed: false, userAgent, touchPoints, address: 'alzar-wrs.ausdotsn50.workers.dev', skip: false })
 
 /** The steps as a screen reader reads them: the circled numbers are hidden from it, and the list numbers them. */
 const steps = () => screen.getAllByRole('listitem').map((li) => li.querySelector(':scope > :not([aria-hidden])')?.textContent)
@@ -64,14 +64,14 @@ describe('Install Alzar', () => {
   it('says to open the link in Safari inside Messenger on an iPhone, or in another iPhone browser', () => {
     open(tab(IPHONE_MESSENGER))
     expect(screen.getByRole('heading', { name: 'Open this link in Safari' })).toBeInTheDocument()
-    expect(screen.getByText('app.alzar.workers.dev')).toBeInTheDocument()
+    expect(screen.getByText('alzar-wrs.ausdotsn50.workers.dev')).toBeInTheDocument()
     expect(screen.queryByText('Tap Install.')).toBeNull()
   })
 
   it('says to open the link in Chrome inside Facebook on Android', () => {
     open(tab(ANDROID_FACEBOOK))
     expect(screen.getByRole('heading', { name: 'Open this link in Chrome' })).toBeInTheDocument()
-    expect(screen.getByText('app.alzar.workers.dev')).toBeInTheDocument()
+    expect(screen.getByText('alzar-wrs.ausdotsn50.workers.dev')).toBeInTheDocument()
   })
 
   it('sends Samsung Internet to Chrome', () => {

@@ -10,7 +10,7 @@ export type Browser = {
   userAgent: string
   /** An iPad says it is a Mac, and an Android tablet can say it is a Linux computer. Touch points tell them apart. */
   touchPoints: number
-  /** The address to type, for example "app.alzar.workers.dev". */
+  /** The address to type, for example "alzar-wrs.ausdotsn50.workers.dev". */
   address: string
   /** Local development goes past the screen. The live build never does. */
   skip: boolean

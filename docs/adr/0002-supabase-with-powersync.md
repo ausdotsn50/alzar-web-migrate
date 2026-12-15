@@ -19,4 +19,4 @@ The cost is two free services that each stop after about 7 days without use. A s
 - Supabase Free's ban does not sign out a phone that is already signed in. To disable a login, the owner bans it and runs a saved query that removes its sessions. Sign-in tokens last 1 hour.
 - After PowerSync is redeployed, its old replication slot (its connection to Postgres) stays in Supabase and grows the write log until someone removes it.
 
-Research: [Which free-tier backends give a shared database with offline sync for a web app?](https://github.com/ausdotsn50/alzar-web-migrate/issues/3). Decision: [Choose the backend and sync approach](https://github.com/ausdotsn50/alzar-web-migrate/issues/8).
+Research: [Which free-tier backends give a shared database with offline sync for a web app?](https://github.com/ausdotsn50/alzar-wrs/issues/3). Decision: [Choose the backend and sync approach](https://github.com/ausdotsn50/alzar-wrs/issues/8).

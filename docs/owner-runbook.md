@@ -4,7 +4,7 @@ This runbook holds every task that only the owner does. Each task is a list of n
 
 No password or key goes into this file or into the repo. Keep them in your password manager.
 
-The live app is at `app.ausdotsn50.workers.dev`. The live Supabase project and the live PowerSync instance hold the real data. The test project `alzar-test` and the test PowerSync instance serve the preview links.
+The live app is at `alzar-wrs.ausdotsn50.workers.dev`. The live Supabase project and the live PowerSync instance hold the real data. The test project `alzar-wrs-test` and the test PowerSync instance serve the preview links.
 
 ## Make a login and set up a phone
 
@@ -19,7 +19,7 @@ Do the dashboard part before you visit the phone.
 
 On an iPhone, in Safari:
 
-1. Type `app.ausdotsn50.workers.dev` and open it. The "Install Alzar" screen shows.
+1. Type `alzar-wrs.ausdotsn50.workers.dev` and open it. The "Install Alzar" screen shows.
 2. Tap the Share button, then "Add to Home Screen".
 3. If you see "Open as Web App", make sure that it is on.
 4. Tap Add.
@@ -27,7 +27,7 @@ On an iPhone, in Safari:
 
 On an Android phone, in Chrome:
 
-1. Type `app.ausdotsn50.workers.dev` and open it.
+1. Type `alzar-wrs.ausdotsn50.workers.dev` and open it.
 2. Tap the menu (three dots), then "Add to Home screen" or "Install app".
 3. Tap Install.
 4. Open Alzar from the new icon.
@@ -129,7 +129,7 @@ If the live Supabase project is lost or its data is damaged, use this task. The 
 
 You need `psql` on your computer, and the database password of the new project.
 
-1. In the Supabase dashboard, pause the test project `alzar-test`. Supabase Free allows only 2 active projects.
+1. In the Supabase dashboard, pause the test project `alzar-wrs-test`. Supabase Free allows only 2 active projects.
 2. Make a new Supabase project. Use a database password of letters and digits only, so that it fits in the connection string as it is. Keep it in your password manager.
 3. In the new project, open Database, then Extensions, and turn on pg_cron.
 4. In `alzar-backups` on GitHub, open the newest successful run of the Backup job.
@@ -156,7 +156,7 @@ Then move the app to the new project:
 2. Change the connection to the new project, with `powersync_role` and its new password. The PowerSync address stays the same.
 3. Open Client Auth. Make sure that Use Supabase Auth is on, then click Save and Deploy. PowerSync then reads the signing key of the new project. Without it, every phone shows Offline.
 4. In the Supabase dashboard, pause the old project. Its data stays, so you can look at it later. Phones on the old version cannot upload into the damaged database. Their changes wait on the phone.
-5. In the Cloudflare dashboard, open the Worker `app`, then Settings, then Builds, then Variables and secrets.
+5. In the Cloudflare dashboard, open the Worker `alzar-wrs`, then Settings, then Builds, then Variables and secrets.
 6. On the Production tab, put in the address and the public key of the new project.
 7. Build `main` again. To do this, open Deployments in Cloudflare and retry the latest build. Or push a new commit to `main`.
 8. When the build ends, open a terminal in the repo folder and run `npm run backend:check`. Make sure that every line starts with ✓. A line with ✗ says what to fix.
@@ -165,14 +165,14 @@ Then move the app to the new project:
 
 ## Test a Rebuild from backup
 
-Do this before launch, and then every 3 months. The test project gives its slot to a spare project, so the live app does not change. The spare is a new, empty project, because the load stops on the tables that `alzar-test` already has.
+Do this before launch, and then every 3 months. The test project gives its slot to a spare project, so the live app does not change. The spare is a new, empty project, because the load stops on the tables that `alzar-wrs-test` already has.
 
 1. In `alzar-backups` on GitHub, open the Backup job, and click "Run workflow".
 2. Wait until the run ends with success.
-3. In the Supabase dashboard, pause `alzar-test`. Its data stays.
-4. Make a new Supabase project with the name `alzar-spare`.
-5. In `alzar-spare`, do steps 3 to 7 of "Rebuild from backup".
-6. Run this query in the SQL editor of `alzar-spare`, and then in the SQL editor of the live project:
+3. In the Supabase dashboard, pause `alzar-wrs-test`. Its data stays.
+4. Make a new Supabase project with the name `alzar-wrs-spare`.
+5. In `alzar-wrs-spare`, do steps 3 to 7 of "Rebuild from backup".
+6. Run this query in the SQL editor of `alzar-wrs-spare`, and then in the SQL editor of the live project:
 
    ```sql
    select (select count(*) from public.orders) as orders, (select count(*) from public.customers) as customers,
@@ -180,12 +180,12 @@ Do this before launch, and then every 3 months. The test project gives its slot 
    ```
 
 7. Make sure that the two results are the same. Orders logged after the Backup make the live count larger.
-8. Delete `alzar-spare`. It holds a copy of the live data.
-9. Open `alzar-test`, and click "Restore project". Wait until it is active.
+8. Delete `alzar-wrs-spare`. It holds a copy of the live data.
+9. Open `alzar-wrs-test`, and click "Restore project". Wait until it is active.
 
 ## Move to a new address
 
-No move is planned. If a change of address is forced, do this task. For example, Cloudflare can end its free service. The installed app and its waiting changes belong to the old address. They do not follow by themselves.
+No move is planned. If a change of address is forced, do this task. For example, Cloudflare can end its free service. The installed app and its waiting changes belong to the old address. They do not follow by themselves. Never rename the Worker in the Cloudflare dashboard to move, because the old address then stops at once and cannot show the notice.
 
 1. Put the app live at the new address.
 2. Make sure that the app works on one phone at the new address.
@@ -198,7 +198,7 @@ No move is planned. If a change of address is forced, do this task. For example,
 
 The test project and the test PowerSync instance stop after a week without use.
 
-1. In the Supabase dashboard, open `alzar-test`. If it is paused, click "Restore project".
+1. In the Supabase dashboard, open `alzar-wrs-test`. If it is paused, click "Restore project".
 2. Wait until the project is active.
 3. In the PowerSync dashboard, open the test instance. If it is stopped, deploy it again.
 4. Wait until the instance is running.

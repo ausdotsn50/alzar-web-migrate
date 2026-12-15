@@ -1,8 +1,8 @@
 {
   // Cloudflare Workers with static assets serves the build (ADR 0003).
-  // The Worker named "app" on the account "ausdotsn50" answers at app.ausdotsn50.workers.dev.
+  // The Worker named "alzar-wrs" on the account "ausdotsn50" answers at alzar-wrs.ausdotsn50.workers.dev.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "app",
+  "name": "alzar-wrs",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",

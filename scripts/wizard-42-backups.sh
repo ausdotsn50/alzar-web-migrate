@@ -208,7 +208,7 @@ BACKUP_REPO_NAME="alzar-backups"
 SECRET_NAME="SUPABASE_DB_URL"
 WORKFLOW_SOURCE="backups/backup.yml"
 WORKFLOW_PATH=".github/workflows/backup.yml"
-SPARE_NAME="alzar-spare"
+SPARE_NAME="alzar-wrs-spare"
 SUPABASE_DASH="https://supabase.com/dashboard/project"
 COUNTS_SQL="select (select count(*) from public.orders), (select count(*) from public.customers),
   (select count(*) from public.products), (select count(*) from auth.users)"
@@ -346,7 +346,7 @@ if gh repo view "$BACKUP_REPO" >/dev/null 2>&1; then
   note "$BACKUP_REPO exists already. The wizard keeps it."
 elif confirm "Make the private repo $BACKUP_REPO on GitHub?"; then
   gh repo create "$BACKUP_REPO" --private --disable-wiki --disable-issues \
-    --description "Nightly Backups of the Alzar live database. Steps: docs/owner-runbook.md in alzar-web-migrate." >/dev/null
+    --description "Nightly Backups of the Alzar live database. Steps: docs/owner-runbook.md in alzar-wrs." >/dev/null
 else
   stop_here "The Backups need the repo."
 fi
@@ -372,7 +372,7 @@ if [[ -z "$(git -C "$clone" status --porcelain)" ]]; then
   note "$BACKUP_REPO_NAME has this Backup job already."
 else
   git -C "$clone" add "$WORKFLOW_PATH"
-  git -C "$clone" commit -q -m "Nightly Backup of the live database (alzar-web-migrate ticket #42)"
+  git -C "$clone" commit -q -m "Nightly Backup of the live database (alzar-wrs ticket #42)"
   git -C "$clone" push -q origin HEAD:main || stop_here "git did not push to $BACKUP_REPO."
   ok "pushed $WORKFLOW_PATH"
 fi
@@ -393,7 +393,7 @@ stage "Supabase: the live connection string, in the repo's secrets"
 say "The job reaches the live database through the session pooler, because GitHub's computers"
 say "cannot use the direct connection. The connection string holds the database password."
 say "The wizard puts it only in the secrets of $BACKUP_REPO_NAME, and nowhere else."
-ask_db_url LIVE_DB_URL "alzar-live" "$LIVE_REF"
+ask_db_url LIVE_DB_URL "alzar-wrs-live" "$LIVE_REF"
 printf '%s' "$LIVE_DB_URL" | gh secret set "$SECRET_NAME" --repo "$BACKUP_REPO" \
   || stop_here "gh did not set the secret $SECRET_NAME."
 WRITTEN_SECRET+=("$SECRET_NAME in $BACKUP_REPO_NAME")
@@ -461,11 +461,11 @@ fi
 # ── 6 ──────────────────────────────────────────────────────────────────────
 stage "Supabase: a spare project for the test Rebuild from backup"
 say "Now the first test Rebuild from backup, as in docs/owner-runbook.md, \"Test a Rebuild from backup\"."
-say "Supabase Free allows 2 active projects, so alzar-test gives its slot to $SPARE_NAME. Its data stays."
+say "Supabase Free allows 2 active projects, so alzar-wrs-test gives its slot to $SPARE_NAME. Its data stays."
 open_url "$SUPABASE_DASH/$TEST_REF/settings/general"
-step "This is alzar-test. Click \"Pause project\"."
+step "This is alzar-wrs-test. Click \"Pause project\"."
 step "Confirm the pause."
-pause "Press Enter after alzar-test starts to pause."
+pause "Press Enter after alzar-wrs-test starts to pause."
 open_url "https://supabase.com/dashboard/new"
 step "Make a new project with the name $SPARE_NAME, in Southeast Asia (Singapore)."
 step "Make up a database password. You need it in the next stage. The wizard deletes $SPARE_NAME at the end."
@@ -486,8 +486,8 @@ if [[ "$spare_status" == "ACTIVE_HEALTHY" ]]; then ok "$SPARE_NAME ($SPARE_REF) 
 else continue_or_stop "$SPARE_NAME is $spare_status, not active yet."; fi
 if [[ "$spare_region" == "ap-southeast-1" ]]; then ok "$SPARE_NAME is in ap-southeast-1 (Singapore)"
 else warn "$SPARE_NAME is in $spare_region, not Singapore. The test still works, because the wizard deletes it."; fi
-if [[ "$test_status" != "ACTIVE_HEALTHY" ]]; then ok "alzar-test is $test_status"
-else continue_or_stop "alzar-test is still active. Pause it, or Supabase can refuse a third active project."; fi
+if [[ "$test_status" != "ACTIVE_HEALTHY" ]]; then ok "alzar-wrs-test is $test_status"
+else continue_or_stop "alzar-wrs-test is still active. Pause it, or Supabase can refuse a third active project."; fi
 say "The wizard needs the connection string of $SPARE_NAME to read pg_cron, and for the load."
 ask_db_url SPARE_DB_URL "$SPARE_NAME" "$SPARE_REF"
 cron=$(psql "$SPARE_DB_URL" --no-psqlrc -Atc "select count(*) from pg_extension where extname = 'pg_cron'")
@@ -512,7 +512,7 @@ say "Counting in both projects..."
 spare_counts=$(counts "$SPARE_DB_URL")
 live_counts=$(counts "$LIVE_DB_URL")
 show_counts "$SPARE_NAME" "$spare_counts"
-show_counts "alzar-live" "$live_counts"
+show_counts "alzar-wrs-live" "$live_counts"
 if [[ "$spare_counts" == "$live_counts" ]]; then
   ok "the counts are the same"
 elif confirm "The counts differ. Did staff log or change data after the Backup started?"; then
@@ -523,7 +523,7 @@ fi
 pause
 
 # ── 8 ──────────────────────────────────────────────────────────────────────
-stage "Supabase: delete $SPARE_NAME, and wake alzar-test"
+stage "Supabase: delete $SPARE_NAME, and wake alzar-wrs-test"
 rm -rf "$WORK/backup"
 ok "deleted the downloaded Backup from this computer"
 say "$SPARE_NAME holds a copy of the live data, so it goes now."
@@ -534,9 +534,9 @@ else
   warn "$SPARE_NAME stays. Delete it soon, because it holds a copy of the live data."
 fi
 open_url "$SUPABASE_DASH/$TEST_REF"
-step "This is alzar-test. Click \"Restore project\". It takes a few minutes."
+step "This is alzar-wrs-test. Click \"Restore project\". It takes a few minutes."
 pause "Press Enter after you clicked Restore project."
-say "Reading your Supabase projects. This waits up to 10 minutes for alzar-test..."
+say "Reading your Supabase projects. This waits up to 10 minutes for alzar-wrs-test..."
 spare_status=""; test_status=""
 for _ in $(seq 60); do
   read -r _ spare_status _ <<<"$(project "$SPARE_REF")"
@@ -546,8 +546,8 @@ for _ in $(seq 60); do
 done
 if [[ -z "$spare_status" || "$spare_status" == "REMOVED" ]]; then ok "$SPARE_NAME is gone"
 else warn "$SPARE_NAME is $spare_status. Make sure that it goes, in the Supabase dashboard."; fi
-if [[ "$test_status" == "ACTIVE_HEALTHY" ]]; then ok "alzar-test is active"
-else warn "alzar-test is $test_status. Make sure that it becomes active, in the Supabase dashboard."; fi
+if [[ "$test_status" == "ACTIVE_HEALTHY" ]]; then ok "alzar-wrs-test is active"
+else warn "alzar-wrs-test is $test_status. Make sure that it becomes active, in the Supabase dashboard."; fi
 LIVE_DB_URL=""; SPARE_DB_URL=""
 pause
 

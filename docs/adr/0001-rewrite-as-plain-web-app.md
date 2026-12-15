@@ -8,4 +8,4 @@ The old Alzar app is an Expo app, and Expo can export it to the web. We rewrite 
 - Svelte or Vue. Smaller first load, but a new framework to learn, and the sync SDKs support them less well than React.
 - Next.js. Adds server rendering that an offline app does not use.
 
-Research: [Can the Expo app export as an installable offline PWA, or is a rewrite better?](https://github.com/ausdotsn50/alzar-web-migrate/issues/2). Decision: [Choose the frontend approach: Expo web export or rewrite](https://github.com/ausdotsn50/alzar-web-migrate/issues/7).
+Research: [Can the Expo app export as an installable offline PWA, or is a rewrite better?](https://github.com/ausdotsn50/alzar-wrs/issues/2). Decision: [Choose the frontend approach: Expo web export or rewrite](https://github.com/ausdotsn50/alzar-wrs/issues/7).

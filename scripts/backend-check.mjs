@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
-const LIVE_APP = 'https://app.ausdotsn50.workers.dev'
+const LIVE_APP = 'https://alzar-wrs.ausdotsn50.workers.dev'
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
