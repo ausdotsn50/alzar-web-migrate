@@ -1,6 +1,7 @@
 // Today's sales, worked out from the phone's copy, so they show offline and change at once after a Delete.
 import { useQuery } from '@powersync/react'
 import { useEffect, useState } from 'react'
+import { rowsOf, type Rows } from './rows'
 import type { OrderType } from './station'
 import { businessDay, businessDayRange } from './when'
 
@@ -27,12 +28,12 @@ export type OrderLine = {
  */
 export function useOrdersOfDay(day: string): OrderLine[] {
   const { start, end } = businessDayRange(day)
-  return useOrdersBetween(start, end)
+  return useOrdersBetween(start, end).rows
 }
 
 /** The Orders that count, logged from `start` up to but not including `end` (ISO times), newest first. */
-export function useOrdersBetween(start: string, end: string): OrderLine[] {
-  const { data } = useQuery<OrderLine>(
+export function useOrdersBetween(start: string, end: string): Rows<OrderLine> {
+  const result = useQuery<OrderLine>(
     `SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
             o.product_id, p.name AS product_name, c.name AS customer_name, c.address AS customer_address, s.name AS logged_by_name
      FROM orders o
@@ -45,7 +46,7 @@ export function useOrdersBetween(start: string, end: string): OrderLine[] {
      ORDER BY julianday(o.logged_at) DESC`,
     [start, end],
   )
-  return data
+  return rowsOf(result)
 }
 
 /** The kinds of item whose Delete takes its Orders with it. */
