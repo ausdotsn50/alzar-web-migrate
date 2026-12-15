@@ -1,0 +1,65 @@
+# The nightly Backup of the live database (ticket #11, ticket #42).
+# This file is only the source. scripts/wizard-42-backups.sh copies it to .github/workflows/backup.yml in the
+# private repo alzar-backups. GitHub runs workflows only from the root .github/workflows, so it never runs in this repo.
+# The secret SUPABASE_DB_URL is the session pooler connection string of the live project, with the database
+# password in it. The direct address needs IPv6, and GitHub's runners do not have it.
+name: Backup
+
+on:
+  schedule:
+    # 18:17 UTC is 2:17 AM Philippine time (UTC+8 all year). GitHub can start a scheduled job some minutes late.
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up the live database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Stop if the secret is empty
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::The secret SUPABASE_DB_URL is empty. Set it in Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+
+      # One small real query, so that Supabase Free does not pause the project. Supabase does not say that a dump
+      # counts as activity. It runs first, so that a failed dump does not also stop the ping.
+      - name: Keep Supabase awake
+        run: psql "$SUPABASE_DB_URL" --no-psqlrc --tuples-only --command 'select count(*) from public.orders'
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+
+      # The three parts of Supabase's backup guide. The owner's runbook loads them in this order.
+      - name: Dump roles, schema, and data
+        run: |
+          mkdir backup
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/data.sql --data-only --use-copy
+
+      - name: Make sure that the dump holds the Orders
+        run: grep -q '^COPY "public"."orders"' backup/data.sql
+
+      - name: Name the Backup by its Philippine date and time
+        id: name
+        run: echo "name=backup-$(TZ=Asia/Manila date +%Y-%m-%d-%H%M)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: backup/
+          retention-days: 30
+          if-no-files-found: error
