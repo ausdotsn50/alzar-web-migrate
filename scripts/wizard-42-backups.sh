@@ -279,9 +279,13 @@ ask_db_url() {
   note "It starts with postgresql://postgres.$ref: and holds [YOUR-DATABASE-PASSWORD]."
   while true; do
     ask POOLER_URL "Paste the connection string of $name:"
-    pooler="$POOLER_URL"
+    # A copy from the browser can bring spaces, a line break, or an invisible character. A connection
+    # string holds only visible ASCII characters, so the wizard keeps only those.
+    pooler=$(printf '%s' "$POOLER_URL" | LC_ALL=C tr -cd '[:graph:]')
     pooler_url_ok "$pooler" "$ref" && break
     warn "That is not the session pooler connection string of $name. Look for port 5432 and [YOUR-DATABASE-PASSWORD]."
+    note "The wizard read this, with hidden characters shown as ^ or M- codes:"
+    printf '  %s\n' "$(printf '%s' "$POOLER_URL" | LC_ALL=C cat -v)"
   done
   note "Typing the password shows nothing."
   while true; do
