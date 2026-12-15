@@ -25,8 +25,10 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const { from, to } = rangeOf(key, today, custom)
   const range = { from, to }
   const { start, end } = daysRange(from, to)
-  const orders = useOrdersBetween(start, end)
-  const expenses = useExpensesBetween(start, end)
+  const { rows: orders, ready: ordersReady } = useOrdersBetween(start, end)
+  const { rows: expenses, ready: expensesReady } = useExpensesBetween(start, end)
+  // Until both load, they can still hold the old range, so Export waits for them.
+  const ready = ordersReady && expensesReady
   const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])
   const chips = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -52,7 +54,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
     setProblem(null)
   }, [from, to])
   const exportReport = () => {
-    if (!exporter || exporter === 'failed') return
+    if (!exporter || exporter === 'failed' || !ready) return
     try {
       const file = exporter.workbookFile(exporter.exportWorkbook(report, orders, expenses), exporter.exportFileName(range))
       downloadFile(file)
@@ -173,7 +175,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
           <button
             type="button"
             onClick={exportReport}
-            disabled={!exporter || exporter === 'failed'}
+            disabled={!exporter || exporter === 'failed' || !ready}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-bold text-white active:bg-brand-dark disabled:bg-slate-200 disabled:text-slate-600"
           >
             <Icon name="download" className="h-5 w-5" />
