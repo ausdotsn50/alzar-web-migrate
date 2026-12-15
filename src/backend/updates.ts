@@ -43,9 +43,19 @@ export function useServiceWorkerUpdate(): Update {
           await reg.update().catch(() => {})
           worker = reg.waiting ?? (await installedWithin(reg.installing, INSTALL_WAIT_MS))
         }
+        // On the first open after an install, no service worker controls the page. A new version then takes over without
+        // waiting, and this page gets no controllerchange. Only a page reload shows that version.
+        const tookOver = reg?.active != null && reg.active !== navigator.serviceWorker.controller
+        if (!worker && tookOver) return location.reload()
         if (!worker) throw new Error('No new version yet.')
         // The page reloads when the new version takes over. A late takeover after a failed try is not waited for.
         navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+        if (!navigator.serviceWorker.controller) {
+          const next = worker
+          const onActive = () => next.state === 'activated' && location.reload()
+          next.addEventListener('statechange', onActive)
+          onActive()
+        }
         worker.postMessage({ type: 'SKIP_WAITING' })
       },
     }),
