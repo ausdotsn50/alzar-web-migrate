@@ -104,10 +104,10 @@ describe('Today tab: Sales', () => {
     const sevenPm = within(within(orders).getByRole('list', { name: '7 PM' })).getAllByRole('listitem')
     expect(sevenPm).toHaveLength(2)
     expect(within(sevenPm[1]).getByText('3 × Round gallon refill')).toBeInTheDocument()
-    expect(within(sevenPm[1]).getByText('Ana Reyes | Delivery | by Ben')).toBeInTheDocument()
+    expect(within(sevenPm[1]).getByText('Ana Reyes | Delivery')).toBeInTheDocument()
     expect(within(sevenPm[1]).getByText('₱99.00')).toBeInTheDocument()
     expect(within(sevenPm[1]).getByText('7:18 PM')).toBeInTheDocument()
-    expect(within(sevenPm[0]).getByText('Walk-in | by Mara')).toBeInTheDocument()
+    expect(within(sevenPm[0]).getByText('Walk-in')).toBeInTheDocument()
   })
 
   it('filters the Orders by Walk-in and Delivery', async () => {
@@ -133,7 +133,7 @@ describe('Today tab: Sales', () => {
 
     const orders = await screen.findByRole('region', { name: 'Orders' })
     expect(within(orders).getByText('3 × Round gallon')).toBeInTheDocument()
-    expect(within(orders).getByText('Ana R. Reyes | Delivery | by Ben')).toBeInTheDocument()
+    expect(within(orders).getByText('Ana R. Reyes | Delivery')).toBeInTheDocument()
   })
 
   it('says so when no Order is logged yet today', async () => {

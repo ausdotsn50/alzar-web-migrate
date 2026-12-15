@@ -5,7 +5,7 @@ import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, sales
 import { useOrdersBetween, useToday } from '../data/sales'
 import { canShareFile, downloadFile, shareFile } from '../backend/saveFile'
 import { daysRange } from '../data/when'
-import { Chip } from '../ui/Chip'
+import { Chip, ChipRow } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { fieldClass } from '../ui/Form'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
@@ -77,13 +77,13 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
     <Page title="Sales report" subtitle={rangeText(range)} onBack={onBack}>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-3">
-          <div ref={chips} role="group" aria-label="Range" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+          <ChipRow rowRef={chips} label="Range">
             {RANGES.map((r) => (
               <Chip key={r.key} pressed={key === r.key} onClick={() => setKey(r.key)}>
                 {r.label}
               </Chip>
             ))}
-          </div>
+          </ChipRow>
           {key === 'custom' && (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-2 gap-2">

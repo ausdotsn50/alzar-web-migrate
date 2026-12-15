@@ -7,7 +7,7 @@ export function MenuGroup({ title, children }: { title: string; children: ReactN
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <SectionHeading>{title}</SectionHeading>
-      <ul className="divide-y divide-slate-200 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">{children}</ul>
+      <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-200">{children}</ul>
     </section>
   )
 }
@@ -19,7 +19,8 @@ export function MenuGroup({ title, children }: { title: string; children: ReactN
 export function MenuRow({ icon, name, detail, onClick }: { icon: IconName; name: string; detail?: string; onClick: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className="flex w-full items-center gap-4 py-3 text-left active:bg-brand-soft">
+      {/* The button reaches across the group's 16 px side padding. The press is gray, so the blue icon tile stays in view. */}
+      <button type="button" onClick={onClick} className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-4 px-4 py-3 text-left active:bg-slate-100">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
           <Icon name={icon} className="h-5 w-5" />
         </span>
