@@ -199,12 +199,12 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 
-# Owner steps for ticket #42: nightly Backups in the private repo alzar-backups, then the first test
+# Owner steps for ticket #42: nightly Backups in the private repo alzar-wrs-backups, then the first test
 # Rebuild from backup (docs/owner-runbook.md). Run it from anywhere: it moves to the repo root and reads
 # the project refs from .env.local. It writes nothing to .env.local. The live database password goes only
-# into the secrets of alzar-backups.
+# into the secrets of alzar-wrs-backups.
 
-BACKUP_REPO_NAME="alzar-backups"
+BACKUP_REPO_NAME="alzar-wrs-backups"
 SECRET_NAME="SUPABASE_DB_URL"
 WORKFLOW_SOURCE="backups/backup.yml"
 WORKFLOW_PATH=".github/workflows/backup.yml"
