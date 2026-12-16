@@ -117,39 +117,3 @@ export function useToday(): string {
   }, [])
   return day
 }
-
-/** The entries of one type of sale: how many, their units, and their total. */
-export type TypeTotal = { count: number; units: number; centavos: number }
-
-export type SalesSummary = {
-  revenueCentavos: number
-  orderCount: number
-  units: number
-  walkIn: TypeTotal
-  delivery: TypeTotal
-  /** Units sold and total for each Product that sold, most units first. */
-  byProduct: { productId: string; name: string; units: number; centavos: number }[]
-}
-
-/** Revenue, counts, the split by type, and By product, for the Orders given. An Utang order counts as a sale too. */
-export function summarize(orders: OrderLine[]): SalesSummary {
-  const byType = (type: OrderType): TypeTotal => {
-    const list = orders.filter((o) => o.type === type)
-    return { count: list.length, units: list.reduce((sum, o) => sum + o.quantity, 0), centavos: list.reduce((sum, o) => sum + o.total_centavos, 0) }
-  }
-  const products = new Map<string, SalesSummary['byProduct'][number]>()
-  for (const o of orders) {
-    const row = products.get(o.product_id) ?? { productId: o.product_id, name: o.product_name, units: 0, centavos: 0 }
-    row.units += o.quantity
-    row.centavos += o.total_centavos
-    products.set(o.product_id, row)
-  }
-  return {
-    revenueCentavos: orders.reduce((sum, o) => sum + o.total_centavos, 0),
-    orderCount: orders.length,
-    units: orders.reduce((sum, o) => sum + o.quantity, 0),
-    walkIn: byType('walk-in'),
-    delivery: byType('delivery'),
-    byProduct: [...products.values()].sort((a, b) => b.units - a.units || a.name.localeCompare(b.name)),
-  }
-}

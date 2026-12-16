@@ -2,10 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useDeliveryCountsOfDays } from '../data/deliveries'
 import { useExpensesOfDays } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
-import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
+import { dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
 import { useOrdersBetween, useToday } from '../data/sales'
 import { canShareFile, downloadFile, shareFile } from '../backend/saveFile'
-import { daysRange } from '../data/when'
+import { addDays, daysRange } from '../data/when'
 import { Chip, ChipRow } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { fieldClass } from '../ui/Form'
@@ -118,7 +118,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
             </section>
             <div className="grid grid-cols-2 gap-2">
               <TypeTile type="walk-in" total={report.walkIn} />
-              <TypeTile type="delivery" total={report.delivery} />
+              <TypeTile type="delivery" total={report.delivered} />
             </div>
           </div>
         </div>

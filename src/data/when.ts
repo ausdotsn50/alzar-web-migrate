@@ -87,6 +87,11 @@ export function dayHeading(at: Date, now: Date = new Date()): string {
   return text.replace(/^on /, '')
 }
 
+/** The Business day `n` days after `day` (before, for a negative n). */
+export function addDays(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
+}
+
 /** The first moment of the first day and the first moment after the last day, as ISO times. */
 export function daysRange(from: string, to: string): { start: string; end: string } {
   return { start: businessDayRange(from).start, end: businessDayRange(to).end }
