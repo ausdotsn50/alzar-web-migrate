@@ -347,7 +347,8 @@ describe('Walk-in utang', () => {
     const customerId = await newCustomer(mara)
     const paid = { ...walkInOrder(await newProduct(mara)), customer_id: customerId }
     const utang = { ...paid, id: randomUUID(), is_utang: true }
-    await mara.client.from('orders').insert([paid, utang])
+    // One upload at a time, as a phone sends them. A bulk insert would fill the missing mark of `paid` with null.
+    for (const order of [paid, utang]) expect((await mara.client.from('orders').insert(order)).error).toBeNull()
 
     expect((await mara.client.from('orders').update({ is_utang: true }).eq('id', paid.id)).error?.message).toBe('An Order cannot change. Delete it and log it again.')
     expect((await mara.client.from('orders').update({ is_utang: false }).eq('id', utang.id)).error?.message).toBe('An Order cannot change. Delete it and log it again.')

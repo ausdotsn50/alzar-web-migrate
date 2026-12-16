@@ -184,10 +184,13 @@ describe('Change log lines', () => {
     const utangId = randomUUID()
     const paidId = randomUUID()
     const noCustomerId = await newOrder(mara, productId)
-    await mara.client.from('orders').insert([
+    // One upload at a time, as a phone sends them. A bulk insert would fill the missing mark of the paid one with null.
+    for (const row of [
       { ...order, id: utangId, is_utang: true, logged_at: '2026-12-14T01:00:00.000Z' },
       { ...order, id: paidId, logged_at: '2026-12-14T01:10:00.000Z' },
-    ])
+    ]) {
+      expect((await mara.client.from('orders').insert(row)).error).toBeNull()
+    }
     await mara.client.from('orders').update({ deleted_at: '2026-12-14T01:30:00.000Z' }).eq('id', utangId)
 
     const marks = async (id: string) =>
