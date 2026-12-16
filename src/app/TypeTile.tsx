@@ -1,5 +1,5 @@
 import { peso } from '../data/money'
-import type { TypeTotal } from '../data/sales'
+import type { PartTotal } from '../data/day'
 import { typeLabel, type OrderType } from '../data/station'
 import { plural } from '../data/words'
 
@@ -8,7 +8,7 @@ export function TypeDot({ type }: { type: OrderType }) {
 }
 
 /** A tile with the type, its total, and its units, in the same order as the Revenue card. */
-export function TypeTile({ type, total }: { type: OrderType; total: TypeTotal }) {
+export function TypeTile({ type, total }: { type: OrderType; total: PartTotal }) {
   return (
     <section aria-label={typeLabel(type)} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
       <p className="flex items-center gap-2 text-sm text-slate-600">

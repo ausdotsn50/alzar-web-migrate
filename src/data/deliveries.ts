@@ -2,10 +2,9 @@
 // from the paper. They read and write only the phone's copy, so they work offline and change at once after a Delete.
 import { usePowerSync, useQuery } from '@powersync/react'
 import { useCallback } from 'react'
-import { addDays } from './report'
 import { rowsOf, type Rows } from './rows'
 import { useProducts, type Product } from './station'
-import { daysRange } from './when'
+import { addDays, daysRange } from './when'
 
 /** A Delivery count as the Log book and the Sales report show it, with the current names of its Product and Staff member. */
 export type DeliveryCountLine = {
