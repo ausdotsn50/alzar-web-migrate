@@ -27,7 +27,7 @@ The tests use two seams (spec #19, "Testing Decisions").
 - `npm run test:db` signs in to a local Supabase stack through Supabase's API. Start the stack first with `npm run db:start`. If you change a migration, run `npm run db:reset`.
 - `npm run test:all` runs both.
 
-GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). When both jobs pass, you can merge the pull request.
+GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). GitHub refuses a merge into `main` until both jobs pass. `test/db/old-phones.test.ts` holds the uploads of the live version, so a migration that breaks old phones fails there.
 
 ## Owner tasks
 
