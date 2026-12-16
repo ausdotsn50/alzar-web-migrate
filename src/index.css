@@ -32,11 +32,21 @@ select {
   touch-action: manipulation;
 }
 
-/* iOS zooms into any field under 16 px, so every field is 16 px or larger. */
-input,
-select,
-textarea {
-  font-size: max(16px, 1em);
+/* In the base layer, so that a size class such as text-4xl on a field still wins. */
+@layer base {
+  /* iOS zooms into any field under 16 px, so every field is 16 px or larger. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+
+  /* iOS draws its own date box, which ignores the width of its container. Without it, the field fits. */
+  input[type='date'] {
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 /* Room for the notch, the home bar, and rounded corners. */
