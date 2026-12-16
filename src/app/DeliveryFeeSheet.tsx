@@ -6,7 +6,7 @@ import { PesoField, SaveButton, useSave } from '../ui/Form'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
 
-/** The Delivery fee sheet from More. A new fee applies only to Orders logged after it. ₱0 is a valid fee. */
+/** The Delivery fee sheet from More. A new fee applies only to Delivery counts logged after it (#98). ₱0 is a valid fee. */
 export function DeliveryFeeSheet({ fee, staffId, onClose, onSaved }: { fee: DeliveryFee; staffId: string; onClose: () => void; onSaved: (centavos: number) => void }) {
   const [text, setText] = useState(pesoField(fee.centavos))
   const centavos = parsePesoOrZero(text)
@@ -26,10 +26,10 @@ export function DeliveryFeeSheet({ fee, staffId, onClose, onSaved }: { fee: Deli
     >
       <div className="flex flex-col gap-4">
         <PesoField
-          label="Fee for each unit of a delivery order"
+          label="Fee for each unit of a delivery count"
           value={text}
           onChange={setText}
-          hint={valid && !same ? `Orders logged before now keep ${peso(fee.centavos)}. New delivery orders use ${peso(centavos)} for each unit.` : undefined}
+          hint={valid && !same ? `Delivery counts logged before now keep ${peso(fee.centavos)}. New delivery counts use ${peso(centavos)} for each unit.` : undefined}
         />
         {failed && <Notice tone="problem">The fee did not save on this phone. Try again.</Notice>}
       </div>

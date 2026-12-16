@@ -151,6 +151,38 @@ describe('Change log page', () => {
     expect(rows(page)).toEqual(['Pay₱500.00 expense for Dec 12 deleted | Ben9:40 AM', 'Pay₱500.00 expense for Dec 12 logged | Ben9:30 AM'])
   })
 
+  it('has a line when staff log or Delete a Delivery count, with its amount, and its day when that is not the day of typing (#98)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'delivery_count', record_name: '7 × Slim gallon refill', action: 'create', new_value: '14000', business_day: '2026-12-12' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'delivery_count', record_name: '7 × Slim gallon refill', action: 'delete', new_value: '14000', business_day: '2026-12-12', staff_name: 'Mara' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'expense', record_name: 'Ice', action: 'create', new_value: '2000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '7 × Slim gallon refill₱140.00 delivery count for Dec 12 deleted | Mara9:40 AM',
+      '7 × Slim gallon refill₱140.00 delivery count for Dec 12 logged | Ben9:30 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben9:00 AM',
+      'Ice₱20.00 expense logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Deliveries' }))
+    await waitFor(() => expect(within(page).queryByText('Ice')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
+    expect(log.asked.at(-1)).toEqual({ kind: 'delivery_count', limit: 51 })
+  })
+
+  it('says when there are no changes to deliveries', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([line('2026-12-14T01:00:00+00:00', {})]))
+    await within(page).findByText('Round gallon refill')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Deliveries' }))
+    expect(await within(page).findByText('No changes to deliveries.')).toBeInTheDocument()
+  })
+
   it('says "No address before" when staff add a first address to a Customer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)

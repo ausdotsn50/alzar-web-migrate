@@ -118,7 +118,8 @@ export function useToday(): string {
   return day
 }
 
-export type TypeTotal = { count: number; centavos: number }
+/** The entries of one type of sale: how many, their units, and their total. */
+export type TypeTotal = { count: number; units: number; centavos: number }
 
 export type SalesSummary = {
   revenueCentavos: number
@@ -134,7 +135,7 @@ export type SalesSummary = {
 export function summarize(orders: OrderLine[]): SalesSummary {
   const byType = (type: OrderType): TypeTotal => {
     const list = orders.filter((o) => o.type === type)
-    return { count: list.length, centavos: list.reduce((sum, o) => sum + o.total_centavos, 0) }
+    return { count: list.length, units: list.reduce((sum, o) => sum + o.quantity, 0), centavos: list.reduce((sum, o) => sum + o.total_centavos, 0) }
   }
   const products = new Map<string, SalesSummary['byProduct'][number]>()
   for (const o of orders) {

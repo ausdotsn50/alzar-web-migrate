@@ -1,4 +1,5 @@
 import { utils, write, type WorkBook } from 'xlsx'
+import type { DeliveryCountLine } from './deliveries'
 import type { ExpenseLine } from './expenses'
 import type { DayRange, SalesReport } from './report'
 import type { OrderLine } from './sales'
@@ -6,8 +7,8 @@ import { typeLabel } from './station'
 import { sortableStamp, storedTime } from './when'
 
 // The Excel export of the Sales report (ticket #14, point 4): one .xlsx file for the range, with the sheets By day,
-// Orders, and Expenses. Money is in pesos, as numbers with two decimals, so Excel can add them up. An Expense shows
-// under its Business day (#97).
+// Orders, Deliveries, and Expenses. Money is in pesos, as numbers with two decimals, so Excel can add them up. An
+// Expense (#97) and a Delivery count (#98) show under their Business day.
 
 /** "alzar-2026-12-01-to-2026-12-31.xlsx" */
 export const exportFileName = ({ from, to }: DayRange) => `alzar-${from}-to-${to}.xlsx`
@@ -34,8 +35,12 @@ function sheet(rows: (string | number)[][], moneyColumns: number[]) {
 const byDayThenTime = (a: ExpenseLine, b: ExpenseLine) =>
   a.business_day.localeCompare(b.business_day) || storedTime(a.logged_at).getTime() - storedTime(b.logged_at).getTime()
 
-/** The workbook of a range: the report's By day, then the range's Orders and Expenses, oldest first. */
-export function exportWorkbook(report: SalesReport, orders: OrderLine[], expenses: ExpenseLine[]): WorkBook {
+/** Delivery counts by Business day, oldest first, then by logged time. */
+const countsByDay = (a: DeliveryCountLine, b: DeliveryCountLine) =>
+  a.business_day.localeCompare(b.business_day) || storedTime(a.logged_at).getTime() - storedTime(b.logged_at).getTime()
+
+/** The workbook of a range: the report's By day, then the range's Orders, Delivery counts, and Expenses, oldest first. */
+export function exportWorkbook(report: SalesReport, orders: OrderLine[], expenses: ExpenseLine[], counts: DeliveryCountLine[]): WorkBook {
   const wb = utils.book_new()
   const days = [...report.byDay].reverse()
   utils.book_append_sheet(
@@ -70,6 +75,25 @@ export function exportWorkbook(report: SalesReport, orders: OrderLine[], expense
       [5, 6, 7],
     ),
     'Orders',
+  )
+  utils.book_append_sheet(
+    wb,
+    sheet(
+      [
+        ['Date', 'Product', 'Units', 'Unit price', 'Delivery fee per unit', 'Total', 'Logged by'],
+        ...[...counts].sort(countsByDay).map((c) => [
+          c.business_day,
+          c.product_name,
+          c.units,
+          pesos(c.unit_price_centavos),
+          pesos(c.delivery_fee_centavos),
+          pesos(c.total_centavos),
+          c.logged_by_name ?? '',
+        ]),
+      ],
+      [3, 4, 5],
+    ),
+    'Deliveries',
   )
   utils.book_append_sheet(
     wb,

@@ -6,7 +6,7 @@ export type ChangeLine = {
   id: number
   changed_at: string
   staff_name: string | null
-  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee'
+  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee' | 'delivery_count'
   record_name: string
   action: 'create' | 'edit' | 'delete' | 'restore'
   field: string | null
@@ -27,6 +27,7 @@ export const CHANGE_FILTERS = [
   { kind: 'product', label: 'Products', empty: 'No changes to products.' },
   { kind: 'customer', label: 'Customers', empty: 'No changes to customers.' },
   { kind: 'order', label: 'Orders', empty: 'No changes to orders.' },
+  { kind: 'delivery_count', label: 'Deliveries', empty: 'No changes to deliveries.' },
   { kind: 'expense', label: 'Expenses', empty: 'No changes to expenses.' },
   { kind: 'fee', label: 'Fee', empty: 'No changes to fee.' },
 ] as const
@@ -39,7 +40,7 @@ export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']
  */
 export type ChangeLogReader = (page: { kind: ChangeFilter; after?: Pick<ChangeLine, 'changed_at' | 'id'>; limit: number }) => Promise<ChangeLine[]>
 
-const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee' } as const
+const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee', delivery_count: 'Delivery count' } as const
 const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const
 
 const money = (centavos: string | null) => (centavos === null ? '' : peso(Number(centavos)))
@@ -58,6 +59,8 @@ function changeWords({ record_kind: kind, action, field, old_value: from, new_va
   // A walk-in Utang stays a line about an Order. It names the Customer and says that it is Utang.
   if (kind === 'order' && utang) return `Utang${customer ? ` of ${customer}` : ''} ${DONE_WORD[action]}`
   if (kind === 'expense') return `${money(to)} expense${forDay(day)} ${DONE_WORD[action]}`
+  // A Delivery count (#98): "₱2,200.00 delivery count for Dec 12 logged". Its headline names the units and the Product.
+  if (kind === 'delivery_count') return `${money(to)} delivery count${forDay(day)} ${DONE_WORD[action]}`
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {
     if (field === 'name') return `Name was ${from}`

@@ -1,9 +1,10 @@
+import type { DeliveryCountLine } from './deliveries'
 import type { ExpenseLine } from './expenses'
 import { summarize, type OrderLine, type TypeTotal } from './sales'
 import { businessDay, storedTime } from './when'
 
-// The Sales report (tickets #14 and #18, item 14): Net income, Revenue, and Expenses for a range of Business days, from the Orders and
-// Expenses on the phone.
+// The Sales report (tickets #14 and #18, item 14): Net income, Revenue, and Expenses for a range of Business days, from the Orders,
+// Delivery counts, and Expenses on the phone.
 
 /** A range of Business days, both ends included, as "2026-12-01". */
 export type DayRange = { from: string; to: string }
@@ -83,18 +84,20 @@ export type SalesReport = {
   expensesCentavos: number
   netCentavos: number
   walkIn: TypeTotal
+  /** The Delivery counts of the range and its late Delivery orders (#98). */
   delivery: TypeTotal
-  /** Units and pesos of each Product sold, most pesos first. */
+  /** Units and pesos of each Product sold, both sources added up, most pesos first. */
   byProduct: { productId: string; name: string; units: number; centavos: number }[]
   /** One row for each Business day of the range, newest first, days with nothing sold included. */
   byDay: DayTotals[]
 }
 
 /**
- * The report of a range. Orders and Expenses outside it are left out; the caller leaves out deleted ones. An Order
- * counts on the day when staff logged it, and an Expense on its Business day (#97).
+ * The report of a range. Orders, Delivery counts, and Expenses outside it are left out; the caller leaves out deleted
+ * ones. An Order counts on the day when staff logged it, and an Expense (#97) and a Delivery count (#98) on their
+ * Business day.
  */
-export function salesReport(range: DayRange, orders: OrderLine[], expenses: ExpenseLine[]): SalesReport {
+export function salesReport(range: DayRange, orders: OrderLine[], expenses: ExpenseLine[], counts: DeliveryCountLine[]): SalesReport {
   const inRange = (loggedAt: string) => {
     const day = businessDay(storedTime(loggedAt))
     return day >= range.from && day <= range.to ? day : null
@@ -116,6 +119,21 @@ export function salesReport(range: DayRange, orders: OrderLine[], expenses: Expe
     expensesByDay.set(day, (expensesByDay.get(day) ?? 0) + e.amount_centavos)
   }
   const sales = summarize(counted)
+  const delivery = { ...sales.delivery }
+  const byProduct = new Map(sales.byProduct.map((r) => [r.productId, { ...r }]))
+  let revenueCentavos = sales.revenueCentavos
+  for (const c of counts) {
+    if (c.business_day < range.from || c.business_day > range.to) continue
+    revenueCentavos += c.total_centavos
+    revenueByDay.set(c.business_day, (revenueByDay.get(c.business_day) ?? 0) + c.total_centavos)
+    delivery.count += 1
+    delivery.units += c.units
+    delivery.centavos += c.total_centavos
+    const row = byProduct.get(c.product_id) ?? { productId: c.product_id, name: c.product_name, units: 0, centavos: 0 }
+    row.units += c.units
+    row.centavos += c.total_centavos
+    byProduct.set(c.product_id, row)
+  }
   const byDay: DayTotals[] = []
   for (let day = range.to; day >= range.from; day = addDays(day, -1)) {
     const revenue = revenueByDay.get(day) ?? 0
@@ -123,12 +141,12 @@ export function salesReport(range: DayRange, orders: OrderLine[], expenses: Expe
     byDay.push({ day, revenueCentavos: revenue, expensesCentavos: spent, netCentavos: revenue - spent })
   }
   return {
-    revenueCentavos: sales.revenueCentavos,
+    revenueCentavos,
     expensesCentavos,
-    netCentavos: sales.revenueCentavos - expensesCentavos,
+    netCentavos: revenueCentavos - expensesCentavos,
     walkIn: sales.walkIn,
-    delivery: sales.delivery,
-    byProduct: [...sales.byProduct].sort((a, b) => b.centavos - a.centavos || a.name.localeCompare(b.name)),
+    delivery,
+    byProduct: [...byProduct.values()].sort((a, b) => b.centavos - a.centavos || a.name.localeCompare(b.name)),
     byDay,
   }
 }
