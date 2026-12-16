@@ -21,10 +21,13 @@ export function readChangeLogWith(client: SupabaseClient): ChangeLogReader {
   }
 }
 
-/** The deleted items of the last 30 days, newest Delete first. */
+/**
+ * The deleted items of the last 30 days, newest Delete first, with the entries of the Log book (#102). The live version
+ * asks with no argument and gets only the kinds it knows.
+ */
 export function readDeletedWith(client: SupabaseClient): Server['readDeleted'] {
   return async () => {
-    const { data, error } = await client.rpc('deleted_items')
+    const { data, error } = await client.rpc('deleted_items', { with_entries: true })
     if (error) throw error
     return data as DeletedItem[]
   }

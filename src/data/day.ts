@@ -3,7 +3,7 @@
 import { type DeliveryCountLine, useDeliveryCountsOfDay } from './deliveries'
 import { type ExpenseLine, useExpensesOfDay } from './expenses'
 import { type OrderLine, useOrdersOfDay } from './sales'
-import { addDays } from './when'
+import { addDays, dayLabel } from './when'
 
 /** The entries of one part of the figures: how many, their units, and their total. */
 export type PartTotal = { count: number; units: number; centavos: number }
@@ -69,7 +69,6 @@ export function useDay(day: string): Day {
 }
 
 const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
-const weekdayMonthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 
 /** The name of a day in the Log book: "Today, Dec 14", "Yesterday, Dec 13", else "Sat, Dec 12". */
 export function dayName(day: string, today: string): string {
@@ -77,9 +76,4 @@ export function dayName(day: string, today: string): string {
   if (day === today) return `Today, ${monthDay.format(date)}`
   if (day === addDays(today, -1)) return `Yesterday, ${monthDay.format(date)}`
   return dayLabel(day)
-}
-
-/** A day as "Sat, Dec 12", whatever day today is, as in the lists of utang. */
-export function dayLabel(day: string): string {
-  return weekdayMonthDay.format(new Date(`${day}T00:00:00Z`))
 }
