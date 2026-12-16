@@ -14,7 +14,16 @@ import { Tabs } from './Tabs'
 const HOUR = 3_600_000
 
 function deleted(fields: Partial<DeletedItem> & Pick<DeletedItem, 'kind' | 'name'>): DeletedItem {
-  return { id: crypto.randomUUID(), amount_centavos: 0, orders_count: null, deleted_at: new Date(NOW.getTime() - HOUR).toISOString(), deleted_by_name: 'Ben', ...fields }
+  return {
+    id: crypto.randomUUID(),
+    amount_centavos: 0,
+    orders_count: null,
+    deleted_at: new Date(NOW.getTime() - HOUR).toISOString(),
+    deleted_by_name: 'Ben',
+    customer_name: null,
+    business_day: null,
+    ...fields,
+  }
 }
 
 function fakeServer(items: DeletedItem[], refuse?: string) {
@@ -135,6 +144,67 @@ describe('Deleted items page', () => {
     question = screen.getByRole('alertdialog', { name: 'Restore 4 × 1-liter bottle?' })
     expect(within(question).getByText('This order counts in Revenue again on the day it was logged.')).toBeInTheDocument()
     expect(within(question).getByRole('button', { name: 'Restore order' })).toBeInTheDocument()
+  })
+
+  // Ticket #102: the entries of the Log book. The names are made up.
+  const entries = () => [
+    deleted({ kind: 'delivery_count', name: '110 × Round gallon refill', amount_centavos: 220000, business_day: '2026-12-12' }),
+    deleted({ kind: 'utang', name: '5 × Round gallon refill', amount_centavos: 10000, customer_name: 'Ana Reyes', business_day: '2026-12-12' }),
+    deleted({ kind: 'utang_payment', name: 'Utang payment', amount_centavos: 6000, customer_name: 'Ana Reyes', business_day: '2026-12-12' }),
+    deleted({ kind: 'write_off', name: 'Write-off', amount_centavos: 4000, customer_name: 'Carlo Mendoza', business_day: '2026-12-12', deleted_at: new Date(NOW.getTime() - 3 * 24 * HOUR).toISOString() }),
+  ]
+
+  it('lists a Delivery count, an Utang, an Utang payment, and a Write-off with the amount, the customer, and days left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const { page } = await openDeletedItems(fakeServer(entries()).server)
+
+    const list = await within(page).findByRole('list', { name: 'Deleted items' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '110 × Round gallon refill₱2,200.00 delivery count | 30 days left',
+      '5 × Round gallon refill₱100.00 utang of Ana Reyes | 30 days left',
+      'Utang payment₱60.00 payment of Ana Reyes | 30 days left',
+      'Write-off₱40.00 write-off of Carlo Mendoza | 27 days left',
+    ])
+  })
+
+  it('says before each Restore of an entry whether Revenue or the balance changes, and restores it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const items = entries()
+    const { server, restored } = fakeServer([...items])
+    const { page } = await openDeletedItems(server)
+    const asks = [
+      ['110 × Round gallon refill', 'This ₱2,200.00 delivery count adds to Revenue again on Sat, Dec 12.', 'Restore delivery count'],
+      ['5 × Round gallon refill', 'This ₱100.00 utang adds to the balance of Ana Reyes again. Revenue stays the same.', 'Restore utang'],
+      ['Utang payment', 'This ₱60.00 payment lowers the balance of Ana Reyes again. Revenue stays the same.', 'Restore payment'],
+      ['Write-off', 'This ₱40.00 write-off lowers the balance of Carlo Mendoza again. Revenue stays the same.', 'Restore write-off'],
+    ]
+
+    for (const [name, body, button] of asks) {
+      await userEvent.click(await within(page).findByRole('button', { name: `Restore ${name}` }))
+      const question = screen.getByRole('alertdialog', { name: `Restore ${name}?` })
+      expect(within(question).getByText(body)).toBeInTheDocument()
+      expect(within(question).getByText('Deleted by Ben', { exact: false })).toBeInTheDocument()
+      await userEvent.click(within(question).getByRole('button', { name: button }))
+      expect(await screen.findByText(`Restored ${name}`)).toBeInTheDocument()
+      await vi.waitFor(() => expect(within(page).queryByRole('button', { name: `Restore ${name}` })).toBeNull())
+    }
+    expect(restored).toEqual(items.map(({ kind, id }) => ({ kind, id })))
+    expect(await within(page).findByText('Nothing deleted in the last 30 days.')).toBeInTheDocument()
+  })
+
+  it('shows why the server would not restore an Utang, and keeps it in the list', async () => {
+    const reason = 'Restore the customer Ana Reyes first. An utang cannot come back while its customer is deleted.'
+    const { server } = fakeServer([entries()[1]], reason)
+    const { page } = await openDeletedItems(server)
+
+    await userEvent.click(await within(page).findByRole('button', { name: 'Restore 5 × Round gallon refill' }))
+    const question = screen.getByRole('alertdialog')
+    await userEvent.click(within(question).getByRole('button', { name: 'Restore utang' }))
+
+    expect(await within(question).findByRole('alert')).toHaveTextContent(reason)
+    expect(within(page).getByText('5 × Round gallon refill')).toBeInTheDocument()
   })
 
   it('shows why the server would not restore an Order, and keeps the question open', async () => {
