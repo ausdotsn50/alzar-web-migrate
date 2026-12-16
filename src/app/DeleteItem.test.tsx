@@ -92,7 +92,7 @@ describe('Delete a Product', () => {
     expect(within(sheet).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
-  it('deletes it offline: it leaves the list and Register, its Orders leave Today at once, and only the Product’s Delete waits to upload', async () => {
+  it('deletes it offline: it leaves the list and Walk-in, its Orders leave the Log book at once, and only the Product’s Delete waits to upload', async () => {
     const db = await station()
     await openTab(db, 'Products', { online: false })
 
@@ -105,11 +105,12 @@ describe('Delete a Product', () => {
     expect(queued?.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'products', id: ROUND, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
     expect(screen.queryByRole('button', { name: /Round gallon refill/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(await screen.findByText('Nothing sold yet today.')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Revenue today' })).getByText('₱0.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    expect(await screen.findByText('No walk-in orders.')).toBeInTheDocument()
+    expect(screen.getByText('No deliveries typed yet.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Net income today' })).getAllByText('₱0.00')).toHaveLength(3)
   })
 })
 
@@ -145,7 +146,7 @@ describe('Delete a Customer', () => {
     expect(within(question).getByRole('button', { name: 'Delete customer' })).toBeInTheDocument()
   })
 
-  it('deletes the Customer offline, and the Customer’s Orders leave Today at once', async () => {
+  it('deletes the Customer offline, and the Customer’s Orders leave the Log book at once', async () => {
     const db = await station()
     await openTab(db, 'Customers', { online: false })
 
@@ -158,8 +159,8 @@ describe('Delete a Customer', () => {
     expect(queued!.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'customers', id: ANA, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    const card = await screen.findByRole('region', { name: 'Revenue today' })
-    expect(await within(card).findByText('₱56.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    const card = await screen.findByRole('region', { name: 'Net income today' })
+    expect(await within(card).findAllByText('₱56.00')).toHaveLength(2)
   })
 })

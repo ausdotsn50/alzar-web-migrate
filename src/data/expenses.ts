@@ -5,7 +5,7 @@ import { MAX_PESO_CENTAVOS } from './money'
 import { rowsOf, type Rows } from './rows'
 import { businessDayRange } from './when'
 
-/** An Expense as Today shows it, with the current name of the Staff member who logged it. */
+/** An Expense as the Log book and the Sales report show it, with the current name of the Staff member who logged it. */
 export type ExpenseLine = { id: string; title: string; amount_centavos: number; logged_at: string; logged_by_name: string | null }
 
 /** The Expenses of one Business day that are not deleted, newest first. */

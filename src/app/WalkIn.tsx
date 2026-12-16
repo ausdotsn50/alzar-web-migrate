@@ -4,16 +4,19 @@ import { useProducts, type Product } from '../data/station'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 import { LogOrder } from './LogOrder'
-import { TodayStrip } from './Today'
+import { TodayStrip } from './LogBook'
 
-/** Register: the Today strip, then a tile for each Product, two columns. Icon and name at the top, price at the bottom of every tile. A tap opens the Log order sheet. */
-export function Register({ staffId, onOpenToday }: { staffId: string; onOpenToday: () => void }) {
+/**
+ * The Walk-in tab: the Today strip, then a tile for each Product, two columns. Icon and name at the top, price at the
+ * bottom of every tile. A tap opens the Log order sheet. A tap on the strip opens the Log book at today.
+ */
+export function WalkIn({ staffId, onOpenLogBook }: { staffId: string; onOpenLogBook: () => void }) {
   const products = useProducts()
   const [ordering, setOrdering] = useState<Product | null>(null)
   const { show, toast } = useToast()
   return (
     <div className="flex flex-col gap-4">
-      <TodayStrip onOpen={onOpenToday} />
+      <TodayStrip onOpen={onOpenLogBook} />
       <div className="grid grid-cols-2 gap-2">
         {products.map((p) => (
           <button
