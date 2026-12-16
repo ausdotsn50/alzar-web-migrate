@@ -87,6 +87,13 @@ export function dayHeading(at: Date, now: Date = new Date()): string {
   return text.replace(/^on /, '')
 }
 
+const weekdayMonthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
+
+/** A day as "Sat, Dec 12", whatever day today is, as in the lists of utang. */
+export function dayLabel(day: string): string {
+  return weekdayMonthDay.format(new Date(`${day}T00:00:00Z`))
+}
+
 /** The Business day `n` days after `day` (before, for a negative n). */
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)

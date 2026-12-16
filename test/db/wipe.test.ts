@@ -54,6 +54,25 @@ async function newExpense(staff: TestStaff, loggedAt: string): Promise<string> {
   return id
 }
 
+const ENTRY_TABLES = ['delivery_counts', 'utangs', 'utang_payments', 'write_offs'] as const
+
+/** One entry of each kind of ticket #102 for this Product and Customer, as the phone uploads it, by table. */
+async function logEntries(staff: TestStaff, productId: string, customerId: string): Promise<Record<(typeof ENTRY_TABLES)[number], string>> {
+  const common = () => ({ id: randomUUID(), business_day: '2026-12-14', logged_at: '2026-12-14T01:00:00.000Z' })
+  const units = { product_id: productId, units: 5, unit_price_centavos: 1500, delivery_fee_centavos: 500, total_centavos: 10000 }
+  const rows: Record<(typeof ENTRY_TABLES)[number], { id: string } & Record<string, unknown>> = {
+    delivery_counts: { ...common(), ...units },
+    utangs: { ...common(), ...units, customer_id: customerId },
+    utang_payments: { ...common(), customer_id: customerId, amount_centavos: 6000 },
+    write_offs: { ...common(), customer_id: customerId, amount_centavos: 4000 },
+  }
+  for (const table of ENTRY_TABLES) {
+    const { error } = await staff.client.from(table).insert(rows[table])
+    if (error) throw error
+  }
+  return { delivery_counts: rows.delivery_counts.id, utangs: rows.utangs.id, utang_payments: rows.utang_payments.id, write_offs: rows.write_offs.id }
+}
+
 async function deleteRecord(staff: TestStaff, table: string, id: string, at: string) {
   const { error } = await staff.client.from(table).update({ deleted_at: at }).eq('id', id)
   if (error) throw error
@@ -175,6 +194,33 @@ describe('Wipe', () => {
     const late = await logOrder(mara, productId)
 
     expect(await kept('orders', [late])).toEqual([])
+  })
+
+  it('removes a Delivery count, an Utang, an Utang payment, and a Write-off 30 days after its own Delete, with its lines, and nothing else', async () => {
+    const mara = await newStaffMember('Mara')
+    const { deleted, cutoff, at } = dates()
+    const productId = await newProduct(mara)
+    const customerId = await newCustomer(mara)
+    const old = await logEntries(mara, productId, customerId)
+    const recent = await logEntries(mara, productId, customerId)
+    const live = await logEntries(mara, productId, customerId)
+    for (const table of ENTRY_TABLES) {
+      await deleteRecord(mara, table, old[table], at(deleted))
+      await deleteRecord(mara, table, recent[table], at(deleted + 2 * DAY))
+    }
+
+    await wipe(at(cutoff + MINUTE))
+
+    for (const table of ENTRY_TABLES) {
+      expect(await kept(table, [old[table], recent[table], live[table]])).toEqual([recent[table], live[table]].sort())
+    }
+    const ids = (entries: Record<string, string>) => ENTRY_TABLES.map((t) => entries[t])
+    expect(await linesAbout([...ids(old), ...ids(recent), ...ids(live)])).toEqual([...ids(recent), ...ids(live)].sort())
+    // The Product and the Customer stay, and so does every entry that counts in a Balance.
+    expect(await kept('products', [productId])).toEqual([productId])
+    expect(await kept('customers', [customerId])).toEqual([customerId])
+    const { data } = await asOwner().from('utangs').select('deleted_at').eq('id', live.utangs).single()
+    expect(data).toEqual({ deleted_at: null })
   })
 
   it('lets only the owner run it', async () => {
