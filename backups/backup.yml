@@ -38,6 +38,28 @@ jobs:
       - name: Keep Supabase awake
         run: psql "$SUPABASE_DB_URL" --no-psqlrc --tuples-only --command 'select count(*) from public.orders'
 
+      # Only counts go in the log, never a name or an amount. The first query finds every table of the app by itself,
+      # so a new table needs no change here. A problem in this step does not stop the Backup.
+      - name: Count the records
+        continue-on-error: true
+        run: |
+          psql "$SUPABASE_DB_URL" --no-psqlrc --variable ON_ERROR_STOP=1 <<'SQL'
+          select t.tablename as "table",
+            (xpath('//kept/text()', c.counts))[1]::text::bigint as kept,
+            (xpath('//deleted/text()', c.counts))[1]::text::bigint as deleted
+          from pg_tables t,
+            lateral (select query_to_xml(format(
+              $$select count(*) filter (where to_jsonb(r) ->> 'deleted_at' is null) as kept,
+                count(*) filter (where to_jsonb(r) ->> 'deleted_at' is not null) as deleted
+                from %I.%I r$$, t.schemaname, t.tablename), false, true, '') as counts) c
+          where t.schemaname = 'public'
+          order by t.tablename;
+
+          select type as "order type", count(*) filter (where deleted_at is null) as kept,
+            count(*) filter (where deleted_at is not null) as deleted
+          from public.orders group by type order by type;
+          SQL
+
       - uses: supabase/setup-cli@v3
         with:
           version: 3.6.0
