@@ -242,7 +242,7 @@ describe('Edit product', () => {
     const db = await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }])
     await openTab(db, 'Walk-in')
     await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱28.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱28.00' }))
     await screen.findByText('Order logged | ₱28.00')
 
     await userEvent.click(screen.getByRole('button', { name: 'Products' }))
@@ -255,7 +255,7 @@ describe('Edit product', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
     await waitFor(() => expect(within(screen.getByRole('button', { name: /Round gallon refill/ })).getByText('₱30.00')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱30.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱30.00' }))
     await screen.findByText('Order logged | ₱30.00')
 
     const orders = await db.getAll<{ unit_price_centavos: number; total_centavos: number }>('SELECT unit_price_centavos, total_centavos FROM orders ORDER BY unit_price_centavos')

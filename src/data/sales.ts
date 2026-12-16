@@ -16,9 +16,12 @@ export type OrderLine = {
   logged_at: string
   product_id: string
   product_name: string
+  customer_id: string | null
   customer_name: string | null
   customer_address: string | null
   logged_by_name: string | null
+  /** 1 if the Customer did not pay at the time (#99), else 0. It counts in Revenue all the same. */
+  is_utang: 0 | 1
 }
 
 /**
@@ -31,22 +34,33 @@ export function useOrdersOfDay(day: string): OrderLine[] {
   return useOrdersBetween(start, end).rows
 }
 
+/** The columns of an OrderLine, and the rule for the Orders that count. Each query adds its own conditions. */
+const ORDER_LINES = `
+  SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
+         o.product_id, p.name AS product_name, o.customer_id, c.name AS customer_name, c.address AS customer_address, s.name AS logged_by_name,
+         COALESCE(o.is_utang, 0) AS is_utang
+  FROM orders o
+  JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
+  LEFT JOIN customers c ON c.id = o.customer_id
+  LEFT JOIN staff s ON s.id = o.logged_by
+  WHERE o.deleted_at IS NULL
+    AND (o.customer_id IS NULL OR (c.id IS NOT NULL AND c.deleted_at IS NULL))`
+
 /** The Orders that count, logged from `start` up to but not including `end` (ISO times), newest first. */
 export function useOrdersBetween(start: string, end: string): Rows<OrderLine> {
   const result = useQuery<OrderLine>(
-    `SELECT o.id, o.type, o.quantity, o.unit_price_centavos, o.delivery_fee_centavos, o.total_centavos, o.logged_at,
-            o.product_id, p.name AS product_name, c.name AS customer_name, c.address AS customer_address, s.name AS logged_by_name
-     FROM orders o
-     JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
-     LEFT JOIN customers c ON c.id = o.customer_id
-     LEFT JOIN staff s ON s.id = o.logged_by
-     WHERE o.deleted_at IS NULL
-       AND (o.customer_id IS NULL OR (c.id IS NOT NULL AND c.deleted_at IS NULL))
+    `${ORDER_LINES}
        AND julianday(o.logged_at) >= julianday(?) AND julianday(o.logged_at) < julianday(?)
      ORDER BY julianday(o.logged_at) DESC`,
     [start, end],
   )
   return rowsOf(result)
+}
+
+/** One Order, if it still counts on this phone, else null. */
+export function useOrder(id: string): OrderLine | null {
+  const { data } = useQuery<OrderLine>(`${ORDER_LINES} AND o.id = ?`, [id])
+  return data[0] ?? null
 }
 
 /** The kinds of item whose Delete takes its Orders with it. */
@@ -116,7 +130,7 @@ export type SalesSummary = {
   byProduct: { productId: string; name: string; units: number; centavos: number }[]
 }
 
-/** Revenue, counts, the split by type, and By product, for the Orders given. Every Order counts as paid. */
+/** Revenue, counts, the split by type, and By product, for the Orders given. An Utang order counts as a sale too. */
 export function summarize(orders: OrderLine[]): SalesSummary {
   const byType = (type: OrderType): TypeTotal => {
     const list = orders.filter((o) => o.type === type)

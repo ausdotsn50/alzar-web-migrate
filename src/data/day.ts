@@ -62,5 +62,10 @@ export function dayName(day: string, today: string): string {
   const date = new Date(`${day}T00:00:00Z`)
   if (day === today) return `Today, ${monthDay.format(date)}`
   if (day === addDays(today, -1)) return `Yesterday, ${monthDay.format(date)}`
-  return weekdayMonthDay.format(date)
+  return dayLabel(day)
+}
+
+/** A day as "Sat, Dec 12", whatever day today is, as in the lists of utang. */
+export function dayLabel(day: string): string {
+  return weekdayMonthDay.format(new Date(`${day}T00:00:00Z`))
 }
