@@ -40,8 +40,8 @@ export type Day = {
 }
 
 /**
- * The entries and the figures of one Business day, as "2026-12-14". An Order and an Expense belong to the day when staff
- * logged them, by Philippine time.
+ * The entries and the figures of one Business day, as "2026-12-14". An Order belongs to the day when staff logged it,
+ * by Philippine time. An Expense belongs to its Business day (#97).
  */
 export function useDay(day: string): Day {
   const orders = useOrdersOfDay(day)

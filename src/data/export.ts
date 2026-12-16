@@ -6,7 +6,8 @@ import { typeLabel } from './station'
 import { sortableStamp, storedTime } from './when'
 
 // The Excel export of the Sales report (ticket #14, point 4): one .xlsx file for the range, with the sheets By day,
-// Orders, and Expenses. Money is in pesos, as numbers with two decimals, so Excel can add them up.
+// Orders, and Expenses. Money is in pesos, as numbers with two decimals, so Excel can add them up. An Expense shows
+// under its Business day (#97).
 
 /** "alzar-2026-12-01-to-2026-12-31.xlsx" */
 export const exportFileName = ({ from, to }: DayRange) => `alzar-${from}-to-${to}.xlsx`
@@ -28,6 +29,10 @@ function sheet(rows: (string | number)[][], moneyColumns: number[]) {
   }
   return ws
 }
+
+/** Expenses by Business day, oldest first, then by logged time. */
+const byDayThenTime = (a: ExpenseLine, b: ExpenseLine) =>
+  a.business_day.localeCompare(b.business_day) || storedTime(a.logged_at).getTime() - storedTime(b.logged_at).getTime()
 
 /** The workbook of a range: the report's By day, then the range's Orders and Expenses, oldest first. */
 export function exportWorkbook(report: SalesReport, orders: OrderLine[], expenses: ExpenseLine[]): WorkBook {
@@ -69,7 +74,7 @@ export function exportWorkbook(report: SalesReport, orders: OrderLine[], expense
   utils.book_append_sheet(
     wb,
     sheet(
-      [['Date and time', 'Title', 'Amount', 'Logged by'], ...oldestFirst(expenses).map((e) => [stamp(e.logged_at), e.title, pesos(e.amount_centavos), e.logged_by_name ?? ''])],
+      [['Date', 'Title', 'Amount', 'Logged by'], ...[...expenses].sort(byDayThenTime).map((e) => [e.business_day, e.title, pesos(e.amount_centavos), e.logged_by_name ?? ''])],
       [2],
     ),
     'Expenses',

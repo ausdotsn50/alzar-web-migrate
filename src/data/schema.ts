@@ -71,12 +71,17 @@ const expenses = new Table(
   {
     title: column.text,
     amount_centavos: column.integer,
+    /**
+     * The Business day it counts on, as "2026-12-14" (#97). An Expense that the old version logged on this phone has
+     * none until the server sets it and it syncs back.
+     */
+    business_day: column.text,
     logged_by: column.text,
     logged_at: column.text,
     deleted_by: column.text,
     deleted_at: column.text,
   },
-  { indexes: { logged_at: ['logged_at'] } },
+  { indexes: { logged_at: ['logged_at'], business_day: ['business_day'] } },
 )
 
 /**

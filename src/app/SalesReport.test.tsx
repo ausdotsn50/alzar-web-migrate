@@ -37,16 +37,22 @@ const ORDERS: Logged[] = [
   { product: ROUND, quantity: 10, unit: 2800, at: '2026-11-20T03:00:00.000Z' },
 ]
 
-const EXPENSES = [
+/** `day` is the Business day. Snacks has none, as an Expense from the old version that has not synced yet (#97). */
+type Spent = { title: string; amount: number; at: string; day?: string; deleted?: boolean }
+
+const EXPENSES: Spent[] = [
   { title: 'Snacks', amount: 1500, at: '2026-12-14T04:00:00.000Z' },
-  { title: 'Gasoline', amount: 9999, at: '2026-12-14T05:00:00.000Z', deleted: true },
-  { title: 'Electricity', amount: 285000, at: '2026-12-12T02:00:00.000Z' },
+  { title: 'Gasoline', amount: 9999, at: '2026-12-14T05:00:00.000Z', day: '2026-12-14', deleted: true },
+  { title: 'Electricity', amount: 285000, at: '2026-12-12T02:00:00.000Z', day: '2026-12-12' },
 ]
+
+/** Pay of ₱500.00, logged on Dec 14 at 11:00 AM for the page of Dec 13. */
+const LATE_PAY: Spent = { title: 'Pay', amount: 50000, at: '2026-12-14T03:00:00.000Z', day: '2026-12-13' }
 
 let n = 0
 const nextId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
 
-async function station() {
+async function station(more: Spent[] = []) {
   const db = await openLocalCopy()
   await db.execute('INSERT INTO staff (id, name) VALUES (?, ?), (?, ?)', [MARA, 'Mara', BEN, 'Ben'])
   await db.execute('INSERT INTO products (id, name, base_price_centavos) VALUES (?, ?, ?), (?, ?, ?)', [ROUND, 'Round gallon refill', 2800, SLIM, 'Slim gallon refill', 2500])
@@ -59,15 +65,23 @@ async function station() {
       [nextId(), o.product, o.customer ?? null, o.customer ? 'delivery' : 'walk-in', o.quantity, o.unit, fee, (o.unit + fee) * o.quantity, MARA, o.at, o.deleted ? o.at : null],
     )
   }
-  for (const e of EXPENSES) {
-    await db.execute('INSERT INTO expenses (id, title, amount_centavos, logged_by, logged_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)', [nextId(), e.title, e.amount, BEN, e.at, e.deleted ? e.at : null])
+  for (const e of [...EXPENSES, ...more]) {
+    await db.execute('INSERT INTO expenses (id, title, amount_centavos, business_day, logged_by, logged_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      nextId(),
+      e.title,
+      e.amount,
+      e.day ?? null,
+      BEN,
+      e.at,
+      e.deleted ? e.at : null,
+    ])
   }
   await markSynced(db)
   return db
 }
 
-async function openReport() {
-  renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station())
+async function openReport(more: Spent[] = []) {
+  renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station(more))
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
   const page = screen.getByRole('dialog', { name: 'Sales report' })
@@ -122,6 +136,16 @@ describe('Sales report', () => {
     await choose(page, 'Last month')
     expect(within(page).getByText('Nov 1 to Nov 30, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income₱305.00Revenue₱305.00Expenses₱0.00')
+  })
+
+  it('counts an Expense on its Business day, not on the day it was logged (#97)', async () => {
+    const page = await openReport([LATE_PAY])
+
+    await choose(page, 'Yesterday')
+    await expectCard(page, 'Net income−₱475.00Revenue₱25.00Expenses₱500.00')
+
+    await choose(page, 'Today')
+    await expectCard(page, 'Net income₱69.00Revenue₱84.00Expenses₱15.00')
   })
 
   it('runs a week from Monday to Sunday', async () => {
@@ -271,10 +295,30 @@ describe('Export to Excel file', () => {
         ['2026-12-13 23:59', 'Slim gallon refill', 1, 'Walk-in', '', 25, 0, 25, 'Mara'],
       ],
       Expenses: [
-        ['Date and time', 'Title', 'Amount', 'Logged by'],
-        ['2026-12-12 10:00', 'Electricity', 2850, 'Ben'],
+        ['Date', 'Title', 'Amount', 'Logged by'],
+        ['2026-12-12', 'Electricity', 2850, 'Ben'],
       ],
     })
+  })
+
+  it('puts an Expense on its Business day in By day and in Expenses (#97)', async () => {
+    const download = catchDownload()
+    const page = await openReport([LATE_PAY])
+    await choose(page, 'Last week')
+    await expectCard(page, 'Expenses₱3,350.00')
+
+    await exportFile(page)
+
+    const sheets = await download.sheets()
+    expect(sheets['By day'].slice(-2)).toEqual([
+      ['2026-12-13', 25, 500, -475],
+      ['Total', 124, 3350, -3226],
+    ])
+    expect(sheets.Expenses).toEqual([
+      ['Date', 'Title', 'Amount', 'Logged by'],
+      ['2026-12-12', 'Electricity', 2850, 'Ben'],
+      ['2026-12-13', 'Pay', 500, 'Ben'],
+    ])
   })
 
   it('stays off from a range change until the new range loads, so a file never holds the old range', async () => {
@@ -293,7 +337,7 @@ describe('Export to Excel file', () => {
     await exportFile(page)
     const sheets = await download.sheets()
     expect(sheets.Orders.slice(1).map((row) => (row as string[])[0])).toEqual(['2026-12-14 00:00', '2026-12-14 09:00'])
-    expect(sheets.Expenses.slice(1).map((row) => (row as string[])[0])).toEqual(['2026-12-14 12:00'])
+    expect(sheets.Expenses.slice(1).map((row) => (row as string[])[0])).toEqual(['2026-12-14'])
   })
 
   it('offers the share sheet after a save, and says so when it does not open', async () => {
@@ -328,8 +372,8 @@ describe('Export to Excel file', () => {
       ['2026-12-14 09:00', 'Round gallon refill', 2, 'Walk-in', '', 28, 0, 56, 'Mara'],
     ])
     expect(sheets.Expenses).toEqual([
-      ['Date and time', 'Title', 'Amount', 'Logged by'],
-      ['2026-12-14 12:00', 'Snacks', 15, 'Ben'],
+      ['Date', 'Title', 'Amount', 'Logged by'],
+      ['2026-12-14', 'Snacks', 15, 'Ben'],
     ])
 
     await choose(page, 'Yesterday')

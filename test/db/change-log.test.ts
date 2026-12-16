@@ -204,6 +204,35 @@ describe('Change log lines', () => {
     expect(await marks(productId)).toEqual([{ action: 'create', record_name: 'Round gallon refill', customer_name: null, is_utang: false }])
   })
 
+  it('names the Business day of an Expense in its lines when it is not the day of the change (#97)', async () => {
+    const mara = await newStaffMember('Mara')
+    const read = readChangeLogWith(mara.client)
+    // A year of its own, so the reader finds only these lines. Logged at 9:40 AM on Dec 14 in Manila: one for the page
+    // of Dec 12, one for the page of that day.
+    const year = 2200 + randomInt(700)
+    const late = randomUUID()
+    const sameDay = randomUUID()
+    const loggedAt = `${year}-12-14T01:40:00.000Z`
+    await mara.client.from('expenses').insert({ id: late, title: 'Pay', amount_centavos: 50000, business_day: `${year}-12-12`, logged_at: loggedAt })
+    await mara.client.from('expenses').insert({ id: sameDay, title: 'Ice', amount_centavos: 2000, business_day: `${year}-12-14`, logged_at: loggedAt })
+    await mara.client.from('expenses').update({ deleted_at: new Date().toISOString() }).eq('id', late)
+    expect((await mara.client.rpc('restore_deleted', { kind: 'expense', item_id: late })).error).toBeNull()
+
+    const { data } = await mara.client.from('change_log').select('record_id, action, business_day').in('record_id', [late, sameDay]).order('id')
+    expect(data).toEqual([
+      { record_id: late, action: 'create', business_day: `${year}-12-12` },
+      { record_id: sameDay, action: 'create', business_day: null },
+      { record_id: late, action: 'delete', business_day: `${year}-12-12` },
+      { record_id: late, action: 'restore', business_day: `${year}-12-12` },
+    ])
+    // The reader of the app gets the day too.
+    const lines = await read({ kind: 'expense', after: { changed_at: `${year}-12-15T00:00:00.000Z`, id: 0 }, limit: 2 })
+    expect(lines.map((l) => [l.record_name, l.business_day])).toEqual([
+      ['Ice', null],
+      ['Pay', `${year}-12-12`],
+    ])
+  })
+
   it('lets a signed-in Staff member only read the Change log', async () => {
     const mara = await newStaffMember('Mara')
     const id = await newProduct(mara)

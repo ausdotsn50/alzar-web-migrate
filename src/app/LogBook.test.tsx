@@ -263,14 +263,14 @@ describe('The parts of the page', () => {
     expect(within(part('Walk-in orders')).getByText('No walk-in orders.')).toBeInTheDocument()
   })
 
-  it('offers Add in Expenses on today only, until an Expense has its own day', async () => {
+  it('offers Add in Expenses on every day (#97)', async () => {
     await openLogBook(await station(ORDERS, EXPENSES))
     expect(within(part('Expenses')).getByRole('button', { name: 'Add expense' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
 
-    expect(within(part('Expenses')).queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument()
     expect(await within(part('Expenses')).findByText('Water bill')).toBeInTheDocument()
+    expect(within(part('Expenses')).getByRole('button', { name: 'Add expense' })).toBeInTheDocument()
   })
 })
 
@@ -361,7 +361,11 @@ describe('Midnight', () => {
     expect(screen.getByRole('region', { name: 'Net income of the day' })).toBeInTheDocument()
     await expectFigures({ net: '−₱22.00', revenue: '₱208.00', expenses: '₱230.00' })
     expect(screen.getByRole('button', { name: 'Day after' })).toBeEnabled()
-    expect(within(part('Expenses')).queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument()
+
+    // An Expense typed now still goes under the day of the page.
+    await userEvent.click(within(part('Expenses')).getByRole('button', { name: 'Add expense' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Log expense' })).getByText('For Yesterday, Dec 14')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Day after' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Today, Dec 15' })).toBeInTheDocument()

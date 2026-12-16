@@ -13,6 +13,8 @@ export type ChangeLine = {
   old_value: string | null
   new_value: string | null
   orders_count: number | null
+  /** The Business day of the entry, as "2026-12-12", only when it is not the day of the change (#97). */
+  business_day: string | null
   /** The name of the Customer of an Order, as it was when the line was written, if it had one (#99). */
   customer_name?: string | null
   /** True for a line about a walk-in Utang (#99). */
@@ -41,6 +43,9 @@ const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', ex
 const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const
 
 const money = (centavos: string | null) => (centavos === null ? '' : peso(Number(centavos)))
+const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+/** " for Dec 12" when the line names a Business day, else nothing. */
+const forDay = (day: string | null) => (day ? ` for ${monthDay.format(new Date(`${day}T00:00:00Z`))}` : '')
 
 /** What changed, in a few words, then who changed it: "Price ₱22.00 to ₱25.00 | Ben". The headline names the record. */
 export function changeText(line: ChangeLine): string {
@@ -48,11 +53,11 @@ export function changeText(line: ChangeLine): string {
   return line.staff_name ? `${what} | ${line.staff_name}` : what
 }
 
-function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders, customer_name: customer, is_utang: utang }: ChangeLine): string {
+function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders, business_day: day, customer_name: customer, is_utang: utang }: ChangeLine): string {
   if (kind === 'fee') return `${money(from)} to ${money(to)}`
   // A walk-in Utang stays a line about an Order. It names the Customer and says that it is Utang.
   if (kind === 'order' && utang) return `Utang${customer ? ` of ${customer}` : ''} ${DONE_WORD[action]}`
-  if (kind === 'expense') return `${money(to)} expense ${DONE_WORD[action]}`
+  if (kind === 'expense') return `${money(to)} expense${forDay(day)} ${DONE_WORD[action]}`
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {
     if (field === 'name') return `Name was ${from}`

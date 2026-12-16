@@ -90,7 +90,10 @@ export type SalesReport = {
   byDay: DayTotals[]
 }
 
-/** The report of a range. Orders and Expenses outside it are left out; the caller leaves out deleted ones. */
+/**
+ * The report of a range. Orders and Expenses outside it are left out; the caller leaves out deleted ones. An Order
+ * counts on the day when staff logged it, and an Expense on its Business day (#97).
+ */
 export function salesReport(range: DayRange, orders: OrderLine[], expenses: ExpenseLine[]): SalesReport {
   const inRange = (loggedAt: string) => {
     const day = businessDay(storedTime(loggedAt))
@@ -107,8 +110,8 @@ export function salesReport(range: DayRange, orders: OrderLine[], expenses: Expe
   }
   let expensesCentavos = 0
   for (const e of expenses) {
-    const day = inRange(e.logged_at)
-    if (!day) continue
+    const day = e.business_day
+    if (day < range.from || day > range.to) continue
     expensesCentavos += e.amount_centavos
     expensesByDay.set(day, (expensesByDay.get(day) ?? 0) + e.amount_centavos)
   }
