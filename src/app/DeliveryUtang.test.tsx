@@ -86,7 +86,7 @@ async function openSheet() {
 
 /** Opens the Customer choice of the sheet, searches, and picks the Customer. */
 async function chooseCustomer(sheet: HTMLElement, search: string, name: string) {
-  await userEvent.click(within(sheet).getByRole('button', { name: /^(Choose|Change) customer$/ }))
+  await userEvent.click(await within(sheet).findByRole('button', { name: /^(Choose|Change) customer$/ }))
   await userEvent.type(within(sheet).getByRole('searchbox', { name: 'Search name or address' }), search)
   await userEvent.click(within(sheet).getByRole('button', { name: new RegExp(`^${name}`) }))
 }
@@ -111,7 +111,7 @@ describe('The Delivery utang sheet in the Log book', () => {
 
     const sheet = await openSheet()
     expect(within(sheet).getByText('For Today, Dec 14 | already in the delivered units')).toBeInTheDocument()
-    expect(within(sheet).getByText('Who did not pay?')).toBeInTheDocument()
+    expect(await within(sheet).findByText('Who did not pay?')).toBeInTheDocument()
     expect(within(sheet).queryByText('Optional')).not.toBeInTheDocument()
     expect(within(sheet).getByLabelText('Units not paid')).toBeInTheDocument()
     const products = within(sheet).getByRole('radiogroup', { name: 'Product' })
@@ -189,7 +189,7 @@ describe('The Delivery utang sheet in the Log book', () => {
     await openLogBook(db)
 
     const sheet = await openSheet()
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Choose customer' }))
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'Choose customer' }))
     await userEvent.type(within(sheet).getByRole('searchbox', { name: 'Search name or address' }), 'Lito Bautista')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add “Lito Bautista” as a new customer' }))
     expect(await within(sheet).findByText('Lito Bautista')).toBeInTheDocument()
@@ -230,8 +230,8 @@ describe('New delivery utang on the page of a Customer', () => {
     const sheet = await screen.findByRole('dialog', { name: /^Delivery utang/ })
     expect(within(sheet).getByText('Ana Reyes')).toBeInTheDocument()
     expect(within(sheet).getByText('For Today, Dec 14 | already in the delivered units')).toBeInTheDocument()
+    await userEvent.type(await within(sheet).findByLabelText('Units not paid'), '5')
     expect(within(sheet).queryByRole('region', { name: 'Customer' })).not.toBeInTheDocument()
-    await userEvent.type(within(sheet).getByLabelText('Units not paid'), '5')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Log utang | ₱100.00' }))
 
     expect(await screen.findByText('Utang logged | ₱100.00')).toBeInTheDocument()
@@ -280,7 +280,7 @@ describe('One delivery Utang', () => {
     await openWhoOwes()
     await userEvent.click(screen.getByRole('button', { name: /^Carlo Mendoza Last utang/ }))
     const page = screen.getByRole('dialog', { name: 'Carlo Mendoza' })
-    expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱100.00')
+    await waitFor(() => expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱100.00'))
 
     await userEvent.click(await within(page).findByRole('button', { name: /^5 × Slim gallon refill/ }))
     const sheet = await screen.findByRole('dialog', { name: '5 × Slim gallon refill' })

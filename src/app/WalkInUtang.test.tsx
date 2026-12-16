@@ -339,7 +339,8 @@ describe('The page of a Customer', () => {
     const page = await openAna(await station(UTANG))
 
     expect(within(page).getByText('Purok 4')).toBeInTheDocument()
-    expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱84.00')
+    // The Balance loads after the page opens.
+    await waitFor(() => expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱84.00'))
     expect(within(within(page).getByRole('list', { name: 'Utang and payments' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual([
       '1 × Round gallon refill Walk-in | Sun, Dec 13 +₱28.00 ₱84.00 left',
       '2 × Round gallon refill Walk-in | Fri, Dec 11 +₱56.00 ₱56.00 left',
