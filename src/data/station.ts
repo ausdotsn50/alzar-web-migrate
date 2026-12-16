@@ -207,11 +207,11 @@ export function missingFromOrder({ customerId, quantity, utang }: Pick<NewOrder,
 }
 
 /**
- * Deletes one Order, Product, Customer, Expense, Delivery count, or delivery Utang on the phone: it records who deleted it and when, and uploads later if the
+ * Deletes one Order, Product, Customer, Expense, Delivery count, delivery Utang, Utang payment, or Write-off on the phone: it records who deleted it and when, and uploads later if the
  * phone is offline. An item deleted already stays as it was. The Orders of a Product or Customer leave the phone's
  * figures at once through the queries (useOrdersOfDay), and the server deletes them when the Delete arrives.
  */
-export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'expenses' | 'delivery_counts' | 'utangs', staffId: string): (id: string) => Promise<void> {
+export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'expenses' | 'delivery_counts' | 'utangs' | 'utang_payments' | 'write_offs', staffId: string): (id: string) => Promise<void> {
   const db = usePowerSync()
   return useCallback(
     async (id) => {

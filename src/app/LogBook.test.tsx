@@ -198,11 +198,11 @@ describe('Net income', () => {
 })
 
 describe('The parts of the page', () => {
-  it('has Delivered, Expenses, New utang, and Walk-in orders, in the order of the paper, and none of the old Today tab', async () => {
+  it('has Delivered, Expenses, New utang, Old utang paid, and Walk-in orders, in the order of the paper, and none of the old Today tab', async () => {
     await openLogBook(await station(ORDERS, EXPENSES))
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Today, Dec 14', 'Delivered', 'Expenses', 'New utang', 'Walk-in orders'])
+    expect(headings).toEqual(['Today, Dec 14', 'Delivered', 'Expenses', 'New utang', 'Old utang paid', 'Walk-in orders'])
     expect(screen.queryByRole('button', { name: 'Sales' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Expenses/ })).not.toBeInTheDocument()
     expect(screen.queryByText('By product')).not.toBeInTheDocument()
