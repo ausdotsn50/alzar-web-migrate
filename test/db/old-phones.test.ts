@@ -331,9 +331,10 @@ describe('A phone on the Log book version of 2026-12-17', () => {
     ])
 
     expect(problems).toEqual([])
-    for (const [table, id] of entriesOf(phone)) {
-      const { data } = await mara.client.from(table).select('deleted_at, deleted_with').eq('id', id).single()
-      expect({ table, ...data }).toEqual({ table, deleted_at: expect.any(String), deleted_with: null })
+    // Each entry keeps the time of its own Delete, from before the Delete of its Customer or Product.
+    for (const [i, [table, id]] of entriesOf(phone).entries()) {
+      const { data } = await mara.client.from(table).select('deleted_at').eq('id', id).single()
+      expect({ table, deletedAt: Date.parse(data!.deleted_at) }).toEqual({ table, deletedAt: Date.parse(at(30 + i)) })
     }
     for (const { table, id } of late) {
       const { data } = await mara.client.from(table).select('deleted_with').eq('id', id).single()
