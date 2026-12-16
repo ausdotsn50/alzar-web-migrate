@@ -175,6 +175,35 @@ describe('Change log lines', () => {
     expect((await linesOf(mara, productId)).at(-1)).toMatchObject({ action: 'delete', orders_count: 1 })
   })
 
+  it('names the Customer and marks the line of a walk-in Utang, when it is logged and when it is deleted (#99)', async () => {
+    const mara = await newStaffMember('Mara')
+    const productId = await newProduct(mara)
+    const customerId = randomUUID()
+    await mara.client.from('customers').insert({ id: customerId, name: 'Ana Reyes', created_at: CREATED, last_changed_at: CREATED, name_changed_at: CREATED, address_changed_at: CREATED })
+    const order = { product_id: productId, customer_id: customerId, type: 'walk-in', quantity: 3, unit_price_centavos: 2500, delivery_fee_centavos: 0, total_centavos: 7500 }
+    const utangId = randomUUID()
+    const paidId = randomUUID()
+    const noCustomerId = await newOrder(mara, productId)
+    // One upload at a time, as a phone sends them. A bulk insert would fill the missing mark of the paid one with null.
+    for (const row of [
+      { ...order, id: utangId, is_utang: true, logged_at: '2026-12-14T01:00:00.000Z' },
+      { ...order, id: paidId, logged_at: '2026-12-14T01:10:00.000Z' },
+    ]) {
+      expect((await mara.client.from('orders').insert(row)).error).toBeNull()
+    }
+    await mara.client.from('orders').update({ deleted_at: '2026-12-14T01:30:00.000Z' }).eq('id', utangId)
+
+    const marks = async (id: string) =>
+      (await mara.client.from('change_log').select('action, record_name, customer_name, is_utang').eq('record_id', id).order('changed_at')).data
+    expect(await marks(utangId)).toEqual([
+      { action: 'create', record_name: '3 × Round gallon refill', customer_name: 'Ana Reyes', is_utang: true },
+      { action: 'delete', record_name: '3 × Round gallon refill', customer_name: 'Ana Reyes', is_utang: true },
+    ])
+    expect(await marks(paidId)).toEqual([{ action: 'create', record_name: '3 × Round gallon refill', customer_name: 'Ana Reyes', is_utang: false }])
+    expect(await marks(noCustomerId)).toEqual([{ action: 'create', record_name: '3 × Round gallon refill', customer_name: null, is_utang: false }])
+    expect(await marks(productId)).toEqual([{ action: 'create', record_name: 'Round gallon refill', customer_name: null, is_utang: false }])
+  })
+
   it('names the Business day of an Expense in its lines when it is not the day of the change (#97)', async () => {
     const mara = await newStaffMember('Mara')
     const read = readChangeLogWith(mara.client)

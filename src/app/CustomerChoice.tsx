@@ -8,18 +8,15 @@ import { Notice } from '../ui/Screen'
  * The Customer part of the Log order sheet. It shows the chosen Customer or "No customer", and a button that opens
  * a search over the saved Customers by name or address. A tap on a Customer chooses it and closes the search.
  * If no saved name matches the typed name, whatever its capital letters, the search offers to add it as a new Customer
- * with no address, and then chooses it (#96). It saves on the phone, so it works offline.
- * `required` is true for a Delivery order, which needs a saved Customer.
+ * with no address, and then chooses it (#96). It saves on the phone, so it works offline. A Customer is optional.
  */
 export function CustomerChoice({
   staffId,
   customerId,
-  required,
   onChange,
 }: {
   staffId: string
   customerId: string | null
-  required: boolean
   onChange: (id: string | null) => void
 }) {
   const customers = useCustomers()
@@ -69,13 +66,13 @@ export function CustomerChoice({
     <section aria-label="Customer" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-semibold text-slate-600">Customer</h3>
-        {!required && <span className="text-sm text-slate-600">Optional</span>}
+        <span className="text-sm text-slate-600">Optional</span>
       </div>
       {picking ? (
         <div className="flex flex-col gap-2">
           <SearchField label="Search name or address" value={query} onChange={setQuery} autoFocus />
           <ul className="divide-y divide-slate-200 rounded-xl ring-1 ring-slate-200">
-            {!required && chosen && (
+            {chosen && (
               <li>
                 <button type="button" onClick={() => choose(null)} className="flex min-h-14 w-full items-center px-3 py-2 text-left text-slate-600 active:bg-brand-soft">
                   No customer
@@ -122,7 +119,7 @@ export function CustomerChoice({
                 <span className="text-sm break-words text-slate-600">{chosen.address || 'No address'}</span>
               </>
             ) : (
-              <span className="text-slate-600">{required ? 'Needed for a delivery' : 'No customer'}</span>
+              <span className="text-slate-600">No customer</span>
             )}
           </div>
           <button

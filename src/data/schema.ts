@@ -55,6 +55,8 @@ const orders = new Table(
     unit_price_centavos: column.integer,
     delivery_fee_centavos: column.integer,
     total_centavos: column.integer,
+    /** 1 if the Customer did not pay at the time (#99). A walk-in Utang needs a Customer. Empty or 0 is paid. */
+    is_utang: column.integer,
     logged_by: column.text,
     logged_at: column.text,
     deleted_by: column.text,

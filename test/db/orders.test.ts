@@ -297,3 +297,103 @@ describe('Upload from the phone', () => {
   })
 })
 
+
+// Ticket #99: a Walk-in order can be Utang. The mark stays on the Order, and an Order with no mark is paid.
+describe('Walk-in utang', () => {
+  async function newCustomer(staff: TestStaff): Promise<string> {
+    const id = randomUUID()
+    const { error } = await staff.client.from('customers').insert({ id, name: 'Ana Reyes' })
+    if (error) throw error
+    return id
+  }
+
+  it('keeps the Utang mark on a Walk-in order with a Customer', async () => {
+    const mara = await newStaffMember('Mara')
+    const order = { ...walkInOrder(await newProduct(mara)), customer_id: await newCustomer(mara), is_utang: true }
+
+    expect((await mara.client.from('orders').insert(order)).error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('is_utang').eq('id', order.id).single()
+    expect(data).toEqual({ is_utang: true })
+  })
+
+  it('refuses an Order marked as Utang with no Customer', async () => {
+    const mara = await newStaffMember('Mara')
+
+    const { error } = await mara.client.from('orders').insert({ ...walkInOrder(await newProduct(mara)), is_utang: true })
+
+    expect(error?.code).toBe('23514')
+  })
+
+  it('treats an Order with no mark as paid, as from an old phone', async () => {
+    const mara = await newStaffMember('Mara')
+    const order = { ...walkInOrder(await newProduct(mara)), customer_id: await newCustomer(mara) }
+
+    expect((await mara.client.from('orders').insert(order)).error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('is_utang').eq('id', order.id).single()
+    expect(data).toEqual({ is_utang: false })
+  })
+
+  it('still accepts a Delivery order', async () => {
+    const mara = await newStaffMember('Mara')
+    const order = { ...walkInOrder(await newProduct(mara)), customer_id: await newCustomer(mara), type: 'delivery', delivery_fee_centavos: 500, total_centavos: 6600 }
+
+    expect((await mara.client.from('orders').insert(order)).error).toBeNull()
+  })
+
+  it('refuses a change of the mark, in either way', async () => {
+    const mara = await newStaffMember('Mara')
+    const customerId = await newCustomer(mara)
+    const paid = { ...walkInOrder(await newProduct(mara)), customer_id: customerId }
+    const utang = { ...paid, id: randomUUID(), is_utang: true }
+    // One upload at a time, as a phone sends them. A bulk insert would fill the missing mark of `paid` with null.
+    for (const order of [paid, utang]) expect((await mara.client.from('orders').insert(order)).error).toBeNull()
+
+    expect((await mara.client.from('orders').update({ is_utang: true }).eq('id', paid.id)).error?.message).toBe('An Order cannot change. Delete it and log it again.')
+    expect((await mara.client.from('orders').update({ is_utang: false }).eq('id', utang.id)).error?.message).toBe('An Order cannot change. Delete it and log it again.')
+  })
+
+  it('accepts the same Utang upload twice, and an upload again without the mark keeps it', async () => {
+    const mara = await newStaffMember('Mara')
+    const withoutMark = { ...walkInOrder(await newProduct(mara)), customer_id: await newCustomer(mara) }
+    const order = { ...withoutMark, is_utang: true }
+
+    expect((await mara.client.from('orders').upsert(order)).error).toBeNull()
+    expect((await mara.client.from('orders').upsert(order)).error).toBeNull()
+    expect((await mara.client.from('orders').upsert(withoutMark)).error).toBeNull()
+
+    const { data } = await mara.client.from('orders').select('is_utang').eq('id', order.id).single()
+    expect(data).toEqual({ is_utang: true })
+  })
+
+  it('uploads a queued Utang from the phone, where the mark is the number 1', async () => {
+    const mara = await newStaffMember('Mara')
+    const customerId = await newCustomer(mara)
+    const productId = await newProduct(mara)
+    const dir = mkdtempSync(join(tmpdir(), 'alzar-upload-'))
+    const phone = new PowerSyncDatabase({ schema: AppSchema, database: { dbFilename: 'alzar.db', dbLocation: dir } })
+    await phone.init()
+    try {
+      const paid = { ...walkInOrder(productId), customer_id: customerId, is_utang: 0, logged_by: mara.id }
+      const utang = { ...walkInOrder(productId), customer_id: customerId, is_utang: 1, logged_by: mara.id }
+      for (const columns of [paid, utang]) {
+        await phone.execute(
+          `INSERT INTO orders (${Object.keys(columns).join(', ')}) VALUES (${Object.keys(columns).map(() => '?').join(', ')})`,
+          Object.values(columns),
+        )
+      }
+
+      const connector = new SupabaseConnector(mara.client, 'https://powersync.test')
+      await connector.uploadData(phone)
+      await connector.uploadData(phone)
+
+      expect(await phone.getNextCrudTransaction()).toBeNull()
+      const { data } = await mara.client.from('orders').select('id, is_utang').in('id', [paid.id, utang.id])
+      expect(Object.fromEntries((data ?? []).map((o) => [o.id, o.is_utang]))).toEqual({ [paid.id]: false, [utang.id]: true })
+    } finally {
+      await phone.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

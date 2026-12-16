@@ -38,9 +38,9 @@ export function WalkIn({ staffId, onOpenLogBook }: { staffId: string; onOpenLogB
           product={ordering}
           staffId={staffId}
           onClose={() => setOrdering(null)}
-          onLogged={(total) => {
+          onLogged={(total, utang) => {
             setOrdering(null)
-            show(`Order logged | ${peso(total)}`)
+            show(`${utang ? 'Utang logged' : 'Order logged'} | ${peso(total)}`)
           }}
         />
       )}

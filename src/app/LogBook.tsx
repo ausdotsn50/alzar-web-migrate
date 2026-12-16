@@ -5,6 +5,7 @@ import { peso, signedPeso } from '../data/money'
 import { addDays } from '../data/report'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
+import { useNewUtangOfDay } from '../data/utang'
 import { businessDay, clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
@@ -25,6 +26,7 @@ export function LogBook({ staffId }: { staffId: string }) {
   const today = useToday()
   const [day, setDay] = useState(today)
   const { figures, walkIns, deliveries, deliveryCounts, expenses } = useDay(day)
+  const newUtang = useNewUtangOfDay(day)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
   const [openCountId, setOpenCountId] = useState<string | null>(null)
@@ -71,6 +73,18 @@ export function LogBook({ staffId }: { staffId: string }) {
                 meta={clockTime(storedTime(e.logged_at))}
                 onOpen={() => setOpenExpenseId(e.id)}
               />
+            ))}
+          </ItemList>
+        )}
+      </Part>
+
+      <Part id="new-utang" title="New utang" note="These units already count in Revenue. Net income stays the same.">
+        {newUtang.length === 0 ? (
+          <EmptyNote>No new utang.</EmptyNote>
+        ) : (
+          <ItemList label="New utang">
+            {newUtang.map((u) => (
+              <AmountRow key={u.id} headline={u.customerName} detail={`${u.headline} | Walk-in`} amount={peso(u.changeCentavos)} onOpen={() => setOpenOrderId(u.id)} />
             ))}
           </ItemList>
         )}
@@ -301,7 +315,7 @@ function WalkInsByHour({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: s
                     <span className="flex h-5 items-center">
                       <TypeDot type={o.type} />
                     </span>
-                    <span>{o.customer_name ?? 'No customer'}</span>
+                    <span>{[o.customer_name ?? 'No customer', o.is_utang && 'Utang'].filter(Boolean).join(' | ')}</span>
                   </span>
                 }
               />
