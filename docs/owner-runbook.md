@@ -79,6 +79,41 @@ The Wipe removes deleted items 30 days after their Delete. It runs every night a
 
 Do this task once after launch. Do it again after a Rebuild from backup.
 
+## Release a database change
+
+If a pull request adds or changes a file in `supabase/migrations` or `powersync/sync-config.yaml`, do this task to release it. Every merge to `main` goes live at once, so the live database and the sync rules must change before the merge.
+
+Do not start until these three things are true:
+
+- Both checks on the pull request pass. The database tests then show that the new database still accepts what old phones send.
+- The change only adds to the database or loosens a rule. The live version of the app keeps running on it until the last phone updates.
+- The owner approved every changed screen on real phones.
+
+First, change the live database:
+
+1. In `alzar-wrs-backups` on GitHub, open Actions, then Backup. Click "Run workflow". Wait until the run ends with success.
+2. Open the step "Count the records" in that run. Make sure that the counts are what you expect.
+3. Open a terminal in the repo folder. Run `gh pr checkout <number>`, with the number of the pull request.
+4. Run `npx supabase link --project-ref <live ref>`. The live ref is `SUPABASE_LIVE_PROJECT_REF` in `.env.local`.
+5. Run `npm run db:push -- --dry-run`. Make sure that it prints `Target: project <live ref>`, and lists only the new migrations.
+6. Run `npm run db:push`.
+7. Link the folder to the test project again, with `npx supabase link --project-ref <test ref>`. The test ref is `SUPABASE_TEST_PROJECT_REF` in `.env.local`.
+
+Then release the sync rules and the app:
+
+1. If `powersync/sync-config.yaml` changed, open the live instance in the PowerSync dashboard, then Sync Streams. Paste the file, and click Deploy. Wait until the initial replication is done.
+2. Merge the pull request. Wait until the Cloudflare build of `main` ends with success.
+3. In the repo folder, run `git switch main`, then `git pull`.
+4. Run `npm run backend:check`. Make sure that every line starts with ✓.
+5. Open the new version on one phone. Make sure that the changed screens work and that the phone syncs.
+6. If the old version can now show wrong numbers or log something twice, do the task "Raise the minimum version" on the same day.
+
+If the new version fails, go back to the old version:
+
+1. If you raised the minimum version, set the older version again first. Otherwise every phone stops on "Update needed".
+2. In the Cloudflare dashboard, open the Worker `alzar-wrs`, then Deployments. Roll back to the version before the release.
+3. Leave the database and the sync rules as they are. New entries stay in the database, but the old version does not show them.
+
 ## Raise the minimum version
 
 If a server change does not work with older versions of the app, do this task. Do not do it for other changes. Phones below the minimum version show "Update needed" until they reload.
