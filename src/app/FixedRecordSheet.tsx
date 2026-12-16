@@ -9,10 +9,11 @@ import { Sheet } from '../ui/Sheet'
 const CANNOT_CHANGE = {
   order: 'An order cannot change. To fix it, delete it and log it again.',
   expense: 'An expense cannot change. To fix it, delete it and log it again.',
+  'delivery count': 'A delivery count cannot change. To fix it, delete it and log it again.',
 }
 
 /**
- * The sheet of a record that cannot change after staff log it: an Order or an Expense. It shows the details its row
+ * The sheet of a record that cannot change after staff log it: an Order, an Expense, or a Delivery count. It shows the details its row
  * leaves out and "Delete <kind>", which asks first. After the Delete, onDeleted closes the sheet, the question with it.
  */
 export function FixedRecordSheet({
@@ -25,7 +26,7 @@ export function FixedRecordSheet({
   onClose,
   onDeleted,
 }: {
-  kind: 'order' | 'expense'
+  kind: keyof typeof CANNOT_CHANGE
   title: string
   amountCentavos: number
   /** The rows of the sheet: a term and its value. */
