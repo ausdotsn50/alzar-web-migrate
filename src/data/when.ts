@@ -69,6 +69,16 @@ export function loggedText(loggedAt: string, byName: string | null): string {
   return `${clockTime(storedTime(loggedAt))}${byName ? ` by ${byName}` : ''}`
 }
 
+/**
+ * The Logged line of an entry with a Business day (#97): "9:30 AM by Ben" when staff logged it on that day, else
+ * "Dec 14, 9:30 AM by Ben", the day of typing.
+ */
+export function loggedForDayText(loggedAt: string, byName: string | null, day: string): string {
+  const at = storedTime(loggedAt)
+  const text = loggedText(loggedAt, byName)
+  return businessDay(at) === day ? text : `${shortDateFormat.format(at)}, ${text}`
+}
+
 /** "Today", "Yesterday", "Friday" within a week, else "Dec 4": the day heading of a list by Business day. */
 export function dayHeading(at: Date, now: Date = new Date()): string {
   const text = whenText(at, now)

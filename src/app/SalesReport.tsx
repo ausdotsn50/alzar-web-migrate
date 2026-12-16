@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useExpensesBetween } from '../data/expenses'
+import { useExpensesOfDays } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
 import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
 import { useOrdersBetween, useToday } from '../data/sales'
@@ -26,7 +26,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const range = { from, to }
   const { start, end } = daysRange(from, to)
   const { rows: orders, ready: ordersReady } = useOrdersBetween(start, end)
-  const { rows: expenses, ready: expensesReady } = useExpensesBetween(start, end)
+  const { rows: expenses, ready: expensesReady } = useExpensesOfDays(from, to)
   // Until both load, they can still hold the old range, so Export waits for them.
   const ready = ordersReady && expensesReady
   const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])

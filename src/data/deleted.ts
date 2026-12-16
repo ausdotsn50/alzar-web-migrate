@@ -42,7 +42,7 @@ export function restoreWords(item: DeletedItem, now: Date = new Date()): { body:
   const orders = item.orders_count ?? 0
   const body =
     item.kind === 'expense'
-      ? `This ${peso(item.amount_centavos)} expense counts in Net income again on the day it was logged.`
+      ? `This ${peso(item.amount_centavos)} expense counts in Net income again on its day in the Log book.`
       : item.kind === 'order'
         ? 'This order counts in Revenue again on the day it was logged.'
         : orders
