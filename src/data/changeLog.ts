@@ -6,7 +6,7 @@ export type ChangeLine = {
   id: number
   changed_at: string
   staff_name: string | null
-  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee' | 'delivery_count'
+  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee' | 'delivery_count' | 'utang'
   record_name: string
   action: 'create' | 'edit' | 'delete' | 'restore'
   field: string | null
@@ -15,7 +15,7 @@ export type ChangeLine = {
   orders_count: number | null
   /** The Business day of the entry, as "2026-12-12", only when it is not the day of the change (#97). */
   business_day: string | null
-  /** The name of the Customer of an Order, as it was when the line was written, if it had one (#99). */
+  /** The name of the Customer of an Order or an Utang, as it was when the line was written, if it had one (#99, #100). */
   customer_name?: string | null
   /** True for a line about a walk-in Utang (#99). */
   is_utang?: boolean
@@ -28,6 +28,7 @@ export const CHANGE_FILTERS = [
   { kind: 'customer', label: 'Customers', empty: 'No changes to customers.' },
   { kind: 'order', label: 'Orders', empty: 'No changes to orders.' },
   { kind: 'delivery_count', label: 'Deliveries', empty: 'No changes to deliveries.' },
+  { kind: 'utang', label: 'Utang', empty: 'No changes to utang.' },
   { kind: 'expense', label: 'Expenses', empty: 'No changes to expenses.' },
   { kind: 'fee', label: 'Fee', empty: 'No changes to fee.' },
 ] as const
@@ -40,7 +41,7 @@ export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']
  */
 export type ChangeLogReader = (page: { kind: ChangeFilter; after?: Pick<ChangeLine, 'changed_at' | 'id'>; limit: number }) => Promise<ChangeLine[]>
 
-const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee', delivery_count: 'Delivery count' } as const
+const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee', delivery_count: 'Delivery count', utang: 'Utang' } as const
 const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const
 
 const money = (centavos: string | null) => (centavos === null ? '' : peso(Number(centavos)))
@@ -61,6 +62,8 @@ function changeWords({ record_kind: kind, action, field, old_value: from, new_va
   if (kind === 'expense') return `${money(to)} expense${forDay(day)} ${DONE_WORD[action]}`
   // A Delivery count (#98): "₱2,200.00 delivery count for Dec 12 logged". Its headline names the units and the Product.
   if (kind === 'delivery_count') return `${money(to)} delivery count${forDay(day)} ${DONE_WORD[action]}`
+  // A delivery Utang (#100): "₱100.00 utang of Ana Reyes for Dec 12 logged". Its headline names the units and the Product.
+  if (kind === 'utang') return `${money(to)} utang${customer ? ` of ${customer}` : ''}${forDay(day)} ${DONE_WORD[action]}`
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {
     if (field === 'name') return `Name was ${from}`

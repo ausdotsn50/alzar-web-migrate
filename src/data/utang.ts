@@ -1,12 +1,15 @@
 // The entries of utang and the Balance of each Customer (#99), worked out from the phone's copy, so they show offline
 // and change at once after a Delete. "Who owes", the page of a Customer, and the New utang part of the Log book use
-// this module. Later tickets of spec #93 add their entries here: delivery Utang, Utang payments, and Write-offs.
-import { useQuery } from '@powersync/react'
-import { useMemo } from 'react'
+// this module. It holds walk-in Utang (#99) and delivery Utang (#100). Later tickets of spec #93 add their entries
+// here: Utang payments and Write-offs.
+import { usePowerSync, useQuery } from '@powersync/react'
+import { useCallback, useMemo } from 'react'
+import { deliveredPrice, MAX_UNITS } from './deliveries'
+import type { Product } from './station'
 import { businessDay, storedTime } from './when'
 
 /** The kinds of entry that change a Balance. A walk-in Utang is an Order with the Utang mark. */
-export type UtangKind = 'walk-in utang'
+export type UtangKind = 'walk-in utang' | 'delivery utang'
 
 /** One entry of a Customer's utang. */
 export type UtangEntry = {
@@ -18,34 +21,54 @@ export type UtangEntry = {
   headline: string
   /** What it does to the Balance, in centavos: above zero raises it, below zero lowers it. */
   changeCentavos: number
-  /** The Business day it belongs to, as "2026-12-14". A walk-in Utang belongs to the day when staff logged it. */
+  /**
+   * The Business day it belongs to, as "2026-12-14". A walk-in Utang belongs to the day when staff logged it. A
+   * delivery Utang belongs to the day of the Log book page where staff typed it.
+   */
   day: string
   /** The phone time of logging, as stored. */
   loggedAt: string
 }
 
-type EntryRow = { id: string; customer_id: string; customer_name: string; headline: string; change_centavos: number; logged_at: string }
+type EntryRow = {
+  id: string
+  kind: UtangKind
+  customer_id: string
+  customer_name: string
+  headline: string
+  change_centavos: number
+  /** Only a delivery Utang has one. */
+  business_day: string | null
+  logged_at: string
+}
 
 /**
  * Every entry that counts, as rows. It leaves out a deleted entry, and an entry whose Customer or Product is deleted on
  * this phone or gone from it, so a Delete shows at once, even offline, and also after it syncs.
  */
 const ENTRIES = `
-  SELECT o.id, o.customer_id, c.name AS customer_name, o.quantity || ' × ' || p.name AS headline,
-         o.total_centavos AS change_centavos, o.logged_at
+  SELECT o.id, 'walk-in utang' AS kind, o.customer_id, c.name AS customer_name, o.quantity || ' × ' || p.name AS headline,
+         o.total_centavos AS change_centavos, NULL AS business_day, o.logged_at
   FROM orders o
   JOIN customers c ON c.id = o.customer_id AND c.deleted_at IS NULL
   JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
-  WHERE o.deleted_at IS NULL AND o.is_utang = 1`
+  WHERE o.deleted_at IS NULL AND o.is_utang = 1
+  UNION ALL
+  SELECT u.id, 'delivery utang' AS kind, u.customer_id, c.name AS customer_name, u.units || ' × ' || p.name AS headline,
+         u.total_centavos AS change_centavos, u.business_day, u.logged_at
+  FROM utangs u
+  JOIN customers c ON c.id = u.customer_id AND c.deleted_at IS NULL
+  JOIN products p ON p.id = u.product_id AND p.deleted_at IS NULL
+  WHERE u.deleted_at IS NULL`
 
 const fromRow = (r: EntryRow): UtangEntry => ({
   id: r.id,
-  kind: 'walk-in utang',
+  kind: r.kind,
   customerId: r.customer_id,
   customerName: r.customer_name,
   headline: r.headline,
   changeCentavos: r.change_centavos,
-  day: businessDay(storedTime(r.logged_at)),
+  day: r.business_day ?? businessDay(storedTime(r.logged_at)),
   loggedAt: r.logged_at,
 })
 
@@ -109,4 +132,69 @@ export function useCustomerUtang(customerId: string): { balanceCentavos: number;
 export function useNewUtangOfDay(day: string): UtangEntry[] {
   const entries = useUtangEntries()
   return useMemo(() => entries.filter((e) => e.day === day && e.changeCentavos > 0).reverse(), [entries, day])
+}
+
+/** A delivery Utang as its sheet shows it, with the current names of its Customer, Product, and Staff member. */
+export type DeliveryUtangLine = {
+  id: string
+  business_day: string
+  customer_name: string
+  product_name: string
+  units: number
+  unit_price_centavos: number
+  delivery_fee_centavos: number
+  total_centavos: number
+  logged_at: string
+  logged_by_name: string | null
+}
+
+/** One delivery Utang that is not deleted, once it loads, or null. */
+export function useDeliveryUtang(id: string): DeliveryUtangLine | null {
+  const { data } = useQuery<DeliveryUtangLine>(
+    `SELECT u.id, u.business_day, c.name AS customer_name, p.name AS product_name, u.units, u.unit_price_centavos,
+            u.delivery_fee_centavos, u.total_centavos, u.logged_at, s.name AS logged_by_name
+     FROM utangs u
+     JOIN customers c ON c.id = u.customer_id
+     JOIN products p ON p.id = u.product_id
+     LEFT JOIN staff s ON s.id = u.logged_by
+     WHERE u.id = ? AND u.deleted_at IS NULL`,
+    [id],
+  )
+  return data[0] ?? null
+}
+
+/** A delivery Utang before staff log it. The units are the units not paid. */
+export type NewDeliveryUtang = { day: string; customerId: string | null; product: Product | null; units: number }
+
+/** What a delivery Utang still needs before it can be logged, or null when nothing. */
+export function missingFromDeliveryUtang({ customerId, product, units }: NewDeliveryUtang): 'Choose a customer' | 'Enter the units' | 'Choose a product' | null {
+  if (!customerId) return 'Choose a customer'
+  if (!Number.isInteger(units) || units <= 0 || units > MAX_UNITS) return 'Enter the units'
+  if (!product) return 'Choose a product'
+  return null
+}
+
+/**
+ * Logs one delivery Utang under the Business day given, at the phone time, online or offline. It saves the base price
+ * and the Delivery fee in use now, so a later change does not change the Balance. Resolves to its total.
+ */
+export function useLogDeliveryUtang(staffId: string): (draft: NewDeliveryUtang & { feeCentavos: number }) => Promise<number> {
+  const db = usePowerSync()
+  return useCallback(
+    async (draft) => {
+      const missing = missingFromDeliveryUtang(draft)
+      if (missing) throw new Error(missing)
+      const { day, customerId, units, feeCentavos } = draft
+      const product = draft.product!
+      const total = deliveredPrice(product, feeCentavos) * units
+      // uuid() makes the ID on the phone, so two offline phones never make the same one.
+      await db.execute(
+        `INSERT INTO utangs (id, business_day, customer_id, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+         VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [day, customerId, product.id, units, product.base_price_centavos, feeCentavos, total, staffId, new Date().toISOString()],
+      )
+      return total
+    },
+    [db, staffId],
+  )
 }

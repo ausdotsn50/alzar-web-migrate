@@ -227,7 +227,8 @@ describe('Walk-in utang in the Log book', () => {
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Net income today' })).toHaveTextContent('₱56.00Revenue₱56.00Expenses₱0.00'))
     const newUtang = part('New utang')
-    expect(within(within(newUtang).getByRole('list')).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Ana Reyes 2 × Round gallon refill | Walk-in ₱56.00'])
+    // The entries of utang come from their own query, so they can load after the figures.
+    expect(within(await within(newUtang).findByRole('list')).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Ana Reyes 2 × Round gallon refill | Walk-in ₱56.00'])
     expect(within(newUtang).getByText('These units already count in Revenue. Net income stays the same.')).toBeInTheDocument()
     expect(within(part('Walk-in orders')).getByText('Ana Reyes | Utang')).toBeInTheDocument()
   })
@@ -339,7 +340,8 @@ describe('The page of a Customer', () => {
     const page = await openAna(await station(UTANG))
 
     expect(within(page).getByText('Purok 4')).toBeInTheDocument()
-    expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱84.00')
+    // The Balance loads after the page opens.
+    await waitFor(() => expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Owes₱84.00'))
     expect(within(within(page).getByRole('list', { name: 'Utang and payments' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual([
       '1 × Round gallon refill Walk-in | Sun, Dec 13 +₱28.00 ₱84.00 left',
       '2 × Round gallon refill Walk-in | Fri, Dec 11 +₱56.00 ₱56.00 left',

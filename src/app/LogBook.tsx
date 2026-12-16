@@ -4,15 +4,17 @@ import { deliveryCountHeadline, type DeliveryCountLine } from '../data/deliverie
 import { peso, signedPeso } from '../data/money'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
-import { useNewUtangOfDay } from '../data/utang'
+import { useNewUtangOfDay, type UtangEntry } from '../data/utang'
 import { addDays, businessDay, clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
 import { useToast } from '../ui/Toast'
+import { DeliveryUtangSheet } from './DeliveryUtangSheet'
 import { FixedRecordSheet } from './FixedRecordSheet'
 import { LogDeliveredSheet } from './LogDeliveredSheet'
+import { LogDeliveryUtangSheet } from './LogDeliveryUtangSheet'
 import { LogExpenseSheet } from './LogExpenseSheet'
 import { OrderSheet, orderHeadline } from './OrderSheet'
 import { TypeDot } from './TypeTile'
@@ -29,8 +31,10 @@ export function LogBook({ staffId }: { staffId: string }) {
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
   const [openCountId, setOpenCountId] = useState<string | null>(null)
+  const [openUtangId, setOpenUtangId] = useState<string | null>(null)
   const [logging, setLogging] = useState(false)
   const [loggingDelivered, setLoggingDelivered] = useState(false)
+  const [loggingUtang, setLoggingUtang] = useState(false)
   const deleteExpense = useDeleteRecord('expenses', staffId)
   const deleteCount = useDeleteRecord('delivery_counts', staffId)
   const { show, toast } = useToast()
@@ -77,16 +81,14 @@ export function LogBook({ staffId }: { staffId: string }) {
         )}
       </Part>
 
-      <Part id="new-utang" title="New utang" note="These units already count in Revenue. Net income stays the same.">
-        {newUtang.length === 0 ? (
-          <EmptyNote>No new utang.</EmptyNote>
-        ) : (
-          <ItemList label="New utang">
-            {newUtang.map((u) => (
-              <AmountRow key={u.id} headline={u.customerName} detail={`${u.headline} | Walk-in`} amount={peso(u.changeCentavos)} onOpen={() => setOpenOrderId(u.id)} />
-            ))}
-          </ItemList>
-        )}
+      {/* A delivery Utang goes under the day of the page, so Add shows on every day (#100). */}
+      <Part
+        id="new-utang"
+        title="New utang"
+        add={{ label: 'Add utang', onClick: () => setLoggingUtang(true) }}
+        note="These units already count in Revenue. Net income stays the same."
+      >
+        <NewUtangRows entries={newUtang} onOpenOrder={setOpenOrderId} onOpenUtang={setOpenUtangId} />
       </Part>
 
       <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
@@ -101,6 +103,28 @@ export function LogBook({ staffId }: { staffId: string }) {
           onLogged={({ units, centavos }) => {
             setLoggingDelivered(false)
             show(`${units} delivered | ${peso(centavos)}`)
+          }}
+        />
+      )}
+      {loggingUtang && (
+        <LogDeliveryUtangSheet
+          staffId={staffId}
+          day={day}
+          onClose={() => setLoggingUtang(false)}
+          onLogged={(total) => {
+            setLoggingUtang(false)
+            show(`Utang logged | ${peso(total)}`)
+          }}
+        />
+      )}
+      {openUtangId && (
+        <DeliveryUtangSheet
+          id={openUtangId}
+          staffId={staffId}
+          onClose={() => setOpenUtangId(null)}
+          onDeleted={(headline) => {
+            setOpenUtangId(null)
+            show(`Deleted ${headline}`)
           }}
         />
       )}
@@ -279,6 +303,27 @@ function DeliveredRows({
           />
         )
       })}
+    </ItemList>
+  )
+}
+
+/**
+ * The New utang part: the Utang of the day, newest first, with the Customer first. A walk-in Utang says so, and a tap
+ * opens its Order. A tap on a delivery Utang opens its own sheet. Both have Delete.
+ */
+function NewUtangRows({ entries, onOpenOrder, onOpenUtang }: { entries: UtangEntry[]; onOpenOrder: (id: string) => void; onOpenUtang: (id: string) => void }) {
+  if (entries.length === 0) return <EmptyNote>No new utang.</EmptyNote>
+  return (
+    <ItemList label="New utang">
+      {entries.map((u) => (
+        <AmountRow
+          key={u.id}
+          headline={u.customerName}
+          detail={u.kind === 'walk-in utang' ? `${u.headline} | Walk-in` : u.headline}
+          amount={peso(u.changeCentavos)}
+          onOpen={() => (u.kind === 'walk-in utang' ? onOpenOrder(u.id) : onOpenUtang(u.id))}
+        />
+      ))}
     </ItemList>
   )
 }
