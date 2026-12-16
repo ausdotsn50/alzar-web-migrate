@@ -83,21 +83,21 @@ A person who has their own login to Alzar. Every **Staff member** can do everyth
 _Avoid_: User, account, admin, device
 
 **Change log**:
-The full record of every change to a **Product**, **Customer**, **Order**, **Expense**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
+The full record of every change to a **Product**, **Customer**, **Order**, **Expense**, **Delivery count**, **Utang**, **Utang payment**, **Write-off**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
 _Avoid_: Audit trail, activity feed, history
 
 ## Deleting
 
 **Delete**:
-Hiding a **Product**, **Customer**, **Order**, or **Expense** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted **Order** does not count in **Revenue**, a deleted **Expense** does not count in **Net income**, and deleting a **Customer** or a **Product** also deletes all of its **Orders**.
+Hiding a **Product**, **Customer**, **Order**, **Expense**, **Delivery count**, **Utang**, **Utang payment**, or **Write-off** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted entry does not count in **Revenue**, **Net income**, or a **Balance**. The **Delete** of a **Customer** or a **Product** also deletes the entries that belong to it. An **Utang payment** and a **Write-off** belong to a **Customer**, never to a **Product**.
 _Avoid_: Remove, archive, soft delete
 
 **Restore**:
-Undoing a **Delete** within 30 days, which brings back the item together with the **Orders** that the **Delete** took with it.
+Undoing a **Delete** within 30 days, which brings back the item together with the entries that the **Delete** took with it.
 _Avoid_: Undelete, recover
 
 **Wipe**:
-The permanent removal of a deleted item, its deleted **Orders**, and their lines in the **Change log**, 30 days after the **Delete**. A wiped item stays in **Backups** until they expire, at most 30 days later.
+The permanent removal of a deleted item, its deleted entries, and their lines in the **Change log**, 30 days after the **Delete**. A wiped item stays in **Backups** until they expire, at most 30 days later.
 _Avoid_: Purge, hard delete
 
 ## Backups
