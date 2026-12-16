@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { signInWith } from '../backend/auth'
@@ -35,7 +35,10 @@ describe('Alzar has moved', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     const sheet = screen.getByRole('dialog', { name: 'Sign out?' })
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Sign out' }))
+    // The button stays off until the phone has counted the changes that wait to sync.
+    const signOut = within(sheet).getByRole('button', { name: 'Sign out' })
+    await waitFor(() => expect(signOut).toBeEnabled())
+    await userEvent.click(signOut)
     expect(account.signOut).toHaveBeenCalledOnce()
   })
 
