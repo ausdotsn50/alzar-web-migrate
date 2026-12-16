@@ -159,9 +159,11 @@ describe('Order sheet', () => {
           logged_at: '2026-12-14T02:00:00.000Z',
           product_id: ROUND,
           product_name: 'Round gallon refill',
+          customer_id: '1c2d3e4f-0000-4000-8000-000000000001',
           customer_name: 'Ana Reyes',
           customer_address: '',
           logged_by_name: 'Mara',
+          is_utang: 0,
         }}
         staffId={MARA}
         onClose={() => {}}

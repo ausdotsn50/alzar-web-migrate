@@ -198,11 +198,11 @@ describe('Net income', () => {
 })
 
 describe('The parts of the page', () => {
-  it('has Delivered, Expenses, and Walk-in orders, in the order of the paper, and none of the old Today tab', async () => {
+  it('has Delivered, Expenses, New utang, and Walk-in orders, in the order of the paper, and none of the old Today tab', async () => {
     await openLogBook(await station(ORDERS, EXPENSES))
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Today, Dec 14', 'Delivered', 'Expenses', 'Walk-in orders'])
+    expect(headings).toEqual(['Today, Dec 14', 'Delivered', 'Expenses', 'New utang', 'Walk-in orders'])
     expect(screen.queryByRole('button', { name: 'Sales' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Expenses/ })).not.toBeInTheDocument()
     expect(screen.queryByText('By product')).not.toBeInTheDocument()
@@ -259,6 +259,7 @@ describe('The parts of the page', () => {
 
     expect(within(part('Delivered')).getByText('No deliveries typed yet.')).toBeInTheDocument()
     expect(within(part('Expenses')).getByText('No expenses typed yet.')).toBeInTheDocument()
+    expect(within(part('New utang')).getByText('No new utang.')).toBeInTheDocument()
     expect(within(part('Walk-in orders')).getByText('No walk-in orders.')).toBeInTheDocument()
   })
 
@@ -340,6 +341,7 @@ describe('Delete on any day', () => {
     expect(await screen.findByText('Deleted Water bill')).toBeInTheDocument()
     await expectFigures({ net: '₱252.00', revenue: '₱252.00', expenses: '₱0.00' })
     expect(within(part('Expenses')).getByText('No expenses typed yet.')).toBeInTheDocument()
+    expect(within(part('New utang')).getByText('No new utang.')).toBeInTheDocument()
     const queued = await db.getNextCrudTransaction()
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'expenses', opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
   })

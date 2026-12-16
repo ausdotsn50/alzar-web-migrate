@@ -4,6 +4,7 @@ import { peso, signedPeso } from '../data/money'
 import { addDays } from '../data/report'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
+import { useNewUtangOfDay } from '../data/utang'
 import { clockTime, hourText, loggedText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
@@ -23,6 +24,7 @@ export function LogBook({ staffId }: { staffId: string }) {
   const today = useToday()
   const [day, setDay] = useState(today)
   const { figures, walkIns, deliveries, expenses } = useDay(day)
+  const newUtang = useNewUtangOfDay(day)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
   const [logging, setLogging] = useState(false)
@@ -73,6 +75,18 @@ export function LogBook({ staffId }: { staffId: string }) {
                 meta={clockTime(storedTime(e.logged_at))}
                 onOpen={() => setOpenExpenseId(e.id)}
               />
+            ))}
+          </ItemList>
+        )}
+      </Part>
+
+      <Part id="new-utang" title="New utang" note="These units already count in Revenue. Net income stays the same.">
+        {newUtang.length === 0 ? (
+          <EmptyNote>No new utang.</EmptyNote>
+        ) : (
+          <ItemList label="New utang">
+            {newUtang.map((u) => (
+              <AmountRow key={u.id} headline={u.customerName} detail={`${u.headline} | Walk-in`} amount={peso(u.changeCentavos)} onOpen={() => setOpenOrderId(u.id)} />
             ))}
           </ItemList>
         )}
@@ -158,15 +172,18 @@ function NetIncomeCard({ label, figures }: { label: string; figures: DayFigures 
   )
 }
 
-/** One part of the paper: its name, its total in pesos, and Add if staff can type into it. */
-function Part({ id, title, total, add, children }: { id: string; title: string; total: string; add?: { label: string; onClick: () => void }; children: ReactNode }) {
+/**
+ * One part of the paper: its name, its total in pesos if it counts in Net income, Add if staff can type into it, and a
+ * note under it if the part needs one.
+ */
+function Part({ id, title, total, add, note, children }: { id: string; title: string; total?: string; add?: { label: string; onClick: () => void }; note?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <div className="flex min-h-11 items-center gap-3">
         <div className="min-w-0 flex-1">
           <SectionHeading id={id}>{title}</SectionHeading>
         </div>
-        <span className="shrink-0 font-bold tabular-nums">{total}</span>
+        {total && <span className="shrink-0 font-bold tabular-nums">{total}</span>}
         {add && (
           <button type="button" aria-label={add.label} onClick={add.onClick} className="flex h-11 shrink-0 items-center gap-1 rounded-xl bg-brand px-3 font-bold text-white active:bg-brand-dark">
             <Icon name="plus" className="h-5 w-5" />
@@ -175,6 +192,7 @@ function Part({ id, title, total, add, children }: { id: string; title: string; 
         )}
       </div>
       {children}
+      {note && <p className="text-sm text-slate-600">{note}</p>}
     </section>
   )
 }
@@ -210,7 +228,7 @@ function WalkInsByHour({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: s
                     <span className="flex h-5 items-center">
                       <TypeDot type={o.type} />
                     </span>
-                    <span>{o.customer_name ?? 'No customer'}</span>
+                    <span>{[o.customer_name ?? 'No customer', o.is_utang && 'Utang'].filter(Boolean).join(' | ')}</span>
                   </span>
                 }
               />

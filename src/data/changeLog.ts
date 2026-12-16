@@ -13,6 +13,10 @@ export type ChangeLine = {
   old_value: string | null
   new_value: string | null
   orders_count: number | null
+  /** The name of the Customer of an Order, as it was when the line was written, if it had one (#99). */
+  customer_name?: string | null
+  /** True for a line about a walk-in Utang (#99). */
+  is_utang?: boolean
 }
 
 /** The filters of the Change log page, in order, with the words for "No changes to …". */
@@ -44,8 +48,10 @@ export function changeText(line: ChangeLine): string {
   return line.staff_name ? `${what} | ${line.staff_name}` : what
 }
 
-function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders }: ChangeLine): string {
+function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders, customer_name: customer, is_utang: utang }: ChangeLine): string {
   if (kind === 'fee') return `${money(from)} to ${money(to)}`
+  // A walk-in Utang stays a line about an Order. It names the Customer and says that it is Utang.
+  if (kind === 'order' && utang) return `Utang${customer ? ` of ${customer}` : ''} ${DONE_WORD[action]}`
   if (kind === 'expense') return `${money(to)} expense ${DONE_WORD[action]}`
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {

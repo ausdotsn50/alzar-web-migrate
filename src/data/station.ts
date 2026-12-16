@@ -169,7 +169,10 @@ export function isValidQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity > 0
 }
 
-/** The Order types in the order the app shows them, with their labels. */
+/**
+ * The Order types in the order the app shows them, with their labels. The app logs only Walk-in orders (#99), but the
+ * server still takes a Delivery order from an old phone, and the Log book shows it.
+ */
 export const ORDER_TYPES = [
   { type: 'walk-in', label: 'Walk-in' },
   { type: 'delivery', label: 'Delivery' },
@@ -182,21 +185,24 @@ export const typeLabel = (type: OrderType) => ORDER_TYPES.find((t) => t.type ===
 export type OrderPrice = { unitPriceCentavos: number; deliveryFeeCentavos: number; totalCentavos: number }
 
 /**
- * The price of an Order: the Product's price as it is now, plus the Delivery fee per unit for a Delivery order
- * (₱0 for a Walk-in order). The Order saves these, so a later change of price or fee does not change it.
+ * The price of a Walk-in order: the Product's base price as it is now, with no Delivery fee. The Order saves it, so a
+ * later change of price does not change it.
  */
-export function orderPrice({ product, type, quantity, deliveryFeeCentavos }: { product: Product; type: OrderType; quantity: number; deliveryFeeCentavos: number }): OrderPrice {
+export function walkInPrice({ product, quantity }: { product: Product; quantity: number }): OrderPrice {
   const unitPriceCentavos = product.base_price_centavos
-  const fee = type === 'delivery' ? deliveryFeeCentavos : 0
-  return { unitPriceCentavos, deliveryFeeCentavos: fee, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos: fee, quantity }) }
+  return { unitPriceCentavos, deliveryFeeCentavos: 0, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos: 0, quantity }) }
 }
 
-export type NewOrder = { product: Product; type: OrderType; customerId: string | null; quantity: number; deliveryFeeCentavos: number }
+/**
+ * A Walk-in order, the only kind that the Log order sheet logs (#99). `utang` is true if the Customer does not pay at
+ * the time. It still counts in Revenue on the day of the sale, and it adds to the Balance of the Customer.
+ */
+export type NewOrder = { product: Product; customerId: string | null; quantity: number; utang: boolean }
 
-/** What an Order still needs before it can be logged, or null when nothing. A Delivery order needs a saved Customer. */
-export function missingFromOrder({ type, customerId, quantity }: Pick<NewOrder, 'type' | 'customerId' | 'quantity'>): 'Enter a quantity' | 'Choose a customer' | null {
+/** What an Order still needs before it can be logged, or null when nothing. Utang needs a saved Customer. */
+export function missingFromOrder({ customerId, quantity, utang }: Pick<NewOrder, 'customerId' | 'quantity' | 'utang'>): 'Enter a quantity' | 'Choose a customer' | null {
   if (!isValidQuantity(quantity)) return 'Enter a quantity'
-  if (type === 'delivery' && !customerId) return 'Choose a customer'
+  if (utang && !customerId) return 'Choose a customer'
   return null
 }
 
@@ -216,7 +222,7 @@ export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'ex
 }
 
 /**
- * Logs an Order on the phone, online or offline, at its orderPrice and the phone time.
+ * Logs a Walk-in order on the phone, online or offline, at its walkInPrice and the phone time.
  * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
  * when the phone is online. Resolves to its total.
  */
@@ -226,19 +232,19 @@ export function useLogOrder(staffId: string): (order: NewOrder) => Promise<numbe
     async (order) => {
       const missing = missingFromOrder(order)
       if (missing) throw new Error(missing)
-      const price = orderPrice(order)
+      const price = walkInPrice(order)
       // uuid() makes the ID on the phone, so two offline phones never make the same one.
       await db.execute(
-        `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
-         VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, is_utang, logged_by, logged_at)
+         VALUES (uuid(), ?, ?, 'walk-in', ?, ?, ?, ?, ?, ?, ?)`,
         [
           order.product.id,
           order.customerId,
-          order.type,
           order.quantity,
           price.unitPriceCentavos,
           price.deliveryFeeCentavos,
           price.totalCentavos,
+          order.utang ? 1 : 0,
           staffId,
           new Date().toISOString(),
         ],

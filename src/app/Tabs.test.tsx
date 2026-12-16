@@ -84,11 +84,11 @@ describe('Sync status', () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
 
     await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱28.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱28.00' }))
     expect(await screen.findByText('1 change waits on this phone. It syncs when you are back online.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Slim gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱25.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱25.00' }))
     expect(await screen.findByText('2 changes wait on this phone. They sync when you are back online.')).toBeInTheDocument()
   })
 
