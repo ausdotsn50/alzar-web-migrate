@@ -52,7 +52,10 @@ const LATE_PAY: Spent = { title: 'Pay', amount: 50000, at: '2026-12-14T03:00:00.
 let n = 0
 const nextId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
 
-async function station(more: Spent[] = []) {
+/** A Delivery count (#98): units of one Product on one Business day, at ₱5.00 per unit more. */
+type Count = { product: string; units: number; unit: number; day: string; at: string; deleted?: boolean }
+
+async function station(more: Spent[] = [], counts: Count[] = []) {
   const db = await openLocalCopy()
   await db.execute('INSERT INTO staff (id, name) VALUES (?, ?), (?, ?)', [MARA, 'Mara', BEN, 'Ben'])
   await db.execute('INSERT INTO products (id, name, base_price_centavos) VALUES (?, ?, ?), (?, ?, ?)', [ROUND, 'Round gallon refill', 2800, SLIM, 'Slim gallon refill', 2500])
@@ -76,12 +79,19 @@ async function station(more: Spent[] = []) {
       e.deleted ? e.at : null,
     ])
   }
+  for (const c of counts) {
+    await db.execute(
+      `INSERT INTO delivery_counts (id, business_day, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, 500, ?, ?, ?, ?)`,
+      [nextId(), c.day, c.product, c.units, c.unit, (c.unit + 500) * c.units, BEN, c.at, c.deleted ? c.at : null],
+    )
+  }
   await markSynced(db)
   return db
 }
 
-async function openReport(more: Spent[] = []) {
-  renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station(more))
+async function openReport(more: Spent[] = [], counts: Count[] = []) {
+  renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station(more, counts))
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
   const page = screen.getByRole('dialog', { name: 'Sales report' })
@@ -108,6 +118,18 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+/**
+ * Delivery counts (#98): 10 Round and 4 Slim for Dec 12, typed on Dec 13; 2 Round for Dec 13. A deleted one on Dec 13,
+ * and one for Nov 30, typed on Dec 1.
+ */
+const COUNTS: Count[] = [
+  { product: ROUND, units: 10, unit: 2800, day: '2026-12-12', at: '2026-12-13T01:00:00.000Z' },
+  { product: SLIM, units: 4, unit: 2500, day: '2026-12-12', at: '2026-12-13T01:05:00.000Z' },
+  { product: ROUND, units: 2, unit: 2800, day: '2026-12-13', at: '2026-12-13T10:00:00.000Z' },
+  { product: SLIM, units: 50, unit: 2500, day: '2026-12-13', at: '2026-12-13T10:30:00.000Z', deleted: true },
+  { product: ROUND, units: 100, unit: 2800, day: '2026-11-30', at: '2026-12-01T01:00:00.000Z' },
+]
+
 describe('Sales report', () => {
   it('opens on This month with Net income, Revenue, Expenses, the types, and By product', async () => {
     const page = await openReport()
@@ -116,8 +138,8 @@ describe('Sales report', () => {
     expect(within(page).getByText('Dec 1 to Dec 14, 2026')).toBeInTheDocument()
     // Revenue ₱56 + ₱28 + ₱25 + ₱99 + ₱50 = ₱258. Expenses ₱15 + ₱2,850 = ₱2,865.
     await expectCard(page, 'Net income−₱2,607.00Revenue₱258.00Expenses₱2,865.00')
-    expect(within(page).getByRole('region', { name: 'Walk-in' })).toHaveTextContent('Walk-in₱159.004 orders')
-    expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱99.001 order')
+    expect(within(page).getByRole('region', { name: 'Walk-in' })).toHaveTextContent('Walk-in₱159.006 units')
+    expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱99.003 units')
     const byProduct = within(page).getByRole('list', { name: 'By product' })
     expect(within(byProduct).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Round gallon refill 6 sold ₱183.00', 'Slim gallon refill 3 sold ₱75.00'])
   })
@@ -136,6 +158,35 @@ describe('Sales report', () => {
     await choose(page, 'Last month')
     expect(within(page).getByText('Nov 1 to Nov 30, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income₱305.00Revenue₱305.00Expenses₱0.00')
+  })
+
+  it('counts Delivery counts in Revenue, the Delivery tile, and By product, on their Business day (#98)', async () => {
+    const page = await openReport([], COUNTS)
+
+    // ₱258 of Orders + ₱330 + ₱120 + ₱66 = ₱774.
+    await expectCard(page, 'Net income−₱2,091.00Revenue₱774.00Expenses₱2,865.00')
+    expect(within(page).getByRole('region', { name: 'Walk-in' })).toHaveTextContent('Walk-in₱159.006 units')
+    expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱615.0019 units')
+    const byProduct = within(page).getByRole('list', { name: 'By product' })
+    expect(within(byProduct).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Round gallon refill 18 sold ₱579.00', 'Slim gallon refill 7 sold ₱195.00'])
+
+    // The one for Nov 30 counts there, though staff typed it on Dec 1.
+    await choose(page, 'Last month')
+    await expectCard(page, 'Revenue₱3,605.00')
+  })
+
+  it('leaves out at once the Delivery counts of a Product deleted on this phone (#98)', async () => {
+    const db = await station([], COUNTS)
+    renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
+    const page = screen.getByRole('dialog', { name: 'Sales report' })
+    await expectCard(page, 'Revenue₱774.00')
+
+    await db.execute("UPDATE products SET deleted_at = '2026-12-14T12:00:00.000Z' WHERE id = ?", [SLIM])
+
+    // Without Slim: ₱183 of Orders, ₱330 and ₱66 of Delivery counts.
+    await expectCard(page, 'Revenue₱579.00')
   })
 
   it('counts an Expense on its Business day, not on the day it was logged (#97)', async () => {
@@ -294,11 +345,35 @@ describe('Export to Excel file', () => {
         ['2026-12-09 11:00', 'Round gallon refill', 3, 'Delivery', 'Ana Reyes', 28, 5, 99, 'Mara'],
         ['2026-12-13 23:59', 'Slim gallon refill', 1, 'Walk-in', '', 25, 0, 25, 'Mara'],
       ],
+      Deliveries: [['Date', 'Product', 'Units', 'Unit price', 'Delivery fee per unit', 'Total', 'Logged by']],
       Expenses: [
         ['Date', 'Title', 'Amount', 'Logged by'],
         ['2026-12-12', 'Electricity', 2850, 'Ben'],
       ],
     })
+  })
+
+  it('counts Delivery counts on their Business day in By day, and lists them in Deliveries (#98)', async () => {
+    const download = catchDownload()
+    const page = await openReport([], COUNTS)
+    await choose(page, 'Last week')
+    // ₱124.00 of Orders, then 10 × ₱33.00 and 4 × ₱30.00 on Dec 12 and 2 × ₱33.00 on Dec 13.
+    await expectCard(page, 'Revenue₱640.00')
+
+    await exportFile(page)
+
+    const sheets = await download.sheets()
+    expect(sheets['By day'].slice(-3)).toEqual([
+      ['2026-12-12', 450, 2850, -2400],
+      ['2026-12-13', 91, 0, 91],
+      ['Total', 640, 2850, -2210],
+    ])
+    expect(sheets.Deliveries).toEqual([
+      ['Date', 'Product', 'Units', 'Unit price', 'Delivery fee per unit', 'Total', 'Logged by'],
+      ['2026-12-12', 'Round gallon refill', 10, 28, 5, 330, 'Ben'],
+      ['2026-12-12', 'Slim gallon refill', 4, 25, 5, 120, 'Ben'],
+      ['2026-12-13', 'Round gallon refill', 2, 28, 5, 66, 'Ben'],
+    ])
   })
 
   it('puts an Expense on its Business day in By day and in Expenses (#97)', async () => {

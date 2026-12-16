@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useDeliveryCountsOfDays } from '../data/deliveries'
 import { useExpensesOfDays } from '../data/expenses'
 import { peso, signedPeso } from '../data/money'
 import { addDays, dayText, LONGEST_RANGE_DAYS, RANGES, rangeOf, rangeText, salesReport, type DayRange, type RangeKey } from '../data/report'
@@ -16,7 +17,7 @@ import { TypeTile } from './TypeTile'
 
 /**
  * The Sales report page: the prototype's Sales report (tickets #14 and #18, item 14). It opens on This month and works
- * offline from the Orders and Expenses on the phone, deleted ones left out. It shows no sync line (ticket #18).
+ * offline from the Orders, Delivery counts, and Expenses on the phone, deleted ones left out. It shows no sync line (ticket #18).
  */
 export function SalesReport({ onBack }: { onBack: () => void }) {
   const today = useToday()
@@ -27,9 +28,10 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const { start, end } = daysRange(from, to)
   const { rows: orders, ready: ordersReady } = useOrdersBetween(start, end)
   const { rows: expenses, ready: expensesReady } = useExpensesOfDays(from, to)
-  // Until both load, they can still hold the old range, so Export waits for them.
-  const ready = ordersReady && expensesReady
-  const report = useMemo(() => salesReport({ from, to }, orders, expenses), [from, to, orders, expenses])
+  const { rows: counts, ready: countsReady } = useDeliveryCountsOfDays(from, to)
+  // Until all three load, they can still hold the old range, so Export waits for them.
+  const ready = ordersReady && expensesReady && countsReady
+  const report = useMemo(() => salesReport({ from, to }, orders, expenses, counts), [from, to, orders, expenses, counts])
   const chips = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const [barHeight, setBarHeight] = useState(0)
@@ -56,7 +58,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   const exportReport = () => {
     if (!exporter || exporter === 'failed' || !ready) return
     try {
-      const file = exporter.workbookFile(exporter.exportWorkbook(report, orders, expenses), exporter.exportFileName(range))
+      const file = exporter.workbookFile(exporter.exportWorkbook(report, orders, expenses, counts), exporter.exportFileName(range))
       downloadFile(file)
       setSaved(file)
       setProblem(null)

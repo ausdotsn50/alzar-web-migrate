@@ -46,7 +46,7 @@ describe('Delivery fee sheet', () => {
     vi.setSystemTime(NOW)
     const sheet = await openFeeSheet(await station())
 
-    expect(within(sheet).getByLabelText('Fee for each unit of a delivery order')).toHaveValue('5.00')
+    expect(within(sheet).getByLabelText('Fee for each unit of a delivery count')).toHaveValue('5.00')
     expect(within(sheet).getByText('Last changed by Ben on Friday')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'No change to save' })).toBeDisabled()
   })
@@ -54,20 +54,20 @@ describe('Delivery fee sheet', () => {
   it('asks for a fee when the field is empty, and takes ₱0', async () => {
     const sheet = await openFeeSheet(await station())
 
-    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery order'))
+    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery count'))
     expect(within(sheet).getByRole('button', { name: 'Enter a fee' })).toBeDisabled()
 
-    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery order'), '0')
+    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery count'), '0')
     expect(within(sheet).getByRole('button', { name: 'Save delivery fee' })).toBeEnabled()
   })
 
   it('says that a new fee applies only to Orders logged from now on', async () => {
     const sheet = await openFeeSheet(await station())
 
-    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery order'))
-    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery order'), '7')
+    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery count'))
+    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery count'), '7')
 
-    expect(within(sheet).getByText('Orders logged before now keep ₱5.00. New delivery orders use ₱7.00 for each unit.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Delivery counts logged before now keep ₱5.00. New delivery counts use ₱7.00 for each unit.')).toBeInTheDocument()
   })
 
   it('saves the new fee on the phone with the Staff member and the phone time, and queues it for upload', async () => {
@@ -76,8 +76,8 @@ describe('Delivery fee sheet', () => {
     const db = await station()
     const sheet = await openFeeSheet(db)
 
-    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery order'))
-    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery order'), '7')
+    await userEvent.clear(within(sheet).getByLabelText('Fee for each unit of a delivery count'))
+    await userEvent.type(within(sheet).getByLabelText('Fee for each unit of a delivery count'), '7')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save delivery fee' }))
 
     expect(await screen.findByText('Delivery fee is now ₱7.00')).toBeInTheDocument()

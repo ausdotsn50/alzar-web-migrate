@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { dayName, useDay, type DayFigures } from '../data/day'
+import { deliveryCountHeadline, type DeliveryCountLine } from '../data/deliveries'
 import { peso, signedPeso } from '../data/money'
 import { addDays } from '../data/report'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
 import { useNewUtangOfDay } from '../data/utang'
-import { clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
+import { businessDay, clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
 import { useToast } from '../ui/Toast'
 import { FixedRecordSheet } from './FixedRecordSheet'
+import { LogDeliveredSheet } from './LogDeliveredSheet'
 import { LogExpenseSheet } from './LogExpenseSheet'
 import { OrderSheet, orderHeadline } from './OrderSheet'
 import { TypeDot } from './TypeTile'
@@ -23,15 +25,19 @@ import { TypeDot } from './TypeTile'
 export function LogBook({ staffId }: { staffId: string }) {
   const today = useToday()
   const [day, setDay] = useState(today)
-  const { figures, walkIns, deliveries, expenses } = useDay(day)
+  const { figures, walkIns, deliveries, deliveryCounts, expenses } = useDay(day)
   const newUtang = useNewUtangOfDay(day)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
+  const [openCountId, setOpenCountId] = useState<string | null>(null)
   const [logging, setLogging] = useState(false)
+  const [loggingDelivered, setLoggingDelivered] = useState(false)
   const deleteExpense = useDeleteRecord('expenses', staffId)
+  const deleteCount = useDeleteRecord('delivery_counts', staffId)
   const { show, toast } = useToast()
   const openOrder = [...deliveries, ...walkIns].find((o) => o.id === openOrderId)
   const openExpense = expenses.find((e) => e.id === openExpenseId)
+  const openCount = deliveryCounts.find((c) => c.id === openCountId)
   const isToday = day === today
 
   return (
@@ -41,23 +47,15 @@ export function LogBook({ staffId }: { staffId: string }) {
         <NetIncomeCard label={isToday ? 'Net income today' : 'Net income of the day'} figures={figures} />
       </div>
 
-      <Part id="delivered" title="Delivered" total={peso(figures.delivered.centavos)}>
-        {deliveries.length === 0 ? (
-          <EmptyNote>No deliveries typed yet.</EmptyNote>
-        ) : (
-          <ItemList label="Delivered">
-            {deliveries.map((o) => (
-              <AmountRow
-                key={o.id}
-                headline={orderHeadline(o)}
-                detail={o.customer_name ?? 'No customer'}
-                amount={peso(o.total_centavos)}
-                meta={clockTime(storedTime(o.logged_at))}
-                onOpen={() => setOpenOrderId(o.id)}
-              />
-            ))}
-          </ItemList>
-        )}
+      {/* A Delivery count goes under the day of the page, so Add shows on every day (#98). */}
+      <Part
+        id="delivered"
+        title="Delivered"
+        total={peso(figures.delivered.centavos)}
+        add={{ label: 'Add delivery count', onClick: () => setLoggingDelivered(true) }}
+        note="Type the day's total from the paper."
+      >
+        <DeliveredRows day={day} counts={deliveryCounts} orders={deliveries} onOpenCount={setOpenCountId} onOpenOrder={setOpenOrderId} />
       </Part>
 
       {/* An Expense goes under the day of the page, so Add shows on every day (#97). */}
@@ -96,6 +94,36 @@ export function LogBook({ staffId }: { staffId: string }) {
         <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
       </Part>
 
+      {loggingDelivered && (
+        <LogDeliveredSheet
+          staffId={staffId}
+          day={day}
+          onClose={() => setLoggingDelivered(false)}
+          onLogged={({ units, centavos }) => {
+            setLoggingDelivered(false)
+            show(`${units} delivered | ${peso(centavos)}`)
+          }}
+        />
+      )}
+      {openCount && (
+        <FixedRecordSheet
+          kind="delivery count"
+          title={deliveryCountHeadline(openCount)}
+          amountCentavos={openCount.total_centavos}
+          details={[
+            ['Day', dayName(openCount.business_day, today)],
+            ['Price', `${peso(openCount.unit_price_centavos)} each + ${peso(openCount.delivery_fee_centavos)} delivery fee`],
+            ['Logged', loggedForDayText(openCount.logged_at, openCount.logged_by_name, openCount.business_day)],
+          ]}
+          effect="It stops counting in Revenue."
+          onDelete={() => deleteCount(openCount.id)}
+          onClose={() => setOpenCountId(null)}
+          onDeleted={() => {
+            setOpenCountId(null)
+            show(`Deleted ${deliveryCountHeadline(openCount)}`)
+          }}
+        />
+      )}
       {logging && (
         <LogExpenseSheet
           staffId={staffId}
@@ -198,6 +226,61 @@ function Part({ id, title, total, add, note, children }: { id: string; title: st
       {children}
       {note && <p className="text-sm text-slate-600">{note}</p>}
     </section>
+  )
+}
+
+/**
+ * The Delivered part: the Delivery counts of the day and its late Delivery orders, newest first. A Delivery count shows
+ * its delivered price, and the time only when staff typed it on its own day. A late Delivery order, from an old phone,
+ * shows its Customer. A tap opens the sheet of either one, with Delete.
+ */
+function DeliveredRows({
+  day,
+  counts,
+  orders,
+  onOpenCount,
+  onOpenOrder,
+}: {
+  day: string
+  counts: DeliveryCountLine[]
+  orders: OrderLine[]
+  onOpenCount: (id: string) => void
+  onOpenOrder: (id: string) => void
+}) {
+  if (counts.length === 0 && orders.length === 0) return <EmptyNote>No deliveries typed yet.</EmptyNote>
+  const entries = [...counts.map((c) => ({ kind: 'count' as const, c })), ...orders.map((o) => ({ kind: 'order' as const, o }))]
+  const time = (e: (typeof entries)[number]) => storedTime(e.kind === 'count' ? e.c.logged_at : e.o.logged_at).getTime()
+  entries.sort((a, b) => time(b) - time(a))
+  return (
+    <ItemList label="Delivered">
+      {entries.map((e) => {
+        if (e.kind === 'order') {
+          const o = e.o
+          return (
+            <AmountRow
+              key={o.id}
+              headline={orderHeadline(o)}
+              detail={o.customer_name ?? 'No customer'}
+              amount={peso(o.total_centavos)}
+              meta={clockTime(storedTime(o.logged_at))}
+              onOpen={() => onOpenOrder(o.id)}
+            />
+          )
+        }
+        const c = e.c
+        const at = storedTime(c.logged_at)
+        return (
+          <AmountRow
+            key={c.id}
+            headline={deliveryCountHeadline(c)}
+            detail={`${peso(c.unit_price_centavos + c.delivery_fee_centavos)} each`}
+            amount={peso(c.total_centavos)}
+            meta={businessDay(at) === day ? clockTime(at) : undefined}
+            onOpen={() => onOpenCount(c.id)}
+          />
+        )
+      })}
+    </ItemList>
   )
 }
 
