@@ -26,6 +26,7 @@ function line(at: string, fields: Partial<ChangeLine>): ChangeLine {
     old_value: null,
     new_value: null,
     orders_count: null,
+    business_day: null,
     ...fields,
   }
 }
@@ -135,6 +136,19 @@ describe('Change log page', () => {
       'Ana ReyesNew customer | Ben9:00 AM',
       '1 × Round gallon refillOrder deleted | Ben9:00 AM',
     ])
+  })
+
+  it('names the Business day of an Expense when it is not the day of the change (#97)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'expense', record_name: 'Pay', action: 'create', new_value: '50000', business_day: '2026-12-12' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'expense', record_name: 'Pay', action: 'delete', new_value: '50000', business_day: '2026-12-12' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual(['Pay₱500.00 expense for Dec 12 deleted | Ben9:40 AM', 'Pay₱500.00 expense for Dec 12 logged | Ben9:30 AM'])
   })
 
   it('says "No address before" when staff add a first address to a Customer', async () => {

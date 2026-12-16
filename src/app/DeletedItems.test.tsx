@@ -128,7 +128,7 @@ describe('Deleted items page', () => {
 
     await userEvent.click(await within(page).findByRole('button', { name: 'Restore Snacks' }))
     let question = screen.getByRole('alertdialog', { name: 'Restore Snacks?' })
-    expect(within(question).getByText('This ₱60.00 expense counts in Net income again on the day it was logged.')).toBeInTheDocument()
+    expect(within(question).getByText('This ₱60.00 expense counts in Net income again on its day in the Log book.')).toBeInTheDocument()
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
 
     await userEvent.click(within(page).getByRole('button', { name: 'Restore 4 × 1-liter bottle' }))

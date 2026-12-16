@@ -4,7 +4,7 @@ import { peso, signedPeso } from '../data/money'
 import { addDays } from '../data/report'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
-import { clockTime, hourText, loggedText, storedTime } from '../data/when'
+import { clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
@@ -30,7 +30,6 @@ export function LogBook({ staffId }: { staffId: string }) {
   const { show, toast } = useToast()
   const openOrder = [...deliveries, ...walkIns].find((o) => o.id === openOrderId)
   const openExpense = expenses.find((e) => e.id === openExpenseId)
-  // An Expense goes under the day when staff log it, so Add shows on today only, until an Expense has its own day (#97).
   const isToday = day === today
 
   return (
@@ -59,7 +58,8 @@ export function LogBook({ staffId }: { staffId: string }) {
         )}
       </Part>
 
-      <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={isToday ? { label: 'Add expense', onClick: () => setLogging(true) } : undefined}>
+      {/* An Expense goes under the day of the page, so Add shows on every day (#97). */}
+      <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={{ label: 'Add expense', onClick: () => setLogging(true) }}>
         {expenses.length === 0 ? (
           <EmptyNote>No expenses typed yet.</EmptyNote>
         ) : (
@@ -85,6 +85,7 @@ export function LogBook({ staffId }: { staffId: string }) {
       {logging && (
         <LogExpenseSheet
           staffId={staffId}
+          day={day}
           onClose={() => setLogging(false)}
           onLogged={(amount) => {
             setLogging(false)
@@ -108,7 +109,10 @@ export function LogBook({ staffId }: { staffId: string }) {
           kind="expense"
           title={openExpense.title}
           amountCentavos={openExpense.amount_centavos}
-          details={[['Logged', loggedText(openExpense.logged_at, openExpense.logged_by_name)]]}
+          details={[
+            ['Day', dayName(openExpense.business_day, today)],
+            ['Logged', loggedForDayText(openExpense.logged_at, openExpense.logged_by_name, openExpense.business_day)],
+          ]}
           onDelete={() => deleteExpense(openExpense.id)}
           onClose={() => setOpenExpenseId(null)}
           onDeleted={() => {
