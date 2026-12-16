@@ -1,11 +1,12 @@
 // The figures of one Business day (#95), worked out from the phone's copy, so they show offline and change at once
-// after a Delete. The Log book and the strip on the Walk-in tab use this module.
+// after a Delete. The Log book, the strip on the Walk-in tab, the Sales report, and its Excel file use this module (#104).
 import { type DeliveryCountLine, useDeliveryCountsOfDay } from './deliveries'
 import { type ExpenseLine, useExpensesOfDay } from './expenses'
-import { addDays } from './report'
 import { type OrderLine, useOrdersOfDay } from './sales'
+import { addDays } from './when'
 
-export type PartTotal = { count: number; centavos: number }
+/** The entries of one part of the figures: how many, their units, and their total. */
+export type PartTotal = { count: number; units: number; centavos: number }
 
 export type DayFigures = {
   /** Revenue: the total of the Orders of the day, Walk-in and Delivery, and of its Delivery counts (#98). */
@@ -20,11 +21,19 @@ export type DayFigures = {
   delivered: PartTotal
 }
 
-/** The figures of the Orders, Expenses, and Delivery counts of one day. The caller leaves out deleted ones. */
+/**
+ * The figures of the Orders, Expenses, and Delivery counts given, of one day or of a whole range. The caller leaves out
+ * deleted ones. A walk-in Utang counts as a sale (#99).
+ */
 export function dayFigures(orders: OrderLine[], expenses: ExpenseLine[], counts: DeliveryCountLine[]): DayFigures {
-  const total = (list: { total_centavos: number }[]): PartTotal => ({ count: list.length, centavos: list.reduce((sum, o) => sum + o.total_centavos, 0) })
-  const walkIn = total(orders.filter((o) => o.type === 'walk-in'))
-  const delivered = total([...orders.filter((o) => o.type === 'delivery'), ...counts])
+  const total = (list: { units: number; total_centavos: number }[]): PartTotal => ({
+    count: list.length,
+    units: list.reduce((sum, o) => sum + o.units, 0),
+    centavos: list.reduce((sum, o) => sum + o.total_centavos, 0),
+  })
+  const asUnits = (list: OrderLine[]) => list.map((o) => ({ units: o.quantity, total_centavos: o.total_centavos }))
+  const walkIn = total(asUnits(orders.filter((o) => o.type === 'walk-in')))
+  const delivered = total([...asUnits(orders.filter((o) => o.type === 'delivery')), ...counts])
   const revenueCentavos = walkIn.centavos + delivered.centavos
   const expensesCentavos = expenses.reduce((sum, e) => sum + e.amount_centavos, 0)
   return { revenueCentavos, expensesCentavos, netCentavos: revenueCentavos - expensesCentavos, orderCount: orders.length, walkIn, delivered }
