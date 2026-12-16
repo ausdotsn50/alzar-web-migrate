@@ -85,6 +85,28 @@ const expenses = new Table(
 )
 
 /**
+ * The units of one Product that employees delivered on one Business day, as the paper shows them (#98). It saves the
+ * prices in use when staff log it. It never changes after staff log it, except its Delete.
+ */
+const delivery_counts = new Table(
+  {
+    /** The Business day it counts on, as "2026-12-14". */
+    business_day: column.text,
+    product_id: column.text,
+    units: column.integer,
+    unit_price_centavos: column.integer,
+    delivery_fee_centavos: column.integer,
+    total_centavos: column.integer,
+    logged_by: column.text,
+    logged_at: column.text,
+    deleted_by: column.text,
+    deleted_at: column.text,
+    deleted_with: column.text,
+  },
+  { indexes: { business_day: ['business_day'] } },
+)
+
+/**
  * A Staff member's messages about an Order they logged offline that joined a Delete when it arrived, so it left Revenue
  * (#30). The server writes them, and they sync only to that Staff member until they tap OK. The id is the Order's id.
  */
@@ -99,4 +121,4 @@ const order_notices = new Table({
   dismissed_at: column.text,
 })
 
-export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, order_notices })
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, delivery_counts, order_notices })

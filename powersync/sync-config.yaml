@@ -23,6 +23,10 @@ streams:
   expenses:
     auto_subscribe: true
     query: SELECT * FROM expenses WHERE deleted_at IS NULL
+  # The units of one Product delivered on one Business day (#98).
+  delivery_counts:
+    auto_subscribe: true
+    query: SELECT * FROM delivery_counts WHERE deleted_at IS NULL
   # A Staff member's own messages about Orders that joined a Delete (#30), until they tap OK.
   order_notices:
     auto_subscribe: true
