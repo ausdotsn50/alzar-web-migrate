@@ -31,7 +31,7 @@ GitHub runs the type check and both seams on every pull request and every push t
 
 ## Owner tasks
 
-Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, deletes from an earlier day, the Wipe, PowerSync, a failed Backup, Rebuild from backup, and a move.
+Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, deletes from an earlier day, the Wipe, the release of a database change, PowerSync, a failed Backup, Rebuild from backup, and a move.
 
 ## Deploy
 
@@ -48,7 +48,7 @@ A push to `main` goes live at `alzar-wrs.ausdotsn50.workers.dev`. Each other bra
 
 ## Database and sync changes
 
-These steps are for the test project. For the live project, the owner does steps 1, 2, 4, and 5 with the live project and the live instance. After step 1, link the folder to the test project again.
+These steps are for the test project. For the live project, the owner does the task "Release a database change" in [docs/owner-runbook.md](docs/owner-runbook.md). The live database and the sync rules change before the merge, because every merge to `main` goes live at once.
 
 1. Apply the migrations with `npx supabase link --project-ref <ref>`, then `npm run db:push`. It must print `Target: project <ref>`.
 2. Deploy `powersync/sync-config.yaml` with `npm run sync:deploy`. To see the change first, add `-- --dry-run`. For the live instance, use the PowerSync dashboard: open the instance, then Sync Streams, paste the file, and click Deploy.
