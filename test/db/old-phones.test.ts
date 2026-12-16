@@ -9,6 +9,12 @@ import { newStaffMember, type TestStaff } from './helpers'
 // This file holds each kind of upload of the live version at commit ed76c58 (2026-12-15), as recorded from its upload
 // queue. Never change these uploads to fit a migration or the new app. When a new version goes live and sends something
 // different, add its uploads next to these. Remove old ones only when no phone can still hold them.
+//
+// It also holds each kind of upload of the Log book version at commit e295c69 (2026-12-17, ticket #105), the next
+// version to go live. To record the uploads of a version, use its own code: in a throwaway screen test, open a local
+// copy (src/test/local-copy.tsx), call each of its write hooks from src/data once, and print what
+// db.getNextCrudTransaction() holds. Copy each upload here as it was: the table, the fields, and their values. Only
+// the ids and the times change, so that each test has its own rows.
 
 type Upload = { op: 'PUT' | 'PATCH'; table: string; id: string; data: Record<string, unknown> }
 
@@ -165,6 +171,188 @@ describe('A phone on the live version of 2026-12-15', () => {
     const mara = await newStaffMember('Mara')
     const phone = logged(mara.id)
     const queue = [...phone.uploads, deleteOf(mara.id, 'orders', phone.delivery, 11), deleteOf(mara.id, 'expenses', phone.expense, 12)]
+
+    expect(await refused(mara, queue.flatMap((u) => [u, u]))).toEqual([])
+  })
+})
+
+/**
+ * Everything that a phone on commit e295c69 (the Log book) can queue that the live version cannot, except the Deletes
+ * and the message. A Product, the edit of a Customer, and the Delivery fee send what the live version sends.
+ * PowerSync keeps a boolean as a number, so the Utang mark goes up as 0 or 1.
+ */
+function loggedInLogBook(staffId: string) {
+  const product = randomUUID()
+  const customer = randomUUID()
+  const walkIn = randomUUID()
+  const walkInUtang = randomUUID()
+  const expense = randomUUID()
+  const deliveryCount = randomUUID()
+  const utang = randomUUID()
+  const payment = randomUUID()
+  const writeOff = randomUUID()
+  const uploads: Upload[] = [
+    {
+      op: 'PUT',
+      table: 'products',
+      id: product,
+      data: {
+        base_price_centavos: 2000,
+        base_price_centavos_changed_at: at(21),
+        created_at: at(21),
+        created_by: staffId,
+        last_changed_at: at(21),
+        last_changed_by: staffId,
+        name: 'Round gallon refill',
+        name_changed_at: at(21),
+      },
+    },
+    // A Customer with no address sends empty text.
+    {
+      op: 'PUT',
+      table: 'customers',
+      id: customer,
+      data: {
+        address: '',
+        address_changed_at: at(22),
+        created_at: at(22),
+        created_by: staffId,
+        last_changed_at: at(22),
+        last_changed_by: staffId,
+        name: 'Ana Reyes',
+        name_changed_at: at(22),
+      },
+    },
+    // A Walk-in order now always sends the Utang mark.
+    {
+      op: 'PUT',
+      table: 'orders',
+      id: walkIn,
+      data: { delivery_fee_centavos: 0, is_utang: 0, logged_at: at(23), logged_by: staffId, product_id: product, quantity: 2, total_centavos: 4000, type: 'walk-in', unit_price_centavos: 2000 },
+    },
+    {
+      op: 'PUT',
+      table: 'orders',
+      id: walkInUtang,
+      data: {
+        customer_id: customer,
+        delivery_fee_centavos: 0,
+        is_utang: 1,
+        logged_at: at(24),
+        logged_by: staffId,
+        product_id: product,
+        quantity: 4,
+        total_centavos: 8000,
+        type: 'walk-in',
+        unit_price_centavos: 2000,
+      },
+    },
+    // An Expense now sends its Business day, here the day before its logged time.
+    { op: 'PUT', table: 'expenses', id: expense, data: { amount_centavos: 70000, business_day: '2026-11-30', logged_at: at(25), logged_by: staffId, title: 'Pay' } },
+    {
+      op: 'PUT',
+      table: 'delivery_counts',
+      id: deliveryCount,
+      data: { business_day: '2026-11-30', delivery_fee_centavos: 0, logged_at: at(26), logged_by: staffId, product_id: product, total_centavos: 220000, unit_price_centavos: 2000, units: 110 },
+    },
+    {
+      op: 'PUT',
+      table: 'utangs',
+      id: utang,
+      data: {
+        business_day: '2026-11-30',
+        customer_id: customer,
+        delivery_fee_centavos: 0,
+        logged_at: at(27),
+        logged_by: staffId,
+        product_id: product,
+        total_centavos: 20000,
+        unit_price_centavos: 2000,
+        units: 10,
+      },
+    },
+    { op: 'PUT', table: 'utang_payments', id: payment, data: { amount_centavos: 10000, business_day: '2026-11-30', customer_id: customer, logged_at: at(28), logged_by: staffId } },
+    { op: 'PUT', table: 'write_offs', id: writeOff, data: { amount_centavos: 5000, business_day: '2026-12-01', customer_id: customer, logged_at: at(29), logged_by: staffId } },
+  ]
+  return { product, customer, walkIn, walkInUtang, expense, deliveryCount, utang, payment, writeOff, uploads }
+}
+
+/** The tables of the entries that the Log book version logs, with the id of each in one queue. */
+const entriesOf = (phone: ReturnType<typeof loggedInLogBook>) =>
+  [
+    ['orders', phone.walkIn],
+    ['orders', phone.walkInUtang],
+    ['expenses', phone.expense],
+    ['delivery_counts', phone.deliveryCount],
+    ['utangs', phone.utang],
+    ['utang_payments', phone.payment],
+    ['write_offs', phone.writeOff],
+  ] as const
+
+describe('A phone on the Log book version of 2026-12-17', () => {
+  it('uploads everything it can log, and the server keeps it', async () => {
+    const mara = await newStaffMember('Mara')
+    const phone = loggedInLogBook(mara.id)
+
+    expect(await refused(mara, phone.uploads)).toEqual([])
+
+    const { data: customer } = await mara.client.from('customers').select('name, address').eq('id', phone.customer).single()
+    expect(customer).toEqual({ name: 'Ana Reyes', address: '' })
+    const { data: orders } = await mara.client.from('orders').select('id, customer_id, is_utang, total_centavos').eq('product_id', phone.product).order('logged_at')
+    expect(orders).toEqual([
+      { id: phone.walkIn, customer_id: null, is_utang: false, total_centavos: 4000 },
+      { id: phone.walkInUtang, customer_id: phone.customer, is_utang: true, total_centavos: 8000 },
+    ])
+    const { data: expense } = await mara.client.from('expenses').select('business_day, amount_centavos').eq('id', phone.expense).single()
+    expect(expense).toEqual({ business_day: '2026-11-30', amount_centavos: 70000 })
+    const { data: count } = await mara.client.from('delivery_counts').select('business_day, units, total_centavos').eq('id', phone.deliveryCount).single()
+    expect(count).toEqual({ business_day: '2026-11-30', units: 110, total_centavos: 220000 })
+    const { data: utang } = await mara.client.from('utangs').select('business_day, units, total_centavos').eq('id', phone.utang).single()
+    expect(utang).toEqual({ business_day: '2026-11-30', units: 10, total_centavos: 20000 })
+    const { data: payment } = await mara.client.from('utang_payments').select('business_day, amount_centavos').eq('id', phone.payment).single()
+    expect(payment).toEqual({ business_day: '2026-11-30', amount_centavos: 10000 })
+    const { data: writeOff } = await mara.client.from('write_offs').select('business_day, amount_centavos').eq('id', phone.writeOff).single()
+    expect(writeOff).toEqual({ business_day: '2026-12-01', amount_centavos: 5000 })
+  })
+
+  it('uploads a Delete of each kind of entry, of the Customer and the Product, and entries that join a Delete with the tap on OK', async () => {
+    const mara = await newStaffMember('Mara')
+    const phone = loggedInLogBook(mara.id)
+    await refused(mara, phone.uploads)
+    const lateOf = (id: string) => ({ ...phone.uploads.find((u) => u.id === id)!, id: randomUUID() })
+    const late = [lateOf(phone.deliveryCount), lateOf(phone.utang), lateOf(phone.payment), lateOf(phone.writeOff)]
+
+    const problems = await refused(mara, [
+      ...entriesOf(phone).map(([table, id], i) => deleteOf(mara.id, table, id, 30 + i)),
+      deleteOf(mara.id, 'customers', phone.customer, 40),
+      deleteOf(mara.id, 'products', phone.product, 41),
+      ...late,
+      ...late.map((u, i): Upload => ({ op: 'PATCH', table: 'order_notices', id: u.id, data: { dismissed_at: at(42 + i) } })),
+    ])
+
+    expect(problems).toEqual([])
+    for (const [table, id] of entriesOf(phone)) {
+      const { data } = await mara.client.from(table).select('deleted_at, deleted_with').eq('id', id).single()
+      expect({ table, ...data }).toEqual({ table, deleted_at: expect.any(String), deleted_with: null })
+    }
+    for (const { table, id } of late) {
+      const { data } = await mara.client.from(table).select('deleted_with').eq('id', id).single()
+      expect([phone.customer, phone.product]).toContain(data!.deleted_with)
+    }
+    const { data: notices } = await mara.client.from('order_notices').select('id, dismissed_at').in('id', late.map((u) => u.id))
+    expect(notices).toHaveLength(late.length)
+    expect(notices!.every((n) => n.dismissed_at !== null)).toBe(true)
+  })
+
+  it('can send each upload two times, as after a lost answer', async () => {
+    const mara = await newStaffMember('Mara')
+    const phone = loggedInLogBook(mara.id)
+    const queue = [
+      ...phone.uploads,
+      ...entriesOf(phone).map(([table, id], i) => deleteOf(mara.id, table, id, 30 + i)),
+      deleteOf(mara.id, 'customers', phone.customer, 40),
+      deleteOf(mara.id, 'products', phone.product, 41),
+    ]
 
     expect(await refused(mara, queue.flatMap((u) => [u, u]))).toEqual([])
   })

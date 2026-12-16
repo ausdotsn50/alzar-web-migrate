@@ -100,6 +100,43 @@ If the new version fails, go back to the old version:
 2. In the Cloudflare dashboard, open the Worker `alzar-wrs`, then Deployments. Roll back to the version before the release.
 3. Leave the database and the sync rules as they are. New entries stay in the database, but the old version does not show them.
 
+## Type the old utang
+
+Do this task one time, on the first day that the Station uses the Log book. It puts the utang from before that day into Alzar, so that each Customer starts with the right Balance. Do it in one sitting, on one phone, with the internet on. Two phones that type the same utang count it two times.
+
+All old utang goes under the day before the start, as delivery Utang. This includes old walk-in utang. Do not use the Walk-in tab for old utang. A Walk-in order counts in Revenue on the day that you log it. Then the first day shows too much Net income. A delivery Utang and an Utang payment never change Revenue or Net income.
+
+Before you start:
+
+1. Have the paper list of old utang: each Customer, the units or the amount that they owe, and any part that they paid already.
+2. Open More, and make sure that "Delivery fee" shows. The Delivery utang sheet stays off until the phone has it.
+
+For each Customer who owes:
+
+1. Open the Log book. It opens on today.
+2. Tap "Day before" one time. The page shows "Yesterday" and the date. Stay on this page for the whole task.
+3. In "New utang", tap Add. The sheet "Delivery utang" opens. Its note says "For Yesterday" with the date.
+4. Under "Who did not pay?", tap Choose. Type the name of the Customer, and tap it. If the name is not in the list, tap "Add … as a new customer".
+5. Under Product, tap the Product that the Customer takes. The price next to it is the price of one unit.
+6. In "Units not paid", type the units. If the paper has an amount in pesos, divide it by the price of one unit. If the result is not a whole number, round it up.
+7. Tap the button "Log utang" with the total.
+
+Some Customers paid part of the utang already. For others, you rounded up the units. For these Customers, log the difference as an Utang payment on the same page:
+
+1. In "Old utang paid", tap Add. The sheet "Utang payment" opens.
+2. Under "Who paid?", tap the Customer.
+3. In "Amount paid", type the part that is paid, or the difference after you rounded up.
+4. Tap the button "Log payment" with the amount.
+
+For example, a Customer owes ₱75.00 for walk-in orders, and one unit is ₱20.00. ₱75.00 ÷ ₱20.00 is 3.75 units, so type 4 units. The button says "Log utang | ₱80.00". Then log an Utang payment of ₱5.00. The Balance is then ₱75.00.
+
+When every Customer is in:
+
+1. Make sure that Net income of the page did not change. Utang and payments do not count in it.
+2. Open Customers. "Who owes" shows at the top, with the total and each Customer.
+3. Make sure that the total and the Balance of each Customer are the same as on the paper.
+4. If a Balance is wrong, tap the Customer. Tap the wrong entry, then Delete, and log it again.
+
 ## Raise the minimum version
 
 If a server change does not work with older versions of the app, do this task. Do not do it for other changes. Phones below the minimum version show "Update needed" until they reload.
@@ -182,7 +219,7 @@ Then move the app to the new project:
 7. Build `main` again. To do this, open Deployments in Cloudflare and retry the latest build. Or push a new commit to `main`.
 8. When the build ends, open a terminal in the repo folder and run `npm run backend:check`. Make sure that every line starts with ✓. A line with ✗ says what to fix.
 9. Each phone gets the new version the next time it is open and online. Each Staff member then signs in again with the same email and password. The waiting changes then upload to the new database.
-10. Compare the counts of Orders, Customers, Products, and logins with what you expect. The query in "Test a Rebuild from backup" gives them.
+10. Compare the counts of Orders, Customers, Products, logins, Delivery counts, Utang, Utang payments, and Write-offs with what you expect. The query in "Test a Rebuild from backup" gives them.
 
 ## Test a Rebuild from backup
 
@@ -197,10 +234,12 @@ Do this before launch, and then every 3 months. The test project gives its slot 
 
    ```sql
    select (select count(*) from public.orders) as orders, (select count(*) from public.customers) as customers,
-     (select count(*) from public.products) as products, (select count(*) from auth.users) as logins;
+     (select count(*) from public.products) as products, (select count(*) from auth.users) as logins,
+     (select count(*) from public.delivery_counts) as delivery_counts, (select count(*) from public.utangs) as utangs,
+     (select count(*) from public.utang_payments) as utang_payments, (select count(*) from public.write_offs) as write_offs;
    ```
 
-7. Make sure that the two results are the same. Orders logged after the Backup make the live count larger.
+7. Make sure that the two results are the same. Entries logged after the Backup make the live count larger.
 8. Delete `alzar-wrs-spare`. It holds a copy of the live data.
 9. Open `alzar-wrs-test`, and click "Restore project". Wait until it is active.
 
