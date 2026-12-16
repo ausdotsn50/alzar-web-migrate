@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { newStaffMember, signedOut } from './helpers'
+import { newStaffMember, signedOut, type TestStaff } from './helpers'
 
 // Ticket #31: the Expense record.
 
@@ -72,5 +72,69 @@ describe('Expenses', () => {
     await mara.client.from('expenses').upsert(e)
 
     expect((await mara.client.from('expenses').upsert(e)).error).toBeNull()
+  })
+})
+
+// Ticket #97: an Expense has a Business day, the day of the Log book page that it counts on.
+describe('The Business day of an Expense', () => {
+  async function dayOf(staff: TestStaff, id: string) {
+    const { data, error } = await staff.client.from('expenses').select('business_day').eq('id', id).single()
+    if (error) throw error
+    return data.business_day
+  }
+
+  it('keeps the Business day that the phone sends, an earlier day than the logged time', async () => {
+    const mara = await newStaffMember('Mara')
+    const e = { ...expense(), business_day: '2026-12-12' }
+
+    expect((await mara.client.from('expenses').insert(e)).error).toBeNull()
+
+    expect(await dayOf(mara, e.id)).toBe('2026-12-12')
+  })
+
+  it('sets the day of the logged time in Philippine time when an upload has no Business day, as from an old phone', async () => {
+    const mara = await newStaffMember('Mara')
+    // 11:59:59 PM and 12:00 AM in Manila (UTC+8), on each side of midnight.
+    const before = { ...expense(), logged_at: '2026-12-13T15:59:59.000Z' }
+    const after = { ...expense(), logged_at: '2026-12-13T16:00:00.000Z' }
+
+    expect((await mara.client.from('expenses').upsert(before)).error).toBeNull()
+    expect((await mara.client.from('expenses').upsert(after)).error).toBeNull()
+
+    expect(await dayOf(mara, before.id)).toBe('2026-12-13')
+    expect(await dayOf(mara, after.id)).toBe('2026-12-14')
+  })
+
+  it('accepts a future Business day, because a refused change stops that phone from sending anything else', async () => {
+    const mara = await newStaffMember('Mara')
+    const e = { ...expense(), business_day: '2099-01-01' }
+
+    expect((await mara.client.from('expenses').upsert(e)).error).toBeNull()
+
+    expect(await dayOf(mara, e.id)).toBe('2099-01-01')
+  })
+
+  it('refuses a change of the Business day after logging, and says why', async () => {
+    const mara = await newStaffMember('Mara')
+    const e = { ...expense(), business_day: '2026-12-13' }
+    await mara.client.from('expenses').insert(e)
+
+    const { error } = await mara.client.from('expenses').update({ business_day: '2026-12-14' }).eq('id', e.id)
+
+    expect(error?.message).toBe('An Expense cannot change. Delete it and log it again.')
+    expect(await dayOf(mara, e.id)).toBe('2026-12-13')
+  })
+
+  it('changes nothing when the same upload comes two times, with a Business day or with none', async () => {
+    const mara = await newStaffMember('Mara')
+    const withDay = { ...expense(), business_day: '2026-12-12' }
+    const withNone = { ...expense(), logged_at: '2026-12-13T16:30:00.000Z' }
+
+    for (const upload of [withDay, withDay, withNone, withNone]) {
+      expect((await mara.client.from('expenses').upsert(upload)).error).toBeNull()
+    }
+
+    expect(await dayOf(mara, withDay.id)).toBe('2026-12-12')
+    expect(await dayOf(mara, withNone.id)).toBe('2026-12-14')
   })
 })
