@@ -10,16 +10,11 @@ export function Page({ title, subtitle, onBack, children }: { title: string; sub
   const titleId = useId()
   useOverlay()
   useEffect(() => {
-    // The tab behind the page must not scroll while the page is open.
-    document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onBack()
     }
     window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = ''
-      window.removeEventListener('keydown', onKey)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [onBack])
   return (
     <div role="dialog" aria-labelledby={titleId} className="fixed inset-0 z-30 flex flex-col bg-slate-100">
@@ -36,7 +31,7 @@ export function Page({ title, subtitle, onBack, children }: { title: string; sub
           </div>
         </div>
       </header>
-      <div className="px-safe flex-1 overflow-y-auto pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">{children}</div>
+      <div className="px-safe flex-1 overflow-y-auto overscroll-contain pt-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">{children}</div>
     </div>
   )
 }
