@@ -61,7 +61,7 @@ _Avoid_: Report, summary, ledger
 ## Utang
 
 **Utang**:
-One sale that a **Customer** did not pay for at the time. It is either a whole **Walk-in order**, or units of one **Product** delivered to that **Customer** on one **Business day**. The units of a delivery **Utang** are already in the **Delivery count**, so it adds nothing to **Revenue**.
+One sale that a **Customer** did not pay for at the time. It is either a whole **Walk-in order**, or units of one **Product** delivered to that **Customer** on one **Business day**. The units of a delivery **Utang** are already in the **Delivery count**, so it adds nothing to **Revenue**. **Utang** from before the **Station** used the app has no **Delivery count**, and it also adds nothing to **Revenue**.
 _Avoid_: Debt, credit, loan, unpaid order
 
 **Utang payment**:
