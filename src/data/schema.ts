@@ -156,8 +156,8 @@ const utang_payments = new Table({ ...utangMoney }, { indexes: { business_day: [
 const write_offs = new Table({ ...utangMoney }, { indexes: { business_day: ['business_day'], customer_id: ['customer_id'] } })
 
 /**
- * A Staff member's messages about an Order they logged offline that joined a Delete when it arrived, so it left Revenue
- * (#30). The server writes them, and they sync only to that Staff member until they tap OK. The id is the Order's id.
+ * A Staff member's messages about an entry they logged offline that joined a Delete when it arrived (#30, #103). The
+ * server writes them, and they sync only to that Staff member until they tap OK. The id is the entry's id.
  */
 const order_notices = new Table({
   staff_id: column.text,
@@ -168,6 +168,8 @@ const order_notices = new Table({
   item_kind: column.text,
   item_name: column.text,
   dismissed_at: column.text,
+  /** 'order', 'delivery_count', 'utang', 'utang_payment', or 'write_off' (#103). An older message has 'order'. */
+  entry_kind: column.text,
 })
 
 export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, delivery_counts, utangs, utang_payments, write_offs, order_notices })

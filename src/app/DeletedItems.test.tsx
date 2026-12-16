@@ -220,6 +220,37 @@ describe('Deleted items page', () => {
     expect(within(page).getByText('4 × 1-liter bottle')).toBeInTheDocument()
   })
 
+  // Ticket #103: a Customer or a Product brings back every entry that its Delete took, and the page says how many of
+  // each kind.
+  it('lists a Customer and a Product with how many entries of each kind come back, and says so before the Restore', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const ana = deleted({ kind: 'customer', name: 'Ana Reyes', orders_count: 3, amount_centavos: 22500, utangs_count: 2, utang_payments_count: 1, write_offs_count: 0 })
+    const round = deleted({ kind: 'product', name: 'Round gallon refill', orders_count: 0, delivery_counts_count: 1, utangs_count: 1 })
+    const { server, restored } = fakeServer([ana, round])
+    const { page } = await openDeletedItems(server)
+
+    const list = await within(page).findByRole('list', { name: 'Deleted items' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Ana ReyesCustomer, 3 orders, 2 utang, and 1 payment | 30 days left',
+      'Round gallon refillProduct, 1 delivery count, and 1 utang | 30 days left',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Restore Ana Reyes' }))
+    let question = screen.getByRole('alertdialog', { name: 'Restore Ana Reyes?' })
+    expect(
+      within(question).getByText('This also brings back the 3 orders that went with it, worth ₱225.00. They count in Revenue again. It also brings back 2 utang and 1 payment.'),
+    ).toBeInTheDocument()
+    expect(within(question).getByRole('button', { name: 'Restore customer and 6 entries' })).toBeInTheDocument()
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Restore Round gallon refill' }))
+    question = screen.getByRole('alertdialog', { name: 'Restore Round gallon refill?' })
+    expect(within(question).getByText('This also brings back the 1 delivery count and 1 utang that went with it.')).toBeInTheDocument()
+    await userEvent.click(within(question).getByRole('button', { name: 'Restore product and 2 entries' }))
+    expect(restored).toEqual([{ kind: 'product', id: round.id }])
+  })
+
   it('says when nothing is deleted', async () => {
     const { page } = await openDeletedItems(fakeServer([]).server)
 

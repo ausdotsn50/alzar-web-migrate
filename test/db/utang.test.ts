@@ -249,7 +249,8 @@ describe('Change log lines of a delivery Utang', () => {
 describe('The Wipe with delivery Utang', () => {
   const DAY = 86_400_000
 
-  it('keeps a deleted Customer and a deleted Product that still have an Utang that is not deleted, and never fails on them', async () => {
+  // Before #103, the Delete of a Customer or a Product left its Utang. Now it takes it, so the Wipe removes all three.
+  it('removes a wiped Customer and Product with the Utang that the Delete took, and never fails on them', async () => {
     const mara = await newStaffMember('Mara')
     const deleted = new Date(Date.UTC(1950 + randomInt(50), randomInt(12), 1 + randomInt(28)))
     const both = await anaAndRound(mara)
@@ -260,9 +261,9 @@ describe('The Wipe with delivery Utang', () => {
 
     expect((await asOwner().rpc('wipe', { as_of: new Date(deleted.getTime() + 31 * DAY).toISOString() })).error).toBeNull()
 
-    expect((await asOwner().from('customers').select('id').eq('id', both.customerId)).data).toEqual([{ id: both.customerId }])
-    expect((await asOwner().from('products').select('id').eq('id', both.productId)).data).toEqual([{ id: both.productId }])
-    expect((await asOwner().from('utangs').select('id').eq('id', entry.id)).data).toEqual([{ id: entry.id }])
+    expect((await asOwner().from('customers').select('id').eq('id', both.customerId)).data).toEqual([])
+    expect((await asOwner().from('products').select('id').eq('id', both.productId)).data).toEqual([])
+    expect((await asOwner().from('utangs').select('id').eq('id', entry.id)).data).toEqual([])
   })
 
   it('removes a wiped Customer with their deleted Utang and its Change log lines', async () => {

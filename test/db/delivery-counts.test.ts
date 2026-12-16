@@ -247,7 +247,8 @@ describe('Change log lines of a Delivery count', () => {
 describe('The Wipe with Delivery counts', () => {
   const DAY = 86_400_000
 
-  it('keeps a deleted Product that still has a Delivery count that is not deleted, and never fails on it', async () => {
+  // Before #103, the Delete of a Product left its Delivery counts. Now it takes them, so the Wipe removes both.
+  it('removes a wiped Product with the Delivery count that the Delete took, and never fails on it', async () => {
     const mara = await newStaffMember('Mara')
     const deleted = Date.UTC(1950 + randomInt(50), randomInt(12), 1 + randomInt(28))
     const productId = await newProduct(mara)
@@ -257,8 +258,8 @@ describe('The Wipe with Delivery counts', () => {
 
     expect((await asOwner().rpc('wipe', { as_of: new Date(deleted + 31 * DAY).toISOString() })).error).toBeNull()
 
-    expect((await asOwner().from('products').select('id').eq('id', productId)).data).toEqual([{ id: productId }])
-    expect((await asOwner().from('delivery_counts').select('id').eq('id', count.id)).data).toEqual([{ id: count.id }])
+    expect((await asOwner().from('products').select('id').eq('id', productId)).data).toEqual([])
+    expect((await asOwner().from('delivery_counts').select('id').eq('id', count.id)).data).toEqual([])
   })
 
   it('removes a wiped Product with its deleted Delivery counts and their Change log lines', async () => {

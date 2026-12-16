@@ -39,6 +39,8 @@ type EntryRow = {
   id: string
   kind: UtangKind
   customer_id: string
+  /** The Product of an Utang. A payment and a Write-off have none. */
+  product_id: string | null
   customer_name: string
   headline: string
   change_centavos: number
@@ -52,27 +54,27 @@ type EntryRow = {
  * this phone or gone from it, so a Delete shows at once, even offline, and also after it syncs.
  */
 const ENTRIES = `
-  SELECT o.id, 'walk-in utang' AS kind, o.customer_id, c.name AS customer_name, o.quantity || ' × ' || p.name AS headline,
+  SELECT o.id, 'walk-in utang' AS kind, o.customer_id, o.product_id, c.name AS customer_name, o.quantity || ' × ' || p.name AS headline,
          o.total_centavos AS change_centavos, NULL AS business_day, o.logged_at
   FROM orders o
   JOIN customers c ON c.id = o.customer_id AND c.deleted_at IS NULL
   JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
   WHERE o.deleted_at IS NULL AND o.is_utang = 1
   UNION ALL
-  SELECT u.id, 'delivery utang' AS kind, u.customer_id, c.name AS customer_name, u.units || ' × ' || p.name AS headline,
+  SELECT u.id, 'delivery utang' AS kind, u.customer_id, u.product_id, c.name AS customer_name, u.units || ' × ' || p.name AS headline,
          u.total_centavos AS change_centavos, u.business_day, u.logged_at
   FROM utangs u
   JOIN customers c ON c.id = u.customer_id AND c.deleted_at IS NULL
   JOIN products p ON p.id = u.product_id AND p.deleted_at IS NULL
   WHERE u.deleted_at IS NULL
   UNION ALL
-  SELECT y.id, 'payment' AS kind, y.customer_id, c.name AS customer_name, 'Payment' AS headline,
+  SELECT y.id, 'payment' AS kind, y.customer_id, NULL AS product_id, c.name AS customer_name, 'Payment' AS headline,
          -y.amount_centavos AS change_centavos, y.business_day, y.logged_at
   FROM utang_payments y
   JOIN customers c ON c.id = y.customer_id AND c.deleted_at IS NULL
   WHERE y.deleted_at IS NULL
   UNION ALL
-  SELECT w.id, 'write-off' AS kind, w.customer_id, c.name AS customer_name, 'Write-off' AS headline,
+  SELECT w.id, 'write-off' AS kind, w.customer_id, NULL AS product_id, c.name AS customer_name, 'Write-off' AS headline,
          -w.amount_centavos AS change_centavos, w.business_day, w.logged_at
   FROM write_offs w
   JOIN customers c ON c.id = w.customer_id AND c.deleted_at IS NULL
@@ -99,6 +101,31 @@ function byDayThenTime(a: UtangEntry, b: UtangEntry): number {
 export function useUtangEntries(): UtangEntry[] {
   const { data } = useQuery<EntryRow>(ENTRIES)
   return useMemo(() => data.map(fromRow).sort(byDayThenTime), [data])
+}
+
+/**
+ * The utang that the Delete of a Customer or a Product takes with it (#103), from the same entries as every Balance:
+ * - utangs: how many delivery Utang go. A walk-in Utang is an Order, so the count of Orders has it.
+ * - payments and writeOffs: how many go. Only a Customer has them. The Delete of a Product leaves them.
+ * - utangCentavos: the Utang of both kinds that goes, so what customers owe goes down by that much.
+ * - balanceCentavos: for a Customer, the Balance. Below zero means they paid too much.
+ */
+export type UtangWith = { utangs: number; payments: number; writeOffs: number; utangCentavos: number; balanceCentavos: number }
+
+/** The utang of a Customer or a Product that still counts on this phone. Null until it loads. */
+export function useUtangWith(kind: 'product' | 'customer', id: string): UtangWith | null {
+  const column = kind === 'product' ? 'product_id' : 'customer_id'
+  const { data } = useQuery<UtangWith>(
+    `SELECT COALESCE(SUM(kind = 'delivery utang'), 0) AS utangs,
+            COALESCE(SUM(kind = 'payment'), 0) AS payments,
+            COALESCE(SUM(kind = 'write-off'), 0) AS writeOffs,
+            COALESCE(SUM(MAX(change_centavos, 0)), 0) AS utangCentavos,
+            COALESCE(SUM(change_centavos), 0) AS balanceCentavos
+     FROM (${ENTRIES}) e
+     WHERE e.${column} = ?`,
+    [id],
+  )
+  return data[0] ?? null
 }
 
 /** A Customer's Balance and the last entry that changed it. */

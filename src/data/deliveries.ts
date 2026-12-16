@@ -73,6 +73,18 @@ export function useProductsByDelivered(today: string): Product[] {
   return [...products].sort((a, b) => (units.get(b.id) ?? 0) - (units.get(a.id) ?? 0))
 }
 
+/** The Delivery counts that the Delete of a Product takes with it (#103): how many, and their worth. */
+export type DeliveryCountsWith = { count: number; centavos: number }
+
+/** The Delivery counts of a Product that are not deleted. Null until they load. */
+export function useDeliveryCountsWith(productId: string): DeliveryCountsWith | null {
+  const { data } = useQuery<DeliveryCountsWith>(
+    'SELECT COUNT(*) AS count, COALESCE(SUM(total_centavos), 0) AS centavos FROM delivery_counts WHERE product_id = ? AND deleted_at IS NULL',
+    [productId],
+  )
+  return data[0] ?? null
+}
+
 /** The most units that one field of the Delivered sheet takes. */
 export const MAX_UNITS = 9999
 

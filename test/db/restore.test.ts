@@ -257,6 +257,10 @@ describe.each(ENTRIES)('Restore of a $kind', ({ kind, filter, name, amount, with
       deleted_by_name: 'Mara',
       customer_name: withCustomer ? both.customerName : null,
       business_day: '2026-12-01',
+      delivery_counts_count: null,
+      utangs_count: null,
+      utang_payments_count: null,
+      write_offs_count: null,
     } satisfies Record<keyof DeletedItem, unknown>)
   })
 
