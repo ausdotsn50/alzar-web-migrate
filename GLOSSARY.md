@@ -13,23 +13,23 @@ An item the **Station** sells, such as a refill of a given container, with a bas
 _Avoid_: Item, SKU
 
 **Customer**:
-A person saved in the app by name and address, for whom an **Order** is logged.
+A person saved in the app by name, and by address if staff know it. A **Customer** can have **Orders** and **Utang**.
 _Avoid_: Client, buyer
 
 **Order**:
-One sale of one **Product** in a given quantity, logged at a point in time. It is either a **Walk-in order** or a **Delivery order**. An **Order** never changes after staff log it. To correct one, staff **Delete** it and log it again.
+One sale of one **Product** in a given quantity, logged at a point in time. Every **Order** is a **Walk-in order**. An **Order** never changes after staff log it. To correct one, staff **Delete** it and log it again.
 _Avoid_: Transaction, purchase, sale
 
 **Walk-in order**:
-An **Order** that the person buying picks up at the **Station**. It costs the base price per unit. Most have no **Customer**. If staff choose one, it has that **Customer**.
+An **Order** that the person buying picks up at the **Station**. It costs the base price per unit. Most have no **Customer**. If it is **Utang**, it needs one.
 _Avoid_: Pickup
 
-**Delivery order**:
-An **Order** that the **Station** brings to a saved **Customer**. It costs the base price plus the **Delivery fee** per unit.
-_Avoid_: Deliver (as a noun)
+**Delivery count**:
+The number of units of one **Product** that employees delivered on one **Business day**, as written in the log book. Each unit costs the base price plus the **Delivery fee**.
+_Avoid_: Delivery order, delivery total, employee total, daily total
 
 **Delivery fee**:
-The extra amount added to each unit of a **Delivery order**, set by staff for the whole **Station** (₱5 at the start). A new fee applies only to **Orders** logged after the change.
+The extra amount added to each unit of a **Delivery count** or a delivery **Utang**, set by staff for the whole **Station** (₱5 at the start). A new fee applies only to entries logged after the change.
 _Avoid_: Delivery charge, shipping
 
 **Station setting**:
@@ -37,17 +37,17 @@ The one record of settings that the whole **Station** shares: the **Delivery fee
 _Avoid_: Config, preferences
 
 **Business day**:
-The period from midnight to midnight, Philippine time, to which an **Order** or an **Expense** belongs by the time staff logged it.
+The period from midnight to midnight, Philippine time. An **Order** belongs to the day when staff logged it. A **Delivery count**, an **Expense**, a delivery **Utang**, and an **Utang payment** belong to the day that staff choose, which is today by default and never a future day.
 _Avoid_: Date, shift
 
 ## Money
 
 **Revenue**:
-The total price of the **Orders** in a period that are not deleted. Every **Order** counts as paid.
+The total price of the **Orders** and **Delivery counts** in a period that are not deleted. An **Utang** sale counts on the day of the sale, and an **Utang payment** never counts.
 _Avoid_: Sales, gross income, income
 
 **Expense**:
-Money the **Station** spends, logged by staff with a title, an amount in pesos, and the time of logging. Like an **Order**, it never changes after staff log it. To correct one, staff **Delete** it and log it again.
+Money the **Station** spends, logged by staff with a title, an amount in pesos, and a **Business day**. Like an **Order**, it never changes after staff log it. To correct one, staff **Delete** it and log it again.
 _Avoid_: Cost, outflow, transaction
 
 **Net income**:
@@ -58,6 +58,24 @@ _Avoid_: Profit, earnings
 The page that shows **Revenue**, **Expenses**, and **Net income** for a date range that staff choose, and exports them as a file.
 _Avoid_: Report, summary, ledger
 
+## Utang
+
+**Utang**:
+One sale that a **Customer** did not pay for at the time. It is either a whole **Walk-in order**, or units of one **Product** delivered to that **Customer** on one **Business day**. The units of a delivery **Utang** are already in the **Delivery count**, so it adds nothing to **Revenue**. **Utang** from before the **Station** used the app has no **Delivery count**, and it also adds nothing to **Revenue**.
+_Avoid_: Debt, credit, loan, unpaid order
+
+**Utang payment**:
+Money that a **Customer** pays against their **Balance**, in any amount up to that **Balance**. It does not belong to one **Utang**.
+_Avoid_: Collection, settlement, partial payment
+
+**Balance**:
+Everything that a **Customer** still owes: their **Utang**, minus their **Utang payments** and **Write-offs**.
+_Avoid_: Total utang, amount due, outstanding
+
+**Write-off**:
+The clearing of the whole **Balance** of a **Customer** who will not pay. **Revenue** and **Net income** stay the same.
+_Avoid_: Forgiveness, cancellation, bad debt
+
 ## Access
 
 **Staff member**:
@@ -65,21 +83,21 @@ A person who has their own login to Alzar. Every **Staff member** can do everyth
 _Avoid_: User, account, admin, device
 
 **Change log**:
-The full record of every change to a **Product**, **Customer**, **Order**, **Expense**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
+The full record of every change to a **Product**, **Customer**, **Order**, **Expense**, **Delivery count**, **Utang**, **Utang payment**, **Write-off**, or the **Delivery fee**: what changed, from which value to which value, by which **Staff member**, and when. Each line keeps the phone time of the change, not the time of the sync.
 _Avoid_: Audit trail, activity feed, history
 
 ## Deleting
 
 **Delete**:
-Hiding a **Product**, **Customer**, **Order**, or **Expense** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted **Order** does not count in **Revenue**, a deleted **Expense** does not count in **Net income**, and deleting a **Customer** or a **Product** also deletes all of its **Orders**.
+Hiding a **Product**, **Customer**, **Order**, **Expense**, **Delivery count**, **Utang**, **Utang payment**, or **Write-off** so that the app treats it as gone. For 30 days, a **Restore** can still bring it back. A deleted entry does not count in **Revenue**, **Net income**, or a **Balance**. The **Delete** of a **Customer** or a **Product** also deletes the entries that belong to it. An **Utang payment** and a **Write-off** belong to a **Customer**, never to a **Product**.
 _Avoid_: Remove, archive, soft delete
 
 **Restore**:
-Undoing a **Delete** within 30 days, which brings back the item together with the **Orders** that the **Delete** took with it.
+Undoing a **Delete** within 30 days, which brings back the item together with the entries that the **Delete** took with it.
 _Avoid_: Undelete, recover
 
 **Wipe**:
-The permanent removal of a deleted item, its deleted **Orders**, and their lines in the **Change log**, 30 days after the **Delete**. A wiped item stays in **Backups** until they expire, at most 30 days later.
+The permanent removal of a deleted item, its deleted entries, and their lines in the **Change log**, 30 days after the **Delete**. A wiped item stays in **Backups** until they expire, at most 30 days later.
 _Avoid_: Purge, hard delete
 
 ## Backups
