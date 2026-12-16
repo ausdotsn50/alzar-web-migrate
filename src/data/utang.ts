@@ -78,8 +78,9 @@ export function balancesOf(entries: UtangEntry[]): CustomerBalance[] {
 }
 
 /**
- * "Who owes": each Customer whose Balance is not zero, the largest first, then A to Z. The total adds up their
- * Balances, so a Customer who paid too much lowers it.
+ * "Who owes": each Customer whose Balance is not zero, the largest first, then A to Z. A Customer who paid too much
+ * stays in the list, so that staff can find the mistake. The total adds up only what customers owe, so an overpaid
+ * Customer does not lower it.
  */
 export function useWhoOwes(): { owing: CustomerBalance[]; totalCentavos: number } {
   const entries = useUtangEntries()
@@ -87,7 +88,7 @@ export function useWhoOwes(): { owing: CustomerBalance[]; totalCentavos: number 
     const owing = balancesOf(entries)
       .filter((b) => b.balanceCentavos !== 0)
       .sort((a, b) => b.balanceCentavos - a.balanceCentavos || a.name.localeCompare(b.name))
-    return { owing, totalCentavos: owing.reduce((sum, b) => sum + b.balanceCentavos, 0) }
+    return { owing, totalCentavos: owing.reduce((sum, b) => sum + Math.max(b.balanceCentavos, 0), 0) }
   }, [entries])
 }
 
