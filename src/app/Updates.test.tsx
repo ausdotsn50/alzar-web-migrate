@@ -84,7 +84,7 @@ describe('Update needed', () => {
     await openApp(update, '2026.12.14-3')
 
     expect(await screen.findByRole('heading', { name: 'Update needed' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Register' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Walk-in' })).toBeNull()
     expect(screen.getByText('Changes on this phone stay, and they sync after the update.')).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reload'])
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }))
@@ -93,12 +93,12 @@ describe('Update needed', () => {
 
   it('opens the app at the minimum version or above, and with no minimum', async () => {
     await openApp(fakeUpdate(), '2026.12.14-2')
-    expect(await screen.findByRole('button', { name: 'Register' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Walk-in' })).toBeInTheDocument()
   })
 
   it('compares the date first, then the counter', async () => {
     await openApp(fakeUpdate({ version: '2026.12.14-10' }), '2026.12.14-9')
-    expect(await screen.findByRole('button', { name: 'Register' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Walk-in' })).toBeInTheDocument()
   })
 
   it('blocks a phone whose version is from an earlier day', async () => {

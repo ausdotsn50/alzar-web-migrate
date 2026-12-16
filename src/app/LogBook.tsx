@@ -1,0 +1,236 @@
+import { useState, type ReactNode } from 'react'
+import { dayName, useDay, type DayFigures } from '../data/day'
+import { peso, signedPeso } from '../data/money'
+import { addDays } from '../data/report'
+import { useToday, type OrderLine } from '../data/sales'
+import { useDeleteRecord } from '../data/station'
+import { clockTime, hourText, loggedText, storedTime } from '../data/when'
+import { plural } from '../data/words'
+import { Icon } from '../ui/Icon'
+import { AmountRow, EmptyNote, ItemList } from '../ui/List'
+import { SectionHeading } from '../ui/Section'
+import { useToast } from '../ui/Toast'
+import { FixedRecordSheet } from './FixedRecordSheet'
+import { LogExpenseSheet } from './LogExpenseSheet'
+import { OrderSheet, orderHeadline } from './OrderSheet'
+import { TypeDot } from './TypeTile'
+
+/**
+ * The Log book tab (#95, variant C of the prototype): one page for each day, in the order of the paper. It opens on
+ * today. If midnight passes while it is open, the page keeps its day, and only the name of the day changes.
+ */
+export function LogBook({ staffId }: { staffId: string }) {
+  const today = useToday()
+  const [day, setDay] = useState(today)
+  const { figures, walkIns, deliveries, expenses } = useDay(day)
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null)
+  const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
+  const [logging, setLogging] = useState(false)
+  const deleteExpense = useDeleteRecord('expenses', staffId)
+  const { show, toast } = useToast()
+  const openOrder = [...deliveries, ...walkIns].find((o) => o.id === openOrderId)
+  const openExpense = expenses.find((e) => e.id === openExpenseId)
+  // An Expense goes under the day when staff log it, so Add shows on today only, until an Expense has its own day (#97).
+  const isToday = day === today
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <DayBar name={dayName(day, today)} canGoAfter={day < today} onBefore={() => setDay(addDays(day, -1))} onAfter={() => setDay(addDays(day, 1))} />
+        <NetIncomeCard label={isToday ? 'Net income today' : 'Net income of the day'} figures={figures} />
+      </div>
+
+      <Part id="delivered" title="Delivered" total={peso(figures.delivered.centavos)}>
+        {deliveries.length === 0 ? (
+          <EmptyNote>No deliveries typed yet.</EmptyNote>
+        ) : (
+          <ItemList label="Delivered">
+            {deliveries.map((o) => (
+              <AmountRow
+                key={o.id}
+                headline={orderHeadline(o)}
+                detail={o.customer_name ?? 'No customer'}
+                amount={peso(o.total_centavos)}
+                meta={clockTime(storedTime(o.logged_at))}
+                onOpen={() => setOpenOrderId(o.id)}
+              />
+            ))}
+          </ItemList>
+        )}
+      </Part>
+
+      <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={isToday ? { label: 'Add expense', onClick: () => setLogging(true) } : undefined}>
+        {expenses.length === 0 ? (
+          <EmptyNote>No expenses typed yet.</EmptyNote>
+        ) : (
+          <ItemList label="Expenses">
+            {expenses.map((e) => (
+              <AmountRow
+                key={e.id}
+                headline={e.title}
+                detail={e.logged_by_name ? `by ${e.logged_by_name}` : ''}
+                amount={peso(e.amount_centavos)}
+                meta={clockTime(storedTime(e.logged_at))}
+                onOpen={() => setOpenExpenseId(e.id)}
+              />
+            ))}
+          </ItemList>
+        )}
+      </Part>
+
+      <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
+        <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
+      </Part>
+
+      {logging && (
+        <LogExpenseSheet
+          staffId={staffId}
+          onClose={() => setLogging(false)}
+          onLogged={(amount) => {
+            setLogging(false)
+            show(`Expense logged | ${peso(amount)}`)
+          }}
+        />
+      )}
+      {openOrder && (
+        <OrderSheet
+          order={openOrder}
+          staffId={staffId}
+          onClose={() => setOpenOrderId(null)}
+          onDeleted={(headline) => {
+            setOpenOrderId(null)
+            show(`Deleted ${headline}`)
+          }}
+        />
+      )}
+      {openExpense && (
+        <FixedRecordSheet
+          kind="expense"
+          title={openExpense.title}
+          amountCentavos={openExpense.amount_centavos}
+          details={[['Logged', loggedText(openExpense.logged_at, openExpense.logged_by_name)]]}
+          onDelete={() => deleteExpense(openExpense.id)}
+          onClose={() => setOpenExpenseId(null)}
+          onDeleted={() => {
+            setOpenExpenseId(null)
+            show(`Deleted ${openExpense.title}`)
+          }}
+        />
+      )}
+      {toast}
+    </div>
+  )
+}
+
+/** The name of the day between the arrows to the day before and the day after. */
+function DayBar({ name, canGoAfter, onBefore, onAfter }: { name: string; canGoAfter: boolean; onBefore: () => void; onAfter: () => void }) {
+  const arrow = 'grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-brand active:bg-brand-soft disabled:text-slate-300'
+  return (
+    <div className="flex items-center gap-2 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+      <button type="button" aria-label="Day before" onClick={onBefore} className={arrow}>
+        <Icon name="back" />
+      </button>
+      <h2 className="min-w-0 flex-1 text-center font-bold text-brand-dark">{name}</h2>
+      <button type="button" aria-label="Day after" disabled={!canGoAfter} onClick={onAfter} className={arrow}>
+        <Icon name="chevron" />
+      </button>
+    </div>
+  )
+}
+
+/** Net income as the main number, with Revenue and Expenses under it. */
+function NetIncomeCard({ label, figures }: { label: string; figures: DayFigures }) {
+  return (
+    <section aria-label={label} className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
+      <p className="text-sm text-white">{label}</p>
+      <p className="mt-1 text-4xl font-bold tabular-nums">{signedPeso(figures.netCentavos)}</p>
+      <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/30 pt-4">
+        <div>
+          <p className="text-sm text-white">Revenue</p>
+          <p className="text-xl font-bold tabular-nums">{peso(figures.revenueCentavos)}</p>
+        </div>
+        <div>
+          <p className="text-sm text-white">Expenses</p>
+          <p className="text-xl font-bold tabular-nums">{peso(figures.expensesCentavos)}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** One part of the paper: its name, its total in pesos, and Add if staff can type into it. */
+function Part({ id, title, total, add, children }: { id: string; title: string; total: string; add?: { label: string; onClick: () => void }; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <div className="flex min-h-11 items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <SectionHeading id={id}>{title}</SectionHeading>
+        </div>
+        <span className="shrink-0 font-bold tabular-nums">{total}</span>
+        {add && (
+          <button type="button" aria-label={add.label} onClick={add.onClick} className="flex h-11 shrink-0 items-center gap-1 rounded-xl bg-brand px-3 font-bold text-white active:bg-brand-dark">
+            <Icon name="plus" className="h-5 w-5" />
+            Add
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** The Walk-in orders of the day grouped by hour, newest first. A tap opens the sheet, which says who logged it. */
+function WalkInsByHour({ orders, onOpen }: { orders: OrderLine[]; onOpen: (id: string) => void }) {
+  if (orders.length === 0) return <EmptyNote>No walk-in orders.</EmptyNote>
+  const groups: { hour: string; list: OrderLine[] }[] = []
+  for (const o of orders) {
+    const hour = hourText(storedTime(o.logged_at))
+    const last = groups[groups.length - 1]
+    if (last?.hour === hour) last.list.push(o)
+    else groups.push({ hour, list: [o] })
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {groups.map((g) => (
+        <div key={g.hour} className="flex flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <h3 className="text-sm font-semibold text-slate-600">{g.hour}</h3>
+            <div className="h-px flex-1 bg-slate-300" />
+          </div>
+          <ItemList label={g.hour}>
+            {g.list.map((o) => (
+              <AmountRow
+                key={o.id}
+                headline={orderHeadline(o)}
+                onOpen={() => onOpen(o.id)}
+                amount={peso(o.total_centavos)}
+                meta={clockTime(storedTime(o.logged_at))}
+                detail={
+                  <span className="flex items-start gap-2">
+                    <span className="flex h-5 items-center">
+                      <TypeDot type={o.type} />
+                    </span>
+                    <span>{o.customer_name ?? 'No customer'}</span>
+                  </span>
+                }
+              />
+            ))}
+          </ItemList>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The strip on the Walk-in tab: today's Revenue and order count. A tap opens the Log book at today. */
+export function TodayStrip({ onOpen }: { onOpen: () => void }) {
+  const { figures } = useDay(useToday())
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:bg-brand-soft">
+      <span className="text-sm text-slate-600">Today</span>{' '}
+      <span className="font-bold text-brand-dark tabular-nums">{peso(figures.revenueCentavos)}</span>{' '}
+      <span className="ml-auto text-sm text-slate-600">{plural(figures.orderCount, 'order')}</span>
+      <Icon name="chevron" className="h-5 w-5 shrink-0 text-slate-500" />
+    </button>
+  )
+}
