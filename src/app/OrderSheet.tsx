@@ -18,7 +18,8 @@ export function OrderSheet({ order, staffId, onClose, onDeleted }: { order: Orde
       title={headline}
       amountCentavos={order.total_centavos}
       details={[
-        ['Customer', order.customer_name ? `${order.customer_name}, ${order.customer_address}` : 'No customer'],
+        // A Customer with no address shows only the name (#96).
+        ['Customer', order.customer_name ? [order.customer_name, order.customer_address].filter(Boolean).join(', ') : 'No customer'],
         ['Type', typeLabel(order.type)],
         ['Price', `${peso(order.unit_price_centavos)} each${fee}`],
         ['Logged', loggedText(order.logged_at, order.logged_by_name)],

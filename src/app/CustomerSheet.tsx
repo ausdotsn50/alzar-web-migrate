@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { missingFromCustomer, useSaveCustomer, type Customer } from '../data/station'
+import { CUSTOMER_NAME_MAX, missingFromCustomer, useSaveCustomer, type Customer } from '../data/station'
 import { lastChangedSentence } from '../data/when'
 import { fieldClass, SaveButton, useSave } from '../ui/Form'
 import { Notice } from '../ui/Screen'
@@ -7,7 +7,8 @@ import { Sheet } from '../ui/Sheet'
 
 /**
  * The New customer sheet (no customer) or the Edit customer sheet. Variant CA on the prototype branch.
- * Both fields are needed. Two Customers can share a name, so the sheet points at the address to tell them apart.
+ * Only the name is needed. The address is optional, because the paper often has none (#96). Two Customers can share
+ * a name, so the sheet points at an address to tell them apart. That note never stops a save.
  * Delete is not here: it lives only on the row's trash icon (#29).
  */
 export function CustomerSheet({
@@ -27,7 +28,10 @@ export function CustomerSheet({
   const [name, setName] = useState(customer?.name ?? '')
   const [address, setAddress] = useState(customer?.address ?? '')
   const saveCustomer = useSaveCustomer(staffId)
-  const { saving, failed, run } = useSave(() => saveCustomer({ id: customer?.id, name, address }), onSaved)
+  const { saving, failed, run } = useSave(
+    () => saveCustomer({ id: customer?.id, name, address }),
+    (saved) => onSaved(saved.name),
+  )
   const nameId = useId()
   const addressId = useId()
   const missing = missingFromCustomer({ name, address })
@@ -48,12 +52,12 @@ export function CustomerSheet({
           <label htmlFor={nameId} className="font-semibold text-slate-600">
             Name
           </label>
-          <input id={nameId} value={name} autoFocus={!customer} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} h-12`} />
-          {twin && <p className="text-sm break-words text-slate-600">Another customer has this name ({twin.address}). The address tells them apart.</p>}
+          <input id={nameId} value={name} autoFocus={!customer} maxLength={CUSTOMER_NAME_MAX} onChange={(e) => setName(e.target.value)} className={`${fieldClass} h-12`} />
+          {twin && <p className="text-sm break-words text-slate-600">Another customer has this name{twin.address && ` (${twin.address})`}. An address tells them apart.</p>}
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor={addressId} className="font-semibold text-slate-600">
-            Address
+            Address <span className="font-normal">(optional)</span>
           </label>
           <textarea
             id={addressId}
