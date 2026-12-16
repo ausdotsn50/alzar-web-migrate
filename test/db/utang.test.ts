@@ -240,7 +240,9 @@ describe('Change log lines of a delivery Utang', () => {
 
     const lines = await read({ kind: 'utang', after: { changed_at: `${year}-12-15T00:00:00.000Z`, id: 0 }, limit: 50 })
     expect(lines[0]).toMatchObject({ record_kind: 'utang', record_name: '5 × Round gallon refill', action: 'create', new_value: '10000', customer_name: 'Ana Reyes', business_day: null })
-    expect(lines.every((l) => l.record_kind === 'utang')).toBe(true)
+    // Lines of an earlier year can follow, for example the payments of another test, which the Utang filter also finds.
+    // This year has only the line of the Utang, not the one of the Delivery count.
+    expect(lines.filter((l) => l.changed_at.startsWith(String(year))).map((l) => l.record_kind)).toEqual(['utang'])
   })
 })
 
