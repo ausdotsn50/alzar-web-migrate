@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
 import { RestoreRefused, type DeletedItem } from '../data/deleted'
 import type { Server } from '../data/server'
 
@@ -12,7 +12,8 @@ const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, f
 export function readChangeLogWith(client: SupabaseClient): ChangeLogReader {
   return async ({ kind, after, limit }) => {
     let query = client.from('change_log').select(COLUMNS).order('changed_at', { ascending: false }).order('id', { ascending: false }).limit(limit)
-    if (kind !== 'all') query = query.eq('record_kind', kind)
+    const kinds = kindsOf(kind)
+    if (kinds) query = query.in('record_kind', kinds)
     if (after) query = query.or(`changed_at.lt."${after.changed_at}",and(changed_at.eq."${after.changed_at}",id.lt.${after.id})`)
     const { data, error } = await query
     if (error) throw error

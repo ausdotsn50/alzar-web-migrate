@@ -6,7 +6,7 @@ export type ChangeLine = {
   id: number
   changed_at: string
   staff_name: string | null
-  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee' | 'delivery_count' | 'utang'
+  record_kind: 'product' | 'customer' | 'order' | 'expense' | 'fee' | 'delivery_count' | 'utang' | 'utang_payment' | 'write_off'
   record_name: string
   action: 'create' | 'edit' | 'delete' | 'restore'
   field: string | null
@@ -15,7 +15,10 @@ export type ChangeLine = {
   orders_count: number | null
   /** The Business day of the entry, as "2026-12-12", only when it is not the day of the change (#97). */
   business_day: string | null
-  /** The name of the Customer of an Order or an Utang, as it was when the line was written, if it had one (#99, #100). */
+  /**
+   * The name of the Customer of an Order, an Utang, an Utang payment, or a Write-off, as it was when the line was
+   * written, if it had one (#99, #100, #101).
+   */
   customer_name?: string | null
   /** True for a line about a walk-in Utang (#99). */
   is_utang?: boolean
@@ -36,12 +39,22 @@ export const CHANGE_FILTERS = [
 export type ChangeFilter = (typeof CHANGE_FILTERS)[number]['kind']
 
 /**
+ * The record kinds that a filter finds, or null for all of them. Utang payments and Write-offs show under Utang
+ * (spec #93). Every other filter finds its own kind.
+ */
+export function kindsOf(filter: ChangeFilter): ChangeLine['record_kind'][] | null {
+  if (filter === 'all') return null
+  if (filter === 'utang') return ['utang', 'utang_payment', 'write_off']
+  return [filter]
+}
+
+/**
  * One page of the Change log from the server: the newest lines by phone time, of one kind or all, after a line already
  * shown. It rejects when the server cannot be reached.
  */
 export type ChangeLogReader = (page: { kind: ChangeFilter; after?: Pick<ChangeLine, 'changed_at' | 'id'>; limit: number }) => Promise<ChangeLine[]>
 
-const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee', delivery_count: 'Delivery count', utang: 'Utang' } as const
+const KIND_WORD = { product: 'Product', customer: 'Customer', order: 'Order', expense: 'Expense', fee: 'Fee', delivery_count: 'Delivery count', utang: 'Utang', utang_payment: 'Utang payment', write_off: 'Write-off' } as const
 const DONE_WORD = { create: 'logged', edit: 'changed', delete: 'deleted', restore: 'restored' } as const
 
 const money = (centavos: string | null) => (centavos === null ? '' : peso(Number(centavos)))
@@ -64,6 +77,10 @@ function changeWords({ record_kind: kind, action, field, old_value: from, new_va
   if (kind === 'delivery_count') return `${money(to)} delivery count${forDay(day)} ${DONE_WORD[action]}`
   // A delivery Utang (#100): "₱100.00 utang of Ana Reyes for Dec 12 logged". Its headline names the units and the Product.
   if (kind === 'utang') return `${money(to)} utang${customer ? ` of ${customer}` : ''}${forDay(day)} ${DONE_WORD[action]}`
+  // An Utang payment and a Write-off (#101): "₱60.00 payment of Ana Reyes for Dec 12 logged". The headline is "Utang
+  // payment" or "Write-off".
+  if (kind === 'utang_payment') return `${money(to)} payment${customer ? ` of ${customer}` : ''}${forDay(day)} ${DONE_WORD[action]}`
+  if (kind === 'write_off') return `${money(to)} write-off${customer ? ` of ${customer}` : ''}${forDay(day)} ${DONE_WORD[action]}`
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {
     if (field === 'name') return `Name was ${from}`
