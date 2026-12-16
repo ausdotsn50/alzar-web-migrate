@@ -163,6 +163,25 @@ describe('Change log page', () => {
     expect(rows(page)).toEqual(['Ana ReyesNo address before | Ben9:00 AM'])
   })
 
+  it('names the Customer of a walk-in Utang and says that it is Utang, when it is logged and when it is deleted (#99)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const utang = { record_kind: 'order', record_name: '2 × Round gallon refill', new_value: '5600', customer_name: 'Ana Reyes', is_utang: true } as const
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { ...utang, action: 'create' }),
+      line('2026-12-14T01:30:00+00:00', { ...utang, action: 'delete' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'order', record_name: '1 × Round gallon refill', action: 'create', new_value: '2800', customer_name: 'Ana Reyes', is_utang: false }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '2 × Round gallon refillUtang of Ana Reyes deleted | Ben9:30 AM',
+      '2 × Round gallon refillUtang of Ana Reyes logged | Ben9:00 AM',
+      '1 × Round gallon refillOrder logged | Ben8:30 AM',
+    ])
+  })
+
   it('loads the newest 50 lines, and the next 50 with Show more', async () => {
     const lines = Array.from({ length: 60 }, (_, i) => line(new Date(Date.parse('2026-12-14T01:00:00Z') - i * 60_000).toISOString(), { record_name: `Product ${i + 1}` }))
     const { page } = await openChangeLog(await station(), serverLog(lines))
