@@ -77,7 +77,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
             </button>
           ))}
         </div>
-        <CustomerChoice customerId={customerId} required={type === 'delivery'} onChange={setCustomerId} />
+        <CustomerChoice staffId={staffId} customerId={customerId} required={type === 'delivery'} onChange={setCustomerId} />
         {failed && <Notice tone="problem">The order did not save on this phone. Try again.</Notice>}
       </div>
     </Sheet>

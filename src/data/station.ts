@@ -57,19 +57,25 @@ function setFieldsWithChangeTimes(fields: Record<string, string | number | null>
 
 export type CustomerDraft = { name: string; address: string }
 
-/** A Customer needs a name and an address. Says what is missing first, or null when nothing is. */
-export function missingFromCustomer({ name, address }: CustomerDraft): 'Enter a name' | 'Enter an address' | null {
+/** The longest name that the Customer sheet takes. */
+export const CUSTOMER_NAME_MAX = 60
+
+/**
+ * A Customer needs a name. The address is optional, because the paper often has none (#96). Says what is missing, or
+ * null when nothing is.
+ */
+export function missingFromCustomer({ name }: CustomerDraft): 'Enter a name' | null {
   if (!name.trim()) return 'Enter a name'
-  if (!address.trim()) return 'Enter an address'
   return null
 }
 
 /**
  * Adds a Customer (no id) or changes one (with its id) on the phone, online or offline, at the phone time.
+ * A missing address is saved as empty text, never as null, because the old version of the app shows null as a word.
  * The phone writes the Staff member as "created by" and "last changed by" so the row shows it offline.
- * The server sets both from the login when the change uploads. Resolves to the saved name.
+ * The server sets both from the login when the change uploads. Resolves to the Customer's id and saved name.
  */
-export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { id?: string }) => Promise<string> {
+export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { id?: string }) => Promise<{ id: string; name: string }> {
   const db = usePowerSync()
   return useCallback(
     async ({ id, ...draft }) => {
@@ -81,15 +87,16 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
       if (id) {
         const set = setFieldsWithChangeTimes({ name, address }, now)
         await db.execute(`UPDATE customers SET ${set.sql}, last_changed_by = ?, last_changed_at = ? WHERE id = ?`, [...set.params, staffId, now, id])
-      } else {
-        // uuid() makes the ID on the phone, so two offline phones never make the same one.
-        await db.execute(
-          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [name, address, staffId, now, staffId, now, now, now],
-        )
+        return { id, name }
       }
-      return name
+      // uuid() makes the ID on the phone, so two offline phones never make the same one.
+      const { id: newId } = await db.get<{ id: string }>('SELECT uuid() AS id')
+      await db.execute(
+        `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId, name, address, staffId, now, staffId, now, now, now],
+      )
+      return { id: newId, name }
     },
     [db, staffId],
   )

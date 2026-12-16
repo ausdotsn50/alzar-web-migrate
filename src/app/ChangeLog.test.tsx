@@ -137,6 +137,18 @@ describe('Change log page', () => {
     ])
   })
 
+  it('says "No address before" when staff add a first address to a Customer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'edit', field: 'address', old_value: '', new_value: 'Purok 4' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual(['Ana ReyesNo address before | Ben9:00 AM'])
+  })
+
   it('loads the newest 50 lines, and the next 50 with Show more', async () => {
     const lines = Array.from({ length: 60 }, (_, i) => line(new Date(Date.parse('2026-12-14T01:00:00Z') - i * 60_000).toISOString(), { record_name: `Product ${i + 1}` }))
     const { page } = await openChangeLog(await station(), serverLog(lines))
