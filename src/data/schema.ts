@@ -130,6 +130,31 @@ const utangs = new Table(
   { indexes: { business_day: ['business_day'], customer_id: ['customer_id'] } },
 )
 
+/** The columns of an Utang payment and of a Write-off, which are the same. */
+const utangMoney = {
+  /** The Business day it belongs to, as "2026-12-14". */
+  business_day: column.text,
+  customer_id: column.text,
+  amount_centavos: column.integer,
+  logged_by: column.text,
+  logged_at: column.text,
+  deleted_by: column.text,
+  deleted_at: column.text,
+  deleted_with: column.text,
+}
+
+/**
+ * An Utang payment (#101): money that a Customer paid against their Balance, under one Business day. It lowers the
+ * Balance and stays out of Revenue. It never changes after staff log it, except its Delete.
+ */
+const utang_payments = new Table({ ...utangMoney }, { indexes: { business_day: ['business_day'], customer_id: ['customer_id'] } })
+
+/**
+ * A Write-off (#101): the whole Balance of a Customer who will not pay, as the phone showed it, under the day when staff
+ * wrote it off. Revenue and Net income stay the same. It never changes after staff log it, except its Delete.
+ */
+const write_offs = new Table({ ...utangMoney }, { indexes: { business_day: ['business_day'], customer_id: ['customer_id'] } })
+
 /**
  * A Staff member's messages about an Order they logged offline that joined a Delete when it arrived, so it left Revenue
  * (#30). The server writes them, and they sync only to that Staff member until they tap OK. The id is the Order's id.
@@ -145,4 +170,4 @@ const order_notices = new Table({
   dismissed_at: column.text,
 })
 
-export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, delivery_counts, utangs, order_notices })
+export const AppSchema = new Schema({ staff, products, customers, station_settings, orders, expenses, delivery_counts, utangs, utang_payments, write_offs, order_notices })

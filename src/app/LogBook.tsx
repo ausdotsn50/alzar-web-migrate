@@ -4,7 +4,7 @@ import { deliveryCountHeadline, type DeliveryCountLine } from '../data/deliverie
 import { peso, signedPeso } from '../data/money'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
-import { useNewUtangOfDay, type UtangEntry } from '../data/utang'
+import { useNewUtangOfDay, useOldUtangPaidOfDay, type UtangEntry } from '../data/utang'
 import { addDays, businessDay, clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
@@ -16,8 +16,10 @@ import { FixedRecordSheet } from './FixedRecordSheet'
 import { LogDeliveredSheet } from './LogDeliveredSheet'
 import { LogDeliveryUtangSheet } from './LogDeliveryUtangSheet'
 import { LogExpenseSheet } from './LogExpenseSheet'
+import { LogPaymentSheet } from './LogPaymentSheet'
 import { OrderSheet, orderHeadline } from './OrderSheet'
 import { TypeDot } from './TypeTile'
+import { UtangMoneySheet } from './UtangMoneySheet'
 
 /**
  * The Log book tab (#95, variant C of the prototype): one page for each day, in the order of the paper. It opens on
@@ -28,13 +30,16 @@ export function LogBook({ staffId }: { staffId: string }) {
   const [day, setDay] = useState(today)
   const { figures, walkIns, deliveries, deliveryCounts, expenses } = useDay(day)
   const newUtang = useNewUtangOfDay(day)
+  const oldUtangPaid = useOldUtangPaidOfDay(day)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null)
   const [openCountId, setOpenCountId] = useState<string | null>(null)
   const [openUtangId, setOpenUtangId] = useState<string | null>(null)
+  const [openPaid, setOpenPaid] = useState<UtangEntry | null>(null)
   const [logging, setLogging] = useState(false)
   const [loggingDelivered, setLoggingDelivered] = useState(false)
   const [loggingUtang, setLoggingUtang] = useState(false)
+  const [loggingPayment, setLoggingPayment] = useState(false)
   const deleteExpense = useDeleteRecord('expenses', staffId)
   const deleteCount = useDeleteRecord('delivery_counts', staffId)
   const { show, toast } = useToast()
@@ -91,6 +96,16 @@ export function LogBook({ staffId }: { staffId: string }) {
         <NewUtangRows entries={newUtang} onOpenOrder={setOpenOrderId} onOpenUtang={setOpenUtangId} />
       </Part>
 
+      {/* An Utang payment goes under the day of the page, so Add shows on every day (#101). Write-offs show here too. */}
+      <Part
+        id="old-utang-paid"
+        title="Old utang paid"
+        add={{ label: 'Add payment', onClick: () => setLoggingPayment(true) }}
+        note="Lowers what the customer owes. Net income stays the same."
+      >
+        <OldUtangPaidRows entries={oldUtangPaid} onOpen={setOpenPaid} />
+      </Part>
+
       <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
         <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
       </Part>
@@ -114,6 +129,29 @@ export function LogBook({ staffId }: { staffId: string }) {
           onLogged={(total) => {
             setLoggingUtang(false)
             show(`Utang logged | ${peso(total)}`)
+          }}
+        />
+      )}
+      {loggingPayment && (
+        <LogPaymentSheet
+          staffId={staffId}
+          day={day}
+          onClose={() => setLoggingPayment(false)}
+          onLogged={(paid) => {
+            setLoggingPayment(false)
+            show(`Payment logged | ${peso(paid)}`)
+          }}
+        />
+      )}
+      {openPaid && (
+        <UtangMoneySheet
+          table={openPaid.kind === 'payment' ? 'utang_payments' : 'write_offs'}
+          id={openPaid.id}
+          staffId={staffId}
+          onClose={() => setOpenPaid(null)}
+          onDeleted={(kind) => {
+            setOpenPaid(null)
+            show(`Deleted ${kind}`)
           }}
         />
       )}
@@ -323,6 +361,21 @@ function NewUtangRows({ entries, onOpenOrder, onOpenUtang }: { entries: UtangEnt
           amount={peso(u.changeCentavos)}
           onOpen={() => (u.kind === 'walk-in utang' ? onOpenOrder(u.id) : onOpenUtang(u.id))}
         />
+      ))}
+    </ItemList>
+  )
+}
+
+/**
+ * The Old utang paid part: the Utang payments and Write-offs of the day, newest first, with the Customer first. A tap
+ * opens the sheet of either one, with Delete.
+ */
+function OldUtangPaidRows({ entries, onOpen }: { entries: UtangEntry[]; onOpen: (entry: UtangEntry) => void }) {
+  if (entries.length === 0) return <EmptyNote>No payments.</EmptyNote>
+  return (
+    <ItemList label="Old utang paid">
+      {entries.map((e) => (
+        <AmountRow key={e.id} headline={e.customerName} detail={e.headline} amount={peso(-e.changeCentavos)} onOpen={() => onOpen(e)} />
       ))}
     </ItemList>
   )

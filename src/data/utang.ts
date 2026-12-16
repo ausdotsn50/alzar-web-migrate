@@ -1,15 +1,19 @@
 // The entries of utang and the Balance of each Customer (#99), worked out from the phone's copy, so they show offline
 // and change at once after a Delete. "Who owes", the page of a Customer, and the New utang part of the Log book use
-// this module. It holds walk-in Utang (#99) and delivery Utang (#100). Later tickets of spec #93 add their entries
-// here: Utang payments and Write-offs.
+// this module. It holds walk-in Utang (#99), delivery Utang (#100), Utang payments, and Write-offs (#101). The payment
+// sheet and the Write-off use it too.
 import { usePowerSync, useQuery } from '@powersync/react'
 import { useCallback, useMemo } from 'react'
 import { deliveredPrice, MAX_UNITS } from './deliveries'
+import { peso } from './money'
 import type { Product } from './station'
 import { businessDay, storedTime } from './when'
 
-/** The kinds of entry that change a Balance. A walk-in Utang is an Order with the Utang mark. */
-export type UtangKind = 'walk-in utang' | 'delivery utang'
+/**
+ * The kinds of entry that change a Balance. A walk-in Utang is an Order with the Utang mark. The two kinds of Utang
+ * raise it. An Utang payment and a Write-off lower it.
+ */
+export type UtangKind = 'walk-in utang' | 'delivery utang' | 'payment' | 'write-off'
 
 /** One entry of a Customer's utang. */
 export type UtangEntry = {
@@ -17,13 +21,14 @@ export type UtangEntry = {
   kind: UtangKind
   customerId: string
   customerName: string
-  /** What it was, for example "3 × Round gallon refill". */
+  /** What it was, for example "3 × Round gallon refill", "Payment", or "Write-off". */
   headline: string
   /** What it does to the Balance, in centavos: above zero raises it, below zero lowers it. */
   changeCentavos: number
   /**
    * The Business day it belongs to, as "2026-12-14". A walk-in Utang belongs to the day when staff logged it. A
-   * delivery Utang belongs to the day of the Log book page where staff typed it.
+   * delivery Utang and an Utang payment belong to the day of the Log book page where staff typed it. An entry from the
+   * page of a Customer, and every Write-off, belong to the day when staff logged it.
    */
   day: string
   /** The phone time of logging, as stored. */
@@ -37,7 +42,7 @@ type EntryRow = {
   customer_name: string
   headline: string
   change_centavos: number
-  /** Only a delivery Utang has one. */
+  /** Every entry but a walk-in Utang has one. */
   business_day: string | null
   logged_at: string
 }
@@ -59,7 +64,19 @@ const ENTRIES = `
   FROM utangs u
   JOIN customers c ON c.id = u.customer_id AND c.deleted_at IS NULL
   JOIN products p ON p.id = u.product_id AND p.deleted_at IS NULL
-  WHERE u.deleted_at IS NULL`
+  WHERE u.deleted_at IS NULL
+  UNION ALL
+  SELECT y.id, 'payment' AS kind, y.customer_id, c.name AS customer_name, 'Payment' AS headline,
+         -y.amount_centavos AS change_centavos, y.business_day, y.logged_at
+  FROM utang_payments y
+  JOIN customers c ON c.id = y.customer_id AND c.deleted_at IS NULL
+  WHERE y.deleted_at IS NULL
+  UNION ALL
+  SELECT w.id, 'write-off' AS kind, w.customer_id, c.name AS customer_name, 'Write-off' AS headline,
+         -w.amount_centavos AS change_centavos, w.business_day, w.logged_at
+  FROM write_offs w
+  JOIN customers c ON c.id = w.customer_id AND c.deleted_at IS NULL
+  WHERE w.deleted_at IS NULL`
 
 const fromRow = (r: EntryRow): UtangEntry => ({
   id: r.id,
@@ -132,6 +149,82 @@ export function useCustomerUtang(customerId: string): { balanceCentavos: number;
 export function useNewUtangOfDay(day: string): UtangEntry[] {
   const entries = useUtangEntries()
   return useMemo(() => entries.filter((e) => e.day === day && e.changeCentavos > 0).reverse(), [entries, day])
+}
+
+/** The Utang payments and Write-offs of one Business day, newest first, for the Old utang paid part of the Log book. */
+export function useOldUtangPaidOfDay(day: string): UtangEntry[] {
+  const entries = useUtangEntries()
+  return useMemo(() => entries.filter((e) => e.day === day && (e.kind === 'payment' || e.kind === 'write-off')).reverse(), [entries, day])
+}
+
+/** The customers who owe, with a Balance above zero, A to Z, for the payment sheet. */
+export function useCustomersWhoOwe(): CustomerBalance[] {
+  const entries = useUtangEntries()
+  return useMemo(
+    () =>
+      balancesOf(entries)
+        .filter((b) => b.balanceCentavos > 0)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [entries],
+  )
+}
+
+/** What an Utang payment still needs before it can be logged, or null when nothing. It is never above the Balance. */
+export function missingFromPayment({ customerId, centavos, balanceCentavos }: { customerId: string | null; centavos: number | null; balanceCentavos: number }): string | null {
+  if (!customerId) return 'Choose a customer'
+  if (centavos === null) return 'Enter an amount'
+  if (centavos > balanceCentavos) return `They owe only ${peso(Math.max(balanceCentavos, 0))}`
+  return null
+}
+
+/** The two tables of entries that lower a Balance. */
+export type UtangMoneyTable = 'utang_payments' | 'write_offs'
+
+/**
+ * Logs one Utang payment or one Write-off for a Customer under the Business day given, at the phone time, online or
+ * offline. The server takes any amount above zero, so the sheet keeps a payment to the Balance (missingFromPayment),
+ * and a Write-off is always the Balance that the phone shows.
+ */
+export function useLogUtangMoney(table: UtangMoneyTable, staffId: string): (entry: { day: string; customerId: string; centavos: number }) => Promise<number> {
+  const db = usePowerSync()
+  return useCallback(
+    async ({ day, customerId, centavos }) => {
+      if (!(Number.isInteger(centavos) && centavos > 0)) throw new Error('Enter an amount')
+      // uuid() makes the ID on the phone, so two offline phones never make the same one.
+      await db.execute(`INSERT INTO ${table} (id, business_day, customer_id, amount_centavos, logged_by, logged_at) VALUES (uuid(), ?, ?, ?, ?, ?)`, [
+        day,
+        customerId,
+        centavos,
+        staffId,
+        new Date().toISOString(),
+      ])
+      return centavos
+    },
+    [db, table, staffId],
+  )
+}
+
+/** An Utang payment or a Write-off as its sheet shows it, with the current names of its Customer and Staff member. */
+export type UtangMoneyLine = {
+  id: string
+  business_day: string
+  customer_name: string
+  amount_centavos: number
+  logged_at: string
+  logged_by_name: string | null
+}
+
+/** One Utang payment or Write-off that is not deleted, once it loads, or null. */
+export function useUtangMoney(table: UtangMoneyTable, id: string): UtangMoneyLine | null {
+  const { data } = useQuery<UtangMoneyLine>(
+    `SELECT m.id, m.business_day, c.name AS customer_name, m.amount_centavos, m.logged_at, s.name AS logged_by_name
+     FROM ${table} m
+     JOIN customers c ON c.id = m.customer_id
+     LEFT JOIN staff s ON s.id = m.logged_by
+     WHERE m.id = ? AND m.deleted_at IS NULL`,
+    [id],
+  )
+  return data[0] ?? null
 }
 
 /** A delivery Utang as its sheet shows it, with the current names of its Customer, Product, and Staff member. */

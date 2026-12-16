@@ -2,7 +2,7 @@ import { PowerSyncContext } from '@powersync/react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
 import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy } from '../test/local-copy'
 import { BEN, MARA, NOW } from '../test/screens'
@@ -10,7 +10,7 @@ import { Tabs } from './Tabs'
 
 // Ticket #32: the Change log page and its More row. The Change log lives on the server. These tests give the screens
 // a reader with the server's rules (newest phone time first, then the newest line; a page starts after the last line
-// shown; a filter keeps one kind). Seam 1 checks the real reader against the database with the same rules.
+// shown; a filter keeps its kinds). Seam 1 checks the real reader against the database with the same rules.
 
 let nextId = 1
 
@@ -39,7 +39,7 @@ function serverLog(lines: ChangeLine[]) {
     const { kind, after, limit } = page
     return [...lines]
       .sort(newestFirst)
-      .filter((l) => kind === 'all' || l.record_kind === kind)
+      .filter((l) => kindsOf(kind)?.includes(l.record_kind) ?? true)
       .filter((l) => !after || newestFirst(l, { ...l, ...after }) > 0)
       .slice(0, limit)
   }
@@ -237,6 +237,29 @@ describe('Change log page', () => {
     await waitFor(() => expect(within(page).queryByText('110 × Round gallon refill')).toBeNull())
     expect(rows(page)).toHaveLength(3)
     expect(log.asked.at(-1)).toEqual({ kind: 'utang', limit: 51 })
+  })
+
+  it('has a line when staff log or Delete an Utang payment or a Write-off, and the Utang filter finds them (#101)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'utang_payment', record_name: 'Utang payment', action: 'create', new_value: '2000', customer_name: 'Ana Reyes' }),
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'utang_payment', record_name: 'Utang payment', action: 'delete', new_value: '1500', customer_name: 'Ana Reyes', business_day: '2026-12-12', staff_name: 'Mara' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'write_off', record_name: 'Write-off', action: 'create', new_value: '4500', customer_name: 'Carlo Mendoza' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      'Write-off₱45.00 write-off of Carlo Mendoza logged | Ben9:40 AM',
+      'Utang payment₱15.00 payment of Ana Reyes for Dec 12 deleted | Mara9:30 AM',
+      'Utang payment₱20.00 payment of Ana Reyes logged | Ben9:00 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    await waitFor(() => expect(within(page).queryByText('110 × Round gallon refill')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
   })
 
   it('says when there are no changes to utang', async () => {
