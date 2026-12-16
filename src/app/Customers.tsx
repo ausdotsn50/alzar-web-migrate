@@ -76,7 +76,7 @@ export function Customers({ staffId }: { staffId: string }) {
           }}
         />
       )}
-      {open && <CustomerPage customer={open} staffId={staffId} onBack={() => setOpenId(null)} onDeleted={show} />}
+      {open && <CustomerPage customer={open} staffId={staffId} onBack={() => setOpenId(null)} onDone={show} />}
       {toast}
     </div>
   )

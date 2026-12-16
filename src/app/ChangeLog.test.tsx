@@ -214,6 +214,39 @@ describe('Change log page', () => {
     ])
   })
 
+  it('has a line when staff log or Delete a delivery Utang, with its amount, its Customer, and its day when that is not the day of typing (#100)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const late = { record_kind: 'utang', record_name: '2 × Slim gallon refill', new_value: '4000', customer_name: 'Carlo Mendoza', business_day: '2026-12-12' } as const
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'utang', record_name: '5 × Round gallon refill', action: 'create', new_value: '10000', customer_name: 'Ana Reyes' }),
+      line('2026-12-14T01:30:00+00:00', { ...late, action: 'create' }),
+      line('2026-12-14T01:40:00+00:00', { ...late, action: 'delete', staff_name: 'Mara' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '2 × Slim gallon refill₱40.00 utang of Carlo Mendoza for Dec 12 deleted | Mara9:40 AM',
+      '2 × Slim gallon refill₱40.00 utang of Carlo Mendoza for Dec 12 logged | Ben9:30 AM',
+      '5 × Round gallon refill₱100.00 utang of Ana Reyes logged | Ben9:00 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    await waitFor(() => expect(within(page).queryByText('110 × Round gallon refill')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
+    expect(log.asked.at(-1)).toEqual({ kind: 'utang', limit: 51 })
+  })
+
+  it('says when there are no changes to utang', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([line('2026-12-14T01:00:00+00:00', {})]))
+    await within(page).findByText('Round gallon refill')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    expect(await within(page).findByText('No changes to utang.')).toBeInTheDocument()
+  })
+
   it('loads the newest 50 lines, and the next 50 with Show more', async () => {
     const lines = Array.from({ length: 60 }, (_, i) => line(new Date(Date.parse('2026-12-14T01:00:00Z') - i * 60_000).toISOString(), { record_name: `Product ${i + 1}` }))
     const { page } = await openChangeLog(await station(), serverLog(lines))

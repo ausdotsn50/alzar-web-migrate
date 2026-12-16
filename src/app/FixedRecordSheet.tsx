@@ -10,11 +10,13 @@ const CANNOT_CHANGE = {
   order: 'An order cannot change. To fix it, delete it and log it again.',
   expense: 'An expense cannot change. To fix it, delete it and log it again.',
   'delivery count': 'A delivery count cannot change. To fix it, delete it and log it again.',
+  utang: 'An utang cannot change. To fix it, delete it and log it again.',
 }
 
 /**
- * The sheet of a record that cannot change after staff log it: an Order, an Expense, or a Delivery count. It shows the details its row
- * leaves out and "Delete <kind>", which asks first. After the Delete, onDeleted closes the sheet, the question with it.
+ * The sheet of a record that cannot change after staff log it: an Order, an Expense, a Delivery count, or a delivery
+ * Utang. It shows the details its row leaves out and "Delete <kind>", which asks first. After the Delete, onDeleted
+ * closes the sheet, the question with it.
  */
 export function FixedRecordSheet({
   kind,
