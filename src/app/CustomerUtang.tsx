@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { dayLabel } from '../data/day'
 import { peso, signedPeso } from '../data/money'
-import { useOrder } from '../data/sales'
+import { useOrder, useToday } from '../data/sales'
 import type { Customer } from '../data/station'
 import { useCustomerUtang, type CustomerBalance, type UtangEntry, type UtangKind } from '../data/utang'
-import { AmountRow, EmptyNote, ItemList } from '../ui/List'
+import { AmountRow, EmptyNote, ItemList, WideButton } from '../ui/List'
 import { Page } from '../ui/Page'
 import { SectionHeading } from '../ui/Section'
+import { DeliveryUtangSheet } from './DeliveryUtangSheet'
+import { LogDeliveryUtangSheet } from './LogDeliveryUtangSheet'
 import { OrderSheet } from './OrderSheet'
 
-/** How an entry shows on the page of a Customer, after its day: "Walk-in | Wed, Dec 16". */
-const KIND_WORD: Record<UtangKind, string> = { 'walk-in utang': 'Walk-in' }
+/** What an entry shows on the page of a Customer before its day: "Walk-in | Wed, Dec 16", or only the day. */
+const KIND_WORDS: Record<UtangKind, string> = { 'walk-in utang': 'Walk-in | ', 'delivery utang': '' }
 
 /** "Last utang: Wed, Dec 16", the newest entry of a Customer in "Who owes". */
 const lastText = (e: UtangEntry) => `Last utang: ${dayLabel(e.day)}`
@@ -38,19 +40,30 @@ export function WhoOwes({ owing, totalCentavos, onOpen }: { owing: CustomerBalan
 }
 
 /**
- * The page of one Customer: the Balance as the main number, then the entries, newest first, each with what was left
- * after it. A tap on an entry opens its sheet, with Delete. It works offline.
+ * The page of one Customer: the Balance as the main number, "New delivery utang", then the entries, newest first, each
+ * with what was left after it. A delivery Utang from this page has this Customer and goes under today (#100). A tap on
+ * an entry opens its sheet, with Delete. It works offline. `onDone` shows a message, such as after a Delete.
  */
-export function CustomerPage({ customer, staffId, onBack, onDeleted }: { customer: Customer; staffId: string; onBack: () => void; onDeleted: (message: string) => void }) {
+export function CustomerPage({ customer, staffId, onBack, onDone }: { customer: Customer; staffId: string; onBack: () => void; onDone: (message: string) => void }) {
   const { balanceCentavos, entries } = useCustomerUtang(customer.id)
+  const today = useToday()
   const [openId, setOpenId] = useState<string | null>(null)
+  const [loggingUtang, setLoggingUtang] = useState(false)
+  const open = entries.find((e) => e.id === openId)
+  const deleted = (headline: string) => {
+    setOpenId(null)
+    onDone(`Deleted ${headline}`)
+  }
   return (
     <Page title={customer.name} subtitle={customer.address || 'No address'} onBack={onBack}>
       <div className="flex flex-col gap-8">
-        <section aria-label="Balance" className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
-          <p className="text-sm text-white">{balanceCentavos < 0 ? 'Overpaid' : 'Owes'}</p>
-          <p className="mt-1 text-4xl font-bold tabular-nums">{peso(Math.abs(balanceCentavos))}</p>
-        </section>
+        <div className="flex flex-col gap-4">
+          <section aria-label="Balance" className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
+            <p className="text-sm text-white">{balanceCentavos < 0 ? 'Overpaid' : 'Owes'}</p>
+            <p className="mt-1 text-4xl font-bold tabular-nums">{peso(Math.abs(balanceCentavos))}</p>
+          </section>
+          <WideButton onClick={() => setLoggingUtang(true)}>New delivery utang</WideButton>
+        </div>
         <section aria-labelledby="entries" className="flex flex-col gap-3">
           <SectionHeading id="entries">Utang and payments</SectionHeading>
           {entries.length === 0 ? (
@@ -61,7 +74,7 @@ export function CustomerPage({ customer, staffId, onBack, onDeleted }: { custome
                 <AmountRow
                   key={e.id}
                   headline={e.headline}
-                  detail={`${KIND_WORD[e.kind]} | ${dayLabel(e.day)}`}
+                  detail={`${KIND_WORDS[e.kind]}${dayLabel(e.day)}`}
                   amount={e.changeCentavos > 0 ? `+${peso(e.changeCentavos)}` : signedPeso(e.changeCentavos)}
                   meta={`${signedPeso(e.leftCentavos)} left`}
                   onOpen={() => setOpenId(e.id)}
@@ -71,14 +84,17 @@ export function CustomerPage({ customer, staffId, onBack, onDeleted }: { custome
           )}
         </section>
       </div>
-      {openId && (
-        <OpenOrder
-          id={openId}
+      {open?.kind === 'walk-in utang' && <OpenOrder id={open.id} staffId={staffId} onClose={() => setOpenId(null)} onDeleted={deleted} />}
+      {open?.kind === 'delivery utang' && <DeliveryUtangSheet id={open.id} staffId={staffId} onClose={() => setOpenId(null)} onDeleted={deleted} />}
+      {loggingUtang && (
+        <LogDeliveryUtangSheet
           staffId={staffId}
-          onClose={() => setOpenId(null)}
-          onDeleted={(headline) => {
-            setOpenId(null)
-            onDeleted(`Deleted ${headline}`)
+          day={today}
+          customer={customer}
+          onClose={() => setLoggingUtang(false)}
+          onLogged={(total) => {
+            setLoggingUtang(false)
+            onDone(`Utang logged | ${peso(total)}`)
           }}
         />
       )}

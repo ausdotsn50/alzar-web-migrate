@@ -5,18 +5,22 @@ import { EmptyNote, matchesSearch, SearchField } from '../ui/List'
 import { Notice } from '../ui/Screen'
 
 /**
- * The Customer part of the Log order sheet. It shows the chosen Customer or "No customer", and a button that opens
+ * The Customer part of the Log order sheet and the Delivery utang sheet. It shows the chosen Customer or "No customer", and a button that opens
  * a search over the saved Customers by name or address. A tap on a Customer chooses it and closes the search.
  * If no saved name matches the typed name, whatever its capital letters, the search offers to add it as a new Customer
- * with no address, and then chooses it (#96). It saves on the phone, so it works offline. A Customer is optional.
+ * with no address, and then chooses it (#96). It saves on the phone, so it works offline. A Customer is optional,
+ * unless `required` gives the words to show before one is chosen, such as "Who did not pay?" for a delivery Utang
+ * (#100). Then the search has no "No customer".
  */
 export function CustomerChoice({
   staffId,
   customerId,
+  required,
   onChange,
 }: {
   staffId: string
   customerId: string | null
+  required?: string
   onChange: (id: string | null) => void
 }) {
   const customers = useCustomers()
@@ -66,13 +70,13 @@ export function CustomerChoice({
     <section aria-label="Customer" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-semibold text-slate-600">Customer</h3>
-        <span className="text-sm text-slate-600">Optional</span>
+        {!required && <span className="text-sm text-slate-600">Optional</span>}
       </div>
       {picking ? (
         <div className="flex flex-col gap-2">
           <SearchField label="Search name or address" value={query} onChange={setQuery} autoFocus />
           <ul className="divide-y divide-slate-200 rounded-xl ring-1 ring-slate-200">
-            {chosen && (
+            {!required && chosen && (
               <li>
                 <button type="button" onClick={() => choose(null)} className="flex min-h-14 w-full items-center px-3 py-2 text-left text-slate-600 active:bg-brand-soft">
                   No customer
@@ -119,7 +123,7 @@ export function CustomerChoice({
                 <span className="text-sm break-words text-slate-600">{chosen.address || 'No address'}</span>
               </>
             ) : (
-              <span className="text-slate-600">No customer</span>
+              <span className="text-slate-600">{required ?? 'No customer'}</span>
             )}
           </div>
           <button
