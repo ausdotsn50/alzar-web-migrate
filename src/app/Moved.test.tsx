@@ -31,7 +31,7 @@ describe('Alzar has moved', () => {
 
     expect(screen.getByRole('heading', { name: 'Alzar has moved' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'alzar.web.app' })).toHaveAttribute('href', NEW)
-    expect(screen.queryByRole('button', { name: 'Register' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Walk-in' })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     const sheet = screen.getByRole('dialog', { name: 'Sign out?' })

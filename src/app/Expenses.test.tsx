@@ -5,7 +5,7 @@ import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-co
 import { BEN, MARA, NOW, UUID } from '../test/screens'
 import { Tabs } from './Tabs'
 
-// Ticket #31: Expenses on the Today tab (variant EC). NOW is Monday 14 December 2026, 10:00 AM in Manila.
+// Ticket #31: Expenses, now in the Expenses part of the Log book (#95). NOW is Monday 14 December 2026, 10:00 AM in Manila.
 
 const ROUND = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e01'
 
@@ -46,10 +46,11 @@ async function station(expenses: PastExpense[] = EXPENSES) {
 
 type Station = Awaited<ReturnType<typeof station>>
 
-async function openExpenses(db: Station, { online = true } = {}) {
+/** Opens the Log book at today, offline or online, and waits for the Expenses of today. */
+async function openLogBook(db: Station, { online = true } = {}) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-  await userEvent.click(await screen.findByRole('button', { name: /^Expenses/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  return screen.findByRole('region', { name: 'Expenses' })
 }
 
 beforeEach(() => {
@@ -61,47 +62,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('The Sales and Expenses switch', () => {
-  it('opens on Sales, as before, and shows how many Expenses today has', async () => {
-    renderWithLocalCopy(<Tabs staffId={MARA} online />, await station())
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-
-    expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-pressed', 'true')
-    expect(await screen.findByRole('button', { name: 'Expenses (2)' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('region', { name: 'Revenue today' })).toBeInTheDocument()
-  })
-})
-
-describe('The Expenses view', () => {
-  it('shows Expenses today and today’s Net income, with a minus sign below zero', async () => {
-    await openExpenses(await station())
-
-    const card = screen.getByRole('region', { name: 'Expenses today' })
-    expect(await within(card).findByText('₱230.00')).toBeInTheDocument()
-    expect(within(card).getByText('−₱174.00')).toBeInTheDocument()
-  })
-
-  it('lists today’s Expenses, newest first, with who logged each one, the amount, and the time', async () => {
-    await openExpenses(await station())
-
-    const list = await screen.findByRole('list', { name: 'Today’s expenses' })
-    expect(within(list).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Electricity by Ben ₱150.00 9:30 AM', 'Gasoline by Mara ₱80.00 8:15 AM'])
-  })
-
-  it('says so when no Expense is logged yet today, and Net income is the Revenue', async () => {
-    renderWithLocalCopy(<Tabs staffId={MARA} online />, await station([]))
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Expenses' }))
-
-    expect(screen.getByText('No expenses yet today.')).toBeInTheDocument()
-    expect(await within(screen.getByRole('region', { name: 'Expenses today' })).findByText('₱56.00')).toBeInTheDocument()
-  })
-})
-
 describe('Log expense', () => {
   async function openLog(db: Station) {
-    await openExpenses(db, { online: false })
-    await userEvent.click(screen.getByRole('button', { name: 'New expense' }))
+    const part = await openLogBook(db, { online: false })
+    await userEvent.click(within(part).getByRole('button', { name: 'Add expense' }))
     return screen.findByRole('dialog', { name: 'Log expense' })
   }
 
@@ -153,15 +117,17 @@ describe('Log expense', () => {
     expect(queued!.crud[0].table).toBe('expenses')
     expect(queued!.crud[0].id).toMatch(UUID)
     expect(queued!.crud[0].opData).toEqual({ title: 'Bottle caps', amount_centavos: 15000, logged_by: MARA, logged_at: NOW.toISOString() })
-    expect(await within(screen.getByRole('region', { name: 'Expenses today' })).findByText('₱380.00')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Expenses (3)' })).toBeInTheDocument()
+    const part = screen.getByRole('region', { name: 'Expenses' })
+    expect(await within(part).findByText('₱380.00')).toBeInTheDocument()
+    expect(within(part).getByRole('button', { name: /^Bottle caps by Mara ₱150.00/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Net income today' })).getByText('−₱324.00')).toBeInTheDocument()
   })
 })
 
 describe('One Expense', () => {
   it('opens in a sheet with who logged it, asks before a Delete, and deletes it offline', async () => {
     const db = await station()
-    await openExpenses(db, { online: false })
+    await openLogBook(db, { online: false })
 
     await userEvent.click(await screen.findByRole('button', { name: /^Electricity/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Electricity' })
@@ -175,7 +141,7 @@ describe('One Expense', () => {
     await userEvent.click(within(question).getByRole('button', { name: 'Delete expense' }))
 
     expect(await screen.findByText('Deleted Electricity')).toBeInTheDocument()
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Expenses today' })).getByText('₱80.00')).toBeInTheDocument())
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Net income today' })).getByText('₱80.00')).toBeInTheDocument())
     const queued = await db.getNextCrudTransaction()
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'expenses', opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
   })

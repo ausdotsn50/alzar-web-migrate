@@ -8,7 +8,7 @@ Every new or changed screen follows these rules. Every screen also needs the own
 
 | Role | Size and weight | Use |
 |---|---|---|
-| Main number | 36 px, bold | One per screen only, for example Revenue today |
+| Main number | 36 px, bold | One per screen only, for example Net income on the Log book |
 | Sheet title | 20 px, bold for the name, regular gray for the price | The product name and its price at the top of the Log order sheet, so staff can read both before they log. The owner lowered it from 24 px on 2026-12-14, after trying the sheet on the preview |
 | Title | 20 px, bold | Header title |
 | Section heading | 16 px, bold, all capitals, wide letter spacing | For example "BY PRODUCT" and "ORDERS". Write the words in sentence case and let the style show them in capitals, so screen readers read words |
@@ -34,13 +34,13 @@ Every new or changed screen follows these rules. Every screen also needs the own
 
 These rules come from a review of list and card guidance (Nielsen Norman Group, Material Design, Shopify Polaris). The owner approved them on 2026-12-13.
 
-1. Use a card only for a summary figure, such as Revenue today, or for a tile that staff tap, such as a product on Register.
+1. Use a card only for a summary figure, such as Net income, or for a tile that staff tap, such as a product on the Walk-in tab.
 2. Put items of one kind, such as orders, products, and By product, in one list for each group. Separate the rows with a thin line.
 3. Give every row the same parts: a bold headline, one gray line under it, and one column on the right.
 4. In the right column, show the amount over its time, or show action icons. Do not show both.
 5. Keep at least 24 px between the text on the left and the column on the right.
 6. Show in a row only what tells it apart from the other rows. Put details that staff rarely need in a sheet that opens when they tap the row, for example who logged an order.
-7. Put each part in the same place on every tile. On a Register tile, the icon and the name are at the top and the price is at the bottom.
+7. Put each part in the same place on every tile. On a Walk-in tile, the icon and the name are at the top and the price is at the bottom.
 8. Give each action one place on a screen. If a row has an edit icon or a delete icon, the sheet that opens from the row does not repeat that action. For example, Delete for a product or a customer is only the trash icon on its row.
 9. End a row that opens a page or a sheet of its own, such as a menu row on More, with a chevron (>). A row for an item with actions ends in action icons instead. A chevron never sits next to icons.
 

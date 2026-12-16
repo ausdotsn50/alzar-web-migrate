@@ -15,7 +15,7 @@ async function station() {
   return db
 }
 
-/** Opens Register and taps the Round gallon refill tile. */
+/** Opens Walk-in and taps the Round gallon refill tile. */
 async function openLogOrder(db?: Awaited<ReturnType<typeof station>>) {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db ?? (await station()))
   await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))

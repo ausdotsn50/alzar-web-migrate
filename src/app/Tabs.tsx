@@ -3,32 +3,30 @@ import { useSignOutWhenUnused } from '../data/account'
 import { useStaffName, useWaitingChanges } from '../data/station'
 import { Icon, Logo, type IconName } from '../ui/Icon'
 import { Customers } from './Customers'
+import { LogBook } from './LogBook'
 import { More } from './More'
 import { Products } from './Products'
 import { OrderNotices } from './OrderNotices'
-import { Register } from './Register'
-import { Today } from './Today'
 import { UpdateBanner, useBannerShows } from './Updates'
+import { WalkIn } from './WalkIn'
 
-type Tab = 'register' | 'today' | 'products' | 'customers' | 'more'
+type Tab = 'walk-in' | 'log-book' | 'products' | 'customers' | 'more'
 
-const todayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' })
-
-/** The tabs in order. Register greets the Staff member. Other tabs name the tab and say what it holds. */
+/** The tabs in order. Walk-in greets the Staff member. Other tabs name the tab and say what it holds. */
 const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: string | null) => { title: string; subtitle: string } }[] = [
-  { key: 'register', label: 'Register', icon: 'register', heading: (name) => ({ title: name ? `Hi, ${name}` : 'Hi', subtitle: 'Log an order below' }) },
-  { key: 'today', label: 'Today', icon: 'today', heading: () => ({ title: 'Today', subtitle: todayFormat.format(new Date()) }) },
+  { key: 'walk-in', label: 'Walk-in', icon: 'register', heading: (name) => ({ title: name ? `Hi, ${name}` : 'Hi', subtitle: 'Log a walk-in sale' }) },
+  { key: 'log-book', label: 'Log book', icon: 'log', heading: () => ({ title: 'Log book', subtitle: 'One page for each day' }) },
   { key: 'products', label: 'Products', icon: 'bottle', heading: () => ({ title: 'Products', subtitle: 'Names and prices' }) },
   { key: 'customers', label: 'Customers', icon: 'person', heading: () => ({ title: 'Customers', subtitle: 'Names and addresses' }) },
   { key: 'more', label: 'More', icon: 'more', heading: () => ({ title: 'More', subtitle: 'Settings and records' }) },
 ]
 
 /**
- * The five tabs, after sign-in and the first download. Register opens first.
+ * The five tabs, after sign-in and the first download. Walk-in opens first.
  * `online` is whether the phone can reach the server. The header shows it as Synced or Offline.
  */
 export function Tabs({ staffId, online }: { staffId: string; online: boolean }) {
-  const [tab, setTab] = useState<Tab>('register')
+  const [tab, setTab] = useState<Tab>('walk-in')
   const name = useStaffName(staffId)
   useSignOutWhenUnused(online)
   const banner = useBannerShows()
@@ -57,8 +55,8 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
           80 px more while the update banner shows: 73 px for the banner and 8 px of space. */}
       <main className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+176px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
         <OrderNotices staffId={staffId} />
-        {tab === 'register' && <Register staffId={staffId} onOpenToday={() => openTab('today')} />}
-        {tab === 'today' && <Today staffId={staffId} />}
+        {tab === 'walk-in' && <WalkIn staffId={staffId} onOpenLogBook={() => openTab('log-book')} />}
+        {tab === 'log-book' && <LogBook staffId={staffId} />}
         {tab === 'products' && <Products staffId={staffId} />}
         {tab === 'customers' && <Customers staffId={staffId} />}
         {tab === 'more' && <More staffId={staffId} online={online} />}

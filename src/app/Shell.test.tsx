@@ -108,7 +108,7 @@ describe('Getting the station\'s data', () => {
     expect(screen.getByText('The connection dropped. The download continues by itself when the phone is back online.')).toBeInTheDocument()
   })
 
-  it('opens Register once the first download has ended, even offline', async () => {
+  it('opens Walk-in once the first download has ended, even offline', async () => {
     const db = await openLocalCopy()
     await db.execute('INSERT INTO staff (id, name) VALUES (?, ?)', [MARA, 'Mara'])
     const { signIn } = fakeServer(() => Promise.reject(new TypeError('unused')))
