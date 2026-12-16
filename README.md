@@ -31,7 +31,7 @@ GitHub runs the type check and both seams on every pull request and every push t
 
 ## Owner tasks
 
-Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, deletes from an earlier day, the Wipe, the release of a database change, PowerSync, a failed Backup, Rebuild from backup, and a move.
+Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, the Wipe, the release of a database change, PowerSync, a failed Backup, Rebuild from backup, and a move.
 
 ## Deploy
 

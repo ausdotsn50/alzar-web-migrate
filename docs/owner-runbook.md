@@ -54,20 +54,6 @@ When a Staff member leaves, use this task. The login stays, so the Change log ke
 
 A ban alone does not sign out a phone that is already signed in. The query removes the sessions of the login. Within 1 hour, the sign-in token of the phone runs out, and the phone stops syncing. Changes that the phone did not sync stay on that phone.
 
-## Delete an Order or an Expense from an earlier Business day
-
-The screens allow a Delete only on the day of the Order or the Expense. The saved query writes the Delete line in the Change log. A Restore can bring the item back within 30 days.
-
-1. Open `supabase/queries/delete-from-earlier-day.sql` in the SQL editor.
-2. In step 1 of the query, change the date to the Business day, in two places.
-3. Select only step 1, and run it.
-4. Find the Order or the Expense in the list, and copy its id.
-5. In step 2, find the statement for its kind. Paste the id into it.
-6. In the same statement, type the email of the login that the Change log names, in two places. You can use your own.
-7. Select only that statement, and run it. It says "1 row affected".
-
-If it says 0 rows, the id or the email is wrong, or the item is already deleted.
-
 ## Make sure that the nightly Wipe runs
 
 The Wipe removes deleted items 30 days after their Delete. It runs every night at 3:30 AM Philippine time, with pg_cron inside Supabase.

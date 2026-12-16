@@ -1,11 +1,11 @@
-// Today's sales, worked out from the phone's copy, so they show offline and change at once after a Delete.
+// Orders on the phone, worked out from the phone's copy, so they show offline and change at once after a Delete.
 import { useQuery } from '@powersync/react'
 import { useEffect, useState } from 'react'
 import { rowsOf, type Rows } from './rows'
 import type { OrderType } from './station'
 import { businessDay, businessDayRange } from './when'
 
-/** An Order as Today shows it, with the current names of its Product, Customer, and Staff member. */
+/** An Order as the Log book and the Sales report show it, with the current names of its Product, Customer, and Staff member. */
 export type OrderLine = {
   id: string
   type: OrderType
