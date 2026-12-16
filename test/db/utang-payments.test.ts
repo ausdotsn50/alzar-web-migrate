@@ -243,7 +243,8 @@ describe('The Wipe with Utang payments and Write-offs', () => {
   const DAY = 86_400_000
   const longAgo = () => new Date(Date.UTC(1950 + randomInt(50), randomInt(12), 1 + randomInt(28))).toISOString()
 
-  it.each(KINDS)('keeps a deleted Customer who still has a $name that is not deleted, and never fails on them', async ({ table }) => {
+  // Before #103, the Delete of a Customer left their payments and Write-offs. Now it takes them, so the Wipe removes both.
+  it.each(KINDS)('removes a wiped Customer with the $name that the Delete took, and never fails on them', async ({ table }) => {
     const mara = await newStaffMember('Mara')
     const deleted = longAgo()
     const customerId = await newCustomer(mara)
@@ -253,8 +254,8 @@ describe('The Wipe with Utang payments and Write-offs', () => {
 
     expect((await asOwner().rpc('wipe', { as_of: new Date(Date.parse(deleted) + 31 * DAY).toISOString() })).error).toBeNull()
 
-    expect((await asOwner().from('customers').select('id').eq('id', customerId)).data).toEqual([{ id: customerId }])
-    expect((await asOwner().from(table).select('id').eq('id', row.id)).data).toEqual([{ id: row.id }])
+    expect((await asOwner().from('customers').select('id').eq('id', customerId)).data).toEqual([])
+    expect((await asOwner().from(table).select('id').eq('id', row.id)).data).toEqual([])
   })
 
   it('removes a wiped Customer with their deleted payments and Write-offs and their Change log lines', async () => {
