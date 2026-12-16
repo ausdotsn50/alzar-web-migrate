@@ -159,6 +159,35 @@ describe('Net income', () => {
     await expectFigures({ net: '−₱48.00', revenue: '₱252.00', expenses: '₱300.00' })
   })
 
+  it('shows the example day of the spec: 110 delivered at ₱20.00, Expenses of ₱700.00, and Utang that leaves Net income as it is (#105)', async () => {
+    const db = await station([])
+    // Logged late, at 9:00 PM: one Delivery count, one Expense, 10 units of new Utang, and ₱100.00 of old utang paid.
+    const at = NOW.toISOString()
+    await db.execute(
+      `INSERT INTO delivery_counts (id, business_day, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+       VALUES (?, '2026-12-14', ?, 110, 1500, 500, 220000, ?, ?)`,
+      [nextId(), ROUND, MARA, at],
+    )
+    await db.execute("INSERT INTO expenses (id, title, amount_centavos, business_day, logged_by, logged_at) VALUES (?, 'Pay', 70000, '2026-12-14', ?, ?)", [nextId(), MARA, at])
+    await db.execute(
+      `INSERT INTO utangs (id, business_day, customer_id, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+       VALUES (?, '2026-12-14', ?, ?, 10, 1500, 500, 20000, ?, ?)`,
+      [nextId(), ANA, ROUND, MARA, at],
+    )
+    await db.execute("INSERT INTO utang_payments (id, business_day, customer_id, amount_centavos, logged_by, logged_at) VALUES (?, '2026-12-14', ?, 10000, ?, ?)", [
+      nextId(),
+      ANA,
+      MARA,
+      at,
+    ])
+    await markSynced(db)
+    await openLogBook(db)
+
+    await expectFigures({ net: '₱1,500.00', revenue: '₱2,200.00', expenses: '₱700.00' })
+    await waitFor(() => expect(within(part('New utang')).getByText('Ana Reyes')).toBeInTheDocument())
+    expect(within(part('Old utang paid')).getByText('Ana Reyes')).toBeInTheDocument()
+  })
+
   it('shows ₱0.00 on a day with nothing logged', async () => {
     await openLogBook(await station([]))
 
