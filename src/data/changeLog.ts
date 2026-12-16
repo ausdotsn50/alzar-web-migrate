@@ -50,7 +50,8 @@ function changeWords({ record_kind: kind, action, field, old_value: from, new_va
   if (action === 'create') return kind === 'order' ? 'Order logged' : `New ${kind}`
   if (action === 'edit') {
     if (field === 'name') return `Name was ${from}`
-    if (field === 'address') return `Address was ${from}`
+    // A Customer saved with no address has empty text there (#96).
+    if (field === 'address') return from ? `Address was ${from}` : 'No address before'
     return `Price ${money(from)} to ${money(to)}`
   }
   return `${KIND_WORD[kind]} ${DONE_WORD[action]}${orders ? ` with ${plural(orders, 'order')}` : ''}`

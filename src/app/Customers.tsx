@@ -29,7 +29,7 @@ export function Customers({ staffId }: { staffId: string }) {
         <ItemList label="Customers">
           {found.map((c) => (
             <ItemRow key={c.id} name={c.name} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)}>
-              <span className="leading-snug break-words text-slate-800">{c.address}</span>
+              {c.address ? <span className="leading-snug break-words text-slate-800">{c.address}</span> : <span className="text-slate-600">No address</span>}
               <span className="text-sm text-slate-600">{lastChangedText(c)}</span>
             </ItemRow>
           ))}

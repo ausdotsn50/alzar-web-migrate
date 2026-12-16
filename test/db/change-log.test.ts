@@ -118,6 +118,19 @@ describe('Change log lines', () => {
     expect((await linesOf(mara, id)).map((l) => l.action)).toEqual(['create', 'edit'])
   })
 
+  // Ticket #96: the page shows "No address before" for a line whose old address is empty text.
+  it('writes the first address of a Customer saved with none as a change from empty text', async () => {
+    const mara = await newStaffMember('Mara')
+    const customerId = randomUUID()
+    await mara.client.from('customers').insert({ id: customerId, name: 'Ana Reyes', address: '', created_at: CREATED, last_changed_at: CREATED, name_changed_at: CREATED, address_changed_at: CREATED })
+    await mara.client.from('customers').update({ address: 'Purok 4', address_changed_at: '2026-12-14T02:00:00.000Z', last_changed_at: '2026-12-14T02:00:00.000Z' }).eq('id', customerId)
+
+    expect((await linesOf(mara, customerId)).map((l) => [l.action, l.field, l.old_value, l.new_value])).toEqual([
+      ['create', null, null, null],
+      ['edit', 'address', '', 'Purok 4'],
+    ])
+  })
+
   it('writes lines for a Customer, an Order logged and deleted alone, an Expense, and the Delivery fee', async () => {
     const mara = await newStaffMember('Mara')
     const customerId = randomUUID()
