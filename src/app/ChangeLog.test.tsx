@@ -138,6 +138,24 @@ describe('Change log page', () => {
     ])
   })
 
+  it('keeps one line for the Delete or the Restore of a Customer or a Product, with the count of each kind that went with it (#103)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'restore', orders_count: 0, utangs_count: 1, utang_payments_count: 2, write_offs_count: 0 }),
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'delete', orders_count: 3, utangs_count: 1, utang_payments_count: 2, write_offs_count: 1 }),
+      line('2026-12-14T00:30:00+00:00', { record_name: 'Round gallon refill', action: 'delete', orders_count: 0, delivery_counts_count: 4, utangs_count: 0 }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      'Ana ReyesCustomer restored with 1 utang and 2 payments | Ben9:30 AM',
+      'Ana ReyesCustomer deleted with 3 orders, 1 utang, 2 payments, and 1 write-off | Ben9:00 AM',
+      'Round gallon refillProduct deleted with 4 delivery counts | Ben8:30 AM',
+    ])
+  })
+
   it('names the Business day of an Expense when it is not the day of the change (#97)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)

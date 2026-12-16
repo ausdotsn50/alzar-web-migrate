@@ -3,7 +3,7 @@ import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLo
 import { RestoreRefused, type DeletedItem } from '../data/deleted'
 import type { Server } from '../data/server'
 
-const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, field, old_value, new_value, orders_count, business_day, customer_name, is_utang'
+const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, field, old_value, new_value, orders_count, business_day, customer_name, is_utang, delivery_counts_count, utangs_count, utang_payments_count, write_offs_count'
 
 /**
  * Reads the Change log from Supabase: newest phone time first, and the newest line first among lines with the same

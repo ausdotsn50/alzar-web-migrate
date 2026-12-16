@@ -1,5 +1,5 @@
 import { peso } from './money'
-import { plural } from './words'
+import { entryParts, listOf } from './words'
 
 /** One line of the Change log, as the server keeps it. Times are ISO text. Values are text, money in centavos. */
 export type ChangeLine = {
@@ -22,6 +22,14 @@ export type ChangeLine = {
   customer_name?: string | null
   /** True for a line about a walk-in Utang (#99). */
   is_utang?: boolean
+  /**
+   * How many of each new kind of entry went with the Delete of a Product or Customer, or came back with its Restore
+   * (#103). Null on every other line.
+   */
+  delivery_counts_count?: number | null
+  utangs_count?: number | null
+  utang_payments_count?: number | null
+  write_offs_count?: number | null
 }
 
 /** The filters of the Change log page, in order, with the words for "No changes to …". */
@@ -68,7 +76,8 @@ export function changeText(line: ChangeLine): string {
   return line.staff_name ? `${what} | ${line.staff_name}` : what
 }
 
-function changeWords({ record_kind: kind, action, field, old_value: from, new_value: to, orders_count: orders, business_day: day, customer_name: customer, is_utang: utang }: ChangeLine): string {
+function changeWords(line: ChangeLine): string {
+  const { record_kind: kind, action, field, old_value: from, new_value: to, business_day: day, customer_name: customer, is_utang: utang } = line
   if (kind === 'fee') return `${money(from)} to ${money(to)}`
   // A walk-in Utang stays a line about an Order. It names the Customer and says that it is Utang.
   if (kind === 'order' && utang) return `Utang${customer ? ` of ${customer}` : ''} ${DONE_WORD[action]}`
@@ -88,5 +97,14 @@ function changeWords({ record_kind: kind, action, field, old_value: from, new_va
     if (field === 'address') return from ? `Address was ${from}` : 'No address before'
     return `Price ${money(from)} to ${money(to)}`
   }
-  return `${KIND_WORD[kind]} ${DONE_WORD[action]}${orders ? ` with ${plural(orders, 'order')}` : ''}`
+  // The Delete or the Restore of a Product or Customer stays one line, with what went with it (#103): "Customer deleted
+  // with 3 orders, 1 utang, and 2 payments".
+  const went = entryParts({
+    orders: line.orders_count,
+    deliveryCounts: line.delivery_counts_count,
+    utangs: line.utangs_count,
+    payments: line.utang_payments_count,
+    writeOffs: line.write_offs_count,
+  })
+  return `${KIND_WORD[kind]} ${DONE_WORD[action]}${went.length ? ` with ${listOf(went)}` : ''}`
 }
