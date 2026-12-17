@@ -77,6 +77,14 @@ describe('Customers tab', () => {
     expect(listedNames()).toEqual(['Ana Reyes'])
   })
 
+  it('shows "No address" for a Customer with no address', async () => {
+    await openCustomers(await station([{ id: ANA, name: 'Ana Reyes', address: '' }]))
+
+    const [ana] = await waitFor(() => rows())
+    expect(within(ana).getByText('Ana Reyes')).toBeInTheDocument()
+    expect(within(ana).getByText('No address')).toBeInTheDocument()
+  })
+
   it('says so when no Customer matches the search', async () => {
     await openCustomers(await station([{ id: ANA, name: 'Ana Reyes', address: 'Purok 4' }]))
     await screen.findByText('Ana Reyes')
@@ -102,16 +110,30 @@ async function openNewCustomer(db: Awaited<ReturnType<typeof station>>) {
 }
 
 describe('New customer', () => {
-  it('asks for a name, then an address, before it can add the Customer', async () => {
+  it('asks only for a name, and marks the address as optional', async () => {
     const sheet = await openNewCustomer(await station())
 
     expect(within(sheet).getByRole('button', { name: 'Enter a name' })).toBeDisabled()
+    await userEvent.type(within(sheet).getByLabelText('Name'), '   ')
+    expect(within(sheet).getByRole('button', { name: 'Enter a name' })).toBeDisabled()
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Ana Reyes')
-    expect(within(sheet).getByRole('button', { name: 'Enter an address' })).toBeDisabled()
-    await userEvent.type(within(sheet).getByLabelText('Address'), '   ')
-    expect(within(sheet).getByRole('button', { name: 'Enter an address' })).toBeDisabled()
-    await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 4')
+    expect(within(sheet).getByLabelText('Address (optional)')).toHaveValue('')
     expect(within(sheet).getByRole('button', { name: 'Add customer' })).toBeEnabled()
+  })
+
+  it('saves a Customer with only a name, with the address as empty text, and lists it with "No address"', async () => {
+    const db = await station()
+    const sheet = await openNewCustomer(db)
+
+    await userEvent.type(within(sheet).getByLabelText('Name'), 'Ana Reyes')
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), '   ')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
+    await screen.findByText('Added Ana Reyes')
+
+    const queued = await db.getNextCrudTransaction()
+    expect(queued?.crud[0].opData).toMatchObject({ name: 'Ana Reyes', address: '' })
+    const [ana] = await waitFor(() => rows())
+    expect(within(ana).getByText('No address')).toBeInTheDocument()
   })
 
   it('saves the Customer on the phone with a phone-made ID, the Staff member, and the phone time, and queues it for upload', async () => {
@@ -121,7 +143,7 @@ describe('New customer', () => {
     const sheet = await openNewCustomer(db)
 
     await userEvent.type(within(sheet).getByLabelText('Name'), '  Ana Reyes ')
-    await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 4, house with the blue gate')
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), 'Purok 4, house with the blue gate')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
     await screen.findByText('Added Ana Reyes')
 
@@ -148,7 +170,7 @@ describe('New customer', () => {
     const sheet = await openNewCustomer(await station())
 
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Ana Reyes')
-    await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 4')
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), 'Purok 4')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
 
     expect(await screen.findByText('Added Ana Reyes')).toBeInTheDocument()
@@ -162,12 +184,24 @@ describe('New customer', () => {
     const sheet = await openNewCustomer(db)
 
     await userEvent.type(within(sheet).getByLabelText('Name'), 'ana reyes')
-    expect(within(sheet).getByText('Another customer has this name (Purok 4). The address tells them apart.')).toBeInTheDocument()
-    await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 9')
+    expect(within(sheet).getByText('Another customer has this name (Purok 4). An address tells them apart.')).toBeInTheDocument()
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), 'Purok 9')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
 
     await screen.findByText('Added ana reyes')
     await waitFor(() => expect(listedNames()).toEqual(['Ana Reyes', 'ana reyes']))
+  })
+
+  it('keeps the note about a shared name without an address, and still adds the Customer', async () => {
+    const db = await station([{ id: ANA, name: 'Ana Reyes', address: '' }])
+    const sheet = await openNewCustomer(db)
+
+    await userEvent.type(within(sheet).getByLabelText('Name'), 'Ana Reyes')
+    expect(within(sheet).getByText('Another customer has this name. An address tells them apart.')).toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add customer' }))
+
+    await screen.findByText('Added Ana Reyes')
+    await waitFor(() => expect(listedNames()).toEqual(['Ana Reyes', 'Ana Reyes']))
   })
 
   it('adds nothing when the Staff member closes the sheet', async () => {
@@ -193,7 +227,7 @@ describe('Edit customer', () => {
 
     const sheet = screen.getByRole('dialog', { name: 'Edit customer' })
     expect(within(sheet).getByLabelText('Name')).toHaveValue('Ana Reyes')
-    expect(within(sheet).getByLabelText('Address')).toHaveValue('Purok 4')
+    expect(within(sheet).getByLabelText('Address (optional)')).toHaveValue('Purok 4')
     expect(within(sheet).getByText('Last changed by Ben on Friday')).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
   })
@@ -214,8 +248,8 @@ describe('Edit customer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Ana Reyes' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit customer' })
 
-    await userEvent.clear(within(sheet).getByLabelText('Address'))
-    await userEvent.type(within(sheet).getByLabelText('Address'), 'Purok 5, near the school')
+    await userEvent.clear(within(sheet).getByLabelText('Address (optional)'))
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), 'Purok 5, near the school')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Saved Ana Reyes')).toBeInTheDocument()
@@ -228,6 +262,20 @@ describe('Edit customer', () => {
     const list = await screen.findByRole('list', { name: 'Customers' })
     expect(await within(list).findByText('Purok 5, near the school')).toBeInTheDocument()
     expect(within(list).getByText('last changed by Mara today at 10:00 AM')).toBeInTheDocument()
+  })
+
+  it('saves a Customer with the address cleared, as empty text', async () => {
+    const db = await station([{ id: ANA, name: 'Ana Reyes', address: 'Purok 4' }])
+    await openCustomers(db)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Ana Reyes' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit customer' })
+
+    await userEvent.clear(within(sheet).getByLabelText('Address (optional)'))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
+
+    await screen.findByText('Saved Ana Reyes')
+    const queued = await db.getNextCrudTransaction()
+    expect(queued?.crud[0].opData).toMatchObject({ address: '' })
   })
 
   it('asks for a name when the Staff member clears it', async () => {
@@ -255,7 +303,7 @@ describe('Edit customer with nothing changed', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Ana Reyes' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit customer' })
 
-    await userEvent.type(within(sheet).getByLabelText('Address'), ' ')
+    await userEvent.type(within(sheet).getByLabelText('Address (optional)'), ' ')
 
     expect(within(sheet).getByRole('button', { name: 'Save changes' })).toBeDisabled()
     expect(await db.getNextCrudTransaction()).toBeNull()

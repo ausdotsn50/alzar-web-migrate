@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { readDeletedWith, restoreWith } from '../../src/backend/server'
-import { RestoreRefused } from '../../src/data/deleted'
-import { newStaffMember, signedOut, type TestStaff } from './helpers'
+import { readChangeLogWith, readDeletedWith, restoreWith } from '../../src/backend/server'
+import type { ChangeFilter } from '../../src/data/changeLog'
+import { RestoreRefused, type DeletedItem } from '../../src/data/deleted'
+import { asOwner, newStaffMember, signedOut, type TestStaff } from './helpers'
 
 // Ticket #33: Restore. A Restore brings back the item and only the Orders that its own Delete took. One Order cannot
 // come back while its Customer or Product is still deleted (ticket #6, rule 2). It works within 30 days of the Delete.
@@ -200,5 +201,157 @@ describe('Deleted items list', () => {
       ['product', 2800, 1, 'Mara'],
       ['order', 2800, null, 'Mara'],
     ])
+  })
+})
+
+// Ticket #102: a Delivery count, an Utang, an Utang payment, or a Write-off that staff deleted on its own shows in
+// Deleted items for 30 days, and a Restore brings it back. The names are made up.
+
+type EntryKind = 'delivery_count' | 'utang' | 'utang_payment' | 'write_off'
+
+/** Logs one entry of this kind for Dec 1, as the phone uploads it: 5 units at ₱15.00 + ₱5.00, or ₱60.00. */
+async function logEntry(staff: TestStaff, kind: EntryKind, { productId, customerId }: { productId: string; customerId: string }): Promise<string> {
+  const id = randomUUID()
+  const common = { id, business_day: '2026-12-01', logged_at: '2026-12-01T03:00:00.000Z' }
+  const units = { product_id: productId, units: 5, unit_price_centavos: 1500, delivery_fee_centavos: 500, total_centavos: 10000 }
+  const row: Record<string, unknown> =
+    kind === 'delivery_count'
+      ? { ...common, ...units }
+      : kind === 'utang'
+        ? { ...common, ...units, customer_id: customerId }
+        : { ...common, customer_id: customerId, amount_centavos: 6000 }
+  const { error } = await staff.client.from(`${kind}s`).insert(row)
+  if (error) throw error
+  return id
+}
+
+/** A Product and a Customer with names of their own, so the lists and the Change log find only this test's entries. */
+async function productAndCustomer(staff: TestStaff) {
+  const productName = `Round ${randomUUID().slice(0, 8)}`
+  const customerName = `Customer ${randomUUID().slice(0, 8)}`
+  return { productName, customerName, productId: await newProduct(staff, productName), customerId: await newCustomer(staff, customerName) }
+}
+
+const ENTRIES = [
+  { kind: 'delivery_count', filter: 'delivery_count', name: (p: string) => `5 × ${p}`, amount: 10000, withCustomer: false },
+  { kind: 'utang', filter: 'utang', name: (p: string) => `5 × ${p}`, amount: 10000, withCustomer: true },
+  { kind: 'utang_payment', filter: 'utang', name: () => 'Utang payment', amount: 6000, withCustomer: true },
+  { kind: 'write_off', filter: 'utang', name: () => 'Write-off', amount: 6000, withCustomer: true },
+] as const satisfies { kind: EntryKind; filter: ChangeFilter; name: (product: string) => string; amount: number; withCustomer: boolean }[]
+
+describe.each(ENTRIES)('Restore of a $kind', ({ kind, filter, name, amount, withCustomer }) => {
+  it('lists it with its amount, Customer, Business day, and who deleted it', async () => {
+    const mara = await newStaffMember('Mara')
+    const both = await productAndCustomer(mara)
+    const id = await logEntry(mara, kind, both)
+    await deleteRecord(mara, `${kind}s`, id)
+
+    const item = (await readDeletedWith(mara.client)()).find((i) => i.id === id)
+    expect(item).toEqual({
+      kind,
+      id,
+      name: name(both.productName),
+      amount_centavos: amount,
+      orders_count: null,
+      deleted_at: expect.any(String),
+      deleted_by_name: 'Mara',
+      customer_name: withCustomer ? both.customerName : null,
+      business_day: '2026-12-01',
+      delivery_counts_count: null,
+      utangs_count: null,
+      utang_payments_count: null,
+      write_offs_count: null,
+    } satisfies Record<keyof DeletedItem, unknown>)
+  })
+
+  it('brings it back on its Business day, and writes a Change log line that its filter finds', async () => {
+    const mara = await newStaffMember('Mara')
+    const ben = await newStaffMember('Ben')
+    const both = await productAndCustomer(mara)
+    const id = await logEntry(mara, kind, both)
+    await deleteRecord(mara, `${kind}s`, id)
+
+    expect(await restoreWith(ben.client)({ kind, id })).toBe(0)
+
+    const { data } = await ben.client.from(`${kind}s`).select('business_day, deleted_at, deleted_by, deleted_with').eq('id', id).single()
+    expect(data).toEqual({ business_day: '2026-12-01', deleted_at: null, deleted_by: null, deleted_with: null })
+    expect((await readDeletedWith(ben.client)()).some((i) => i.id === id)).toBe(false)
+    // The newest lines of the filter, from a minute ahead, so that the Restore line of now is among them.
+    const lines = await readChangeLogWith(ben.client)({ kind: filter, after: { changed_at: new Date(Date.now() + 60_000).toISOString(), id: 0 }, limit: 20 })
+    const restored = lines.filter((l) => l.action === 'restore' && l.record_name === name(both.productName) && (l.customer_name ?? null) === (withCustomer ? both.customerName : null))
+    expect(restored.map((l) => [l.record_kind, l.staff_name, l.new_value, l.business_day])).toEqual([[kind, 'Ben', String(amount), '2026-12-01']])
+  })
+})
+
+describe('Restore of an entry of the Log book', () => {
+  it('refuses an entry while its Product or Customer is deleted, and says which one to restore first', async () => {
+    const mara = await newStaffMember('Mara')
+    const both = await productAndCustomer(mara)
+    const ids = Object.fromEntries(await Promise.all(ENTRIES.map(async ({ kind }) => [kind, await logEntry(mara, kind, both)]))) as Record<EntryKind, string>
+    for (const { kind } of ENTRIES) await deleteRecord(mara, `${kind}s`, ids[kind], minutesAgo(60))
+    await deleteRecord(mara, 'products', both.productId)
+    await deleteRecord(mara, 'customers', both.customerId)
+    const restore = restoreWith(mara.client)
+    const product = `Restore the product ${both.productName} first.`
+    const customer = `Restore the customer ${both.customerName} first.`
+
+    await expect(restore({ kind: 'delivery_count', id: ids.delivery_count })).rejects.toEqual(new RestoreRefused(`${product} A delivery count cannot come back while its product is deleted.`))
+    await expect(restore({ kind: 'utang', id: ids.utang })).rejects.toEqual(new RestoreRefused(`${product} An utang cannot come back while its product is deleted.`))
+    await expect(restore({ kind: 'utang_payment', id: ids.utang_payment })).rejects.toEqual(new RestoreRefused(`${customer} An utang payment cannot come back while its customer is deleted.`))
+    await expect(restore({ kind: 'write_off', id: ids.write_off })).rejects.toEqual(new RestoreRefused(`${customer} A write-off cannot come back while its customer is deleted.`))
+
+    await restore({ kind: 'product', id: both.productId })
+    expect(await restore({ kind: 'delivery_count', id: ids.delivery_count })).toBe(0)
+    await expect(restore({ kind: 'utang', id: ids.utang })).rejects.toEqual(new RestoreRefused(`${customer} An utang cannot come back while its customer is deleted.`))
+    await restore({ kind: 'customer', id: both.customerId })
+    for (const kind of ['utang', 'utang_payment', 'write_off'] as const) expect(await restore({ kind, id: ids[kind] })).toBe(0)
+    for (const { kind } of ENTRIES) expect(await live(mara, `${kind}s`, [ids[kind]])).toEqual({ [ids[kind]]: true })
+  })
+
+  it('refuses an entry that is not deleted, or deleted more than 30 days ago', async () => {
+    const mara = await newStaffMember('Mara')
+    const both = await productAndCustomer(mara)
+    const liveOne = await logEntry(mara, 'utang', both)
+    const old = await logEntry(mara, 'write_off', both)
+    await deleteRecord(mara, 'write_offs', old, new Date(Date.now() - 31 * 86_400_000).toISOString())
+    const restore = restoreWith(mara.client)
+
+    await expect(restore({ kind: 'utang', id: liveOne })).rejects.toEqual(new RestoreRefused('This utang is not deleted.'))
+    await expect(restore({ kind: 'write_off', id: old })).rejects.toEqual(new RestoreRefused('This write-off was deleted more than 30 days ago.'))
+  })
+
+  it('lists an entry that went with the Delete of its Customer with that Customer, not on its own (#103)', async () => {
+    const mara = await newStaffMember('Mara')
+    const both = await productAndCustomer(mara)
+    const taken = await logEntry(mara, 'utang_payment', both)
+    await deleteRecord(mara, 'customers', both.customerId)
+    // Only the server marks an entry as taken by a Delete. The owner's key stands in for that Delete here.
+    const { data: customer } = await asOwner().from('customers').select('deleted_at').eq('id', both.customerId).single()
+    const { error } = await asOwner().from('utang_payments').update({ deleted_at: customer?.deleted_at, deleted_with: both.customerId }).eq('id', taken)
+    if (error) throw error
+
+    const ids = (await readDeletedWith(mara.client)()).map((i) => i.id)
+    expect(ids).toContain(both.customerId)
+    expect(ids).not.toContain(taken)
+  })
+
+  it('keeps the list and the answer of the live version as they were', async () => {
+    const mara = await newStaffMember('Mara')
+    const both = await productAndCustomer(mara)
+    const entries = await Promise.all(ENTRIES.map(({ kind }) => logEntry(mara, kind, both)))
+    for (const [i, { kind }] of ENTRIES.entries()) await deleteRecord(mara, `${kind}s`, entries[i])
+    const expense = randomUUID()
+    await mara.client.from('expenses').insert({ id: expense, title: 'Snacks', amount_centavos: 6000, logged_at: minutesAgo(90) })
+    await deleteRecord(mara, 'expenses', expense)
+
+    // The live version asks with no argument. It gets only the kinds it knows, with every field it reads.
+    const { data, error } = await mara.client.rpc('deleted_items')
+    expect(error).toBeNull()
+    const mine = (data as Record<string, unknown>[]).filter((i) => i.id === expense || entries.includes(i.id as string))
+    expect(mine).toEqual([expect.objectContaining({ kind: 'expense', id: expense, name: 'Snacks', amount_centavos: 6000, orders_count: null, deleted_by_name: 'Mara' })])
+    expect(Object.keys(mine[0])).toEqual(expect.arrayContaining(['kind', 'id', 'name', 'amount_centavos', 'orders_count', 'deleted_at', 'deleted_by_name']))
+
+    // The answer to a Restore stays a number.
+    expect((await mara.client.rpc('restore_deleted', { kind: 'expense', item_id: expense })).data).toBe(0)
   })
 })

@@ -92,7 +92,7 @@ describe('Delete a Product', () => {
     expect(within(sheet).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
-  it('deletes it offline: it leaves the list and Register, its Orders leave Today at once, and only the Product’s Delete waits to upload', async () => {
+  it('deletes it offline: it leaves the list and Walk-in, its Orders leave the Log book at once, and only the Product’s Delete waits to upload', async () => {
     const db = await station()
     await openTab(db, 'Products', { online: false })
 
@@ -105,11 +105,12 @@ describe('Delete a Product', () => {
     expect(queued?.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'products', id: ROUND, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
     expect(screen.queryByRole('button', { name: /Round gallon refill/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(await screen.findByText('Nothing sold yet today.')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Revenue today' })).getByText('₱0.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    expect(await screen.findByText('No walk-in orders.')).toBeInTheDocument()
+    expect(screen.getByText('No deliveries typed yet.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Net income today' })).getAllByText('₱0.00')).toHaveLength(3)
   })
 })
 
@@ -145,7 +146,7 @@ describe('Delete a Customer', () => {
     expect(within(question).getByRole('button', { name: 'Delete customer' })).toBeInTheDocument()
   })
 
-  it('deletes the Customer offline, and the Customer’s Orders leave Today at once', async () => {
+  it('deletes the Customer offline, and the Customer’s Orders leave the Log book at once', async () => {
     const db = await station()
     await openTab(db, 'Customers', { online: false })
 
@@ -158,8 +159,84 @@ describe('Delete a Customer', () => {
     expect(queued!.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'customers', id: ANA, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    const card = await screen.findByRole('region', { name: 'Revenue today' })
-    expect(await within(card).findByText('₱56.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    const card = await screen.findByRole('region', { name: 'Net income today' })
+    expect(await within(card).findAllByText('₱56.00')).toHaveLength(2)
+  })
+})
+
+// Ticket #103: the Delete of a Customer or a Product takes all of its entries. The question names the money, so that
+// nobody loses utang by accident.
+
+/**
+ * The station above, plus entries of the Log book: a Delivery count of 2 Round (₱66.00), a delivery Utang of Ana for
+ * 4 Round (₱100.00), and an Utang payment of Ana (₱40.00). Ana owes ₱60.00. Jose paid ₱40.00 and owes nothing.
+ */
+async function stationWithEntries() {
+  const db = await station()
+  await db.execute(
+    `INSERT INTO delivery_counts (id, business_day, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+     VALUES ('00000000-0000-4000-8000-000000000101', '2026-12-14', ?, 2, 2800, 500, 6600, ?, '2026-12-14T01:00:00.000Z')`,
+    [ROUND, MARA],
+  )
+  await db.execute(
+    `INSERT INTO utangs (id, business_day, customer_id, product_id, units, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
+     VALUES ('00000000-0000-4000-8000-000000000102', '2026-12-13', ?, ?, 4, 2000, 500, 10000, ?, '2026-12-13T01:00:00.000Z')`,
+    [ANA, ROUND, MARA],
+  )
+  await db.execute(
+    `INSERT INTO utang_payments (id, business_day, customer_id, amount_centavos, logged_by, logged_at)
+     VALUES ('00000000-0000-4000-8000-000000000103', '2026-12-14', ?, 4000, ?, '2026-12-14T01:10:00.000Z'),
+            ('00000000-0000-4000-8000-000000000104', '2026-12-14', ?, 4000, ?, '2026-12-14T01:20:00.000Z')`,
+    [ANA, MARA, JOSE, MARA],
+  )
+  await markSynced(db)
+  return db
+}
+
+describe('Delete a Customer with utang', () => {
+  it('names the Balance and every kind of entry that goes', async () => {
+    await openTab(await stationWithEntries(), 'Customers')
+
+    const question = await askToDelete('Ana Reyes')
+    expect(within(question).getByText('This also deletes this customer’s 1 order, worth ₱33.00. It stops counting in Revenue. It is from today.')).toBeInTheDocument()
+    expect(within(question).getByText('It also deletes their 1 utang and 1 payment.')).toBeInTheDocument()
+    expect(within(question).getByText('This customer still owes ₱60.00.')).toBeInTheDocument()
+    expect(within(question).getByText('You can restore the customer and the entries for 30 days, from More, then Deleted items.')).toBeInTheDocument()
+    expect(within(question).getByRole('button', { name: 'Delete customer and 3 entries' })).toBeInTheDocument()
+  })
+
+  it('says when the Customer paid too much', async () => {
+    await openTab(await stationWithEntries(), 'Customers')
+
+    const question = await askToDelete('Jose Cruz')
+    expect(within(question).getByText('This also deletes their 1 payment.')).toBeInTheDocument()
+    expect(within(question).getByText('This customer paid ₱40.00 too much.')).toBeInTheDocument()
+    expect(within(question).getByRole('button', { name: 'Delete customer and 1 entry' })).toBeInTheDocument()
+  })
+})
+
+describe('Delete a Product with utang', () => {
+  it('names its Delivery counts, and how much Utang goes', async () => {
+    await openTab(await stationWithEntries(), 'Products')
+
+    const question = await askToDelete('Round gallon refill')
+    expect(within(question).getByText('This also deletes its 3 orders and 1 delivery count, worth ₱183.00. They stop counting in Revenue.')).toBeInTheDocument()
+    expect(within(question).getByText('It also deletes 1 utang. Customers owe ₱100.00 less. Payments and write-offs stay.')).toBeInTheDocument()
+    expect(within(question).getByText('You can restore it and its entries for 30 days, from More, then Deleted items.')).toBeInTheDocument()
+    expect(within(question).getByRole('button', { name: 'Delete product and 5 entries' })).toBeInTheDocument()
+  })
+
+  it('deletes it offline, and the Customer who paid ₱40.00 of ₱100.00 shows as overpaid by ₱40.00 at once', async () => {
+    const db = await stationWithEntries()
+    await openTab(db, 'Products', { online: false })
+
+    await userEvent.click(within(await askToDelete('Round gallon refill')).getByRole('button', { name: 'Delete product and 5 entries' }))
+    await screen.findByText('Deleted Round gallon refill')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Ana Reyes Last/ }))
+    const page = screen.getByRole('dialog', { name: 'Ana Reyes' })
+    await waitFor(() => expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Overpaid₱40.00'))
   })
 })

@@ -29,7 +29,7 @@ async function station(products: SavedProduct[] = []) {
 
 type Station = Awaited<ReturnType<typeof station>>
 
-async function openTab(db: Station, tab: 'Products' | 'Register') {
+async function openTab(db: Station, tab: 'Products' | 'Walk-in') {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
   await userEvent.click(screen.getByRole('button', { name: tab }))
 }
@@ -157,7 +157,7 @@ describe('New product', () => {
     })
   })
 
-  it('puts the new Product on Register at once', async () => {
+  it('puts the new Product on Walk-in at once', async () => {
     const db = await station()
     const sheet = await openNew(db)
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Round gallon refill')
@@ -165,7 +165,7 @@ describe('New product', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add product' }))
     await screen.findByText('Added Round gallon refill | ₱28.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
 
     const tile = await screen.findByRole('button', { name: /Round gallon refill/ })
     expect(within(tile).getByText('₱28.00')).toBeInTheDocument()
@@ -221,7 +221,7 @@ describe('Edit product', () => {
     expect(await within(list).findByText('₱30.00, last changed by Mara today at 10:00 AM')).toBeInTheDocument()
   })
 
-  it('shows the new name and price on Register at once', async () => {
+  it('shows the new name and price on Walk-in at once', async () => {
     const db = await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }])
     const sheet = await openEdit(db, 'Round gallon refill')
 
@@ -231,7 +231,7 @@ describe('Edit product', () => {
     await userEvent.type(within(sheet).getByLabelText('Price'), '30')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
     await screen.findByText('Saved Round gallon | ₱30.00')
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
 
     const tile = await screen.findByRole('button', { name: /Round gallon/ })
     expect(within(tile).getByText('Round gallon')).toBeInTheDocument()
@@ -240,9 +240,9 @@ describe('Edit product', () => {
 
   it('keeps the saved unit price of an Order logged before the change, and logs the next Order at the new price', async () => {
     const db = await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }])
-    await openTab(db, 'Register')
+    await openTab(db, 'Walk-in')
     await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱28.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱28.00' }))
     await screen.findByText('Order logged | ₱28.00')
 
     await userEvent.click(screen.getByRole('button', { name: 'Products' }))
@@ -252,10 +252,10 @@ describe('Edit product', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await screen.findByText('Saved Round gallon refill | ₱30.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
     await waitFor(() => expect(within(screen.getByRole('button', { name: /Round gallon refill/ })).getByText('₱30.00')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱30.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱30.00' }))
     await screen.findByText('Order logged | ₱30.00')
 
     const orders = await db.getAll<{ unit_price_centavos: number; total_centavos: number }>('SELECT unit_price_centavos, total_centavos FROM orders ORDER BY unit_price_centavos')

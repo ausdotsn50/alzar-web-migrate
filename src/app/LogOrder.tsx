@@ -1,6 +1,6 @@
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { peso } from '../data/money'
-import { missingFromOrder, orderPrice, useDeliveryFee, useLogOrder, type OrderType, type Product, ORDER_TYPES } from '../data/station'
+import { missingFromOrder, useLogOrder, walkInPrice, type Product } from '../data/station'
 import { Icon } from '../ui/Icon'
 import { Notice } from '../ui/Screen'
 import { Sheet } from '../ui/Sheet'
@@ -9,31 +9,28 @@ import { CustomerChoice } from './CustomerChoice'
 const QUICK_QUANTITIES = [1, 2, 3, 5, 10]
 
 /**
- * The Log order sheet for one Product. Variant D on the prototype branch.
- * Walk-in or Delivery. A Delivery order needs a saved Customer and adds the Delivery fee to each unit.
- * A Walk-in order can have a Customer if staff choose one.
+ * The Log order sheet for one Product (variant C of the prototype for #99). It logs only Walk-in orders, at the base
+ * price. A Walk-in order can have a Customer if staff choose one. Then a choice between Paid and Utang shows. It starts
+ * at Paid, and goes back to Paid when the order has no Customer again, because Utang needs one.
  */
-export function LogOrder({ product, staffId, onClose, onLogged }: { product: Product; staffId: string; onClose: () => void; onLogged: (totalCentavos: number) => void }) {
-  const [type, setType] = useState<OrderType>('walk-in')
+export function LogOrder({ product, staffId, onClose, onLogged }: { product: Product; staffId: string; onClose: () => void; onLogged: (totalCentavos: number, utang: boolean) => void }) {
   const [customerId, setCustomerId] = useState<string | null>(null)
+  const [utang, setUtang] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const logOrder = useLogOrder(staffId)
-  const fee = useDeliveryFee()
-  const deliveryFeeCentavos = fee?.centavos ?? 0
-  const missing = missingFromOrder({ type, customerId, quantity })
-  const total = orderPrice({ product, type, quantity, deliveryFeeCentavos }).totalCentavos
+  const missing = missingFromOrder({ customerId, quantity, utang })
+  const total = walkInPrice({ product, quantity }).totalCentavos
+  const chooseCustomer = useCallback((id: string | null) => {
+    setCustomerId(id)
+    if (!id) setUtang(false)
+  }, [])
 
   return (
     <Sheet
       title={product.name}
-      detail={
-        <>
-          {peso(product.base_price_centavos)} each
-          {type === 'delivery' && <p className="mt-1">+ {peso(deliveryFeeCentavos)} delivery fee</p>}
-        </>
-      }
+      detail={`${peso(product.base_price_centavos)} each`}
       onClose={onClose}
       footer={
         <button
@@ -43,7 +40,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
             setSaving(true)
             setFailed(false)
             try {
-              onLogged(await logOrder({ product, type, customerId, quantity, deliveryFeeCentavos }))
+              onLogged(await logOrder({ product, customerId, quantity, utang }), utang)
             } catch {
               setFailed(true)
             } finally {
@@ -54,7 +51,7 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
         >
           {missing ?? (
             <>
-              <span>Log order</span>{' '}
+              <span>{utang ? 'Log as utang' : 'Log walk-in'}</span>{' '}
               <span className="tabular-nums">{peso(total)}</span>
             </>
           )}
@@ -62,7 +59,6 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
       }
     >
       <div className="flex flex-col gap-4">
-        <TypeSwitch value={type} onChange={setType} deliveryReady={fee !== null} />
         <Stepper value={quantity} onChange={setQuantity} />
         <div role="group" aria-label="Quick quantity" className="flex gap-2">
           {QUICK_QUANTITIES.map((n) => (
@@ -77,28 +73,28 @@ export function LogOrder({ product, staffId, onClose, onLogged }: { product: Pro
             </button>
           ))}
         </div>
-        <CustomerChoice customerId={customerId} required={type === 'delivery'} onChange={setCustomerId} />
+        <CustomerChoice staffId={staffId} customerId={customerId} onChange={chooseCustomer} />
+        {customerId && <PaidOrUtang utang={utang} onChange={setUtang} />}
         {failed && <Notice tone="problem">The order did not save on this phone. Try again.</Notice>}
       </div>
     </Sheet>
   )
 }
 
-/** Walk-in or Delivery, as two big radio buttons. Delivery waits until the Delivery fee has synced. */
-function TypeSwitch({ value, onChange, deliveryReady }: { value: OrderType; onChange: (t: OrderType) => void; deliveryReady: boolean }) {
+/** Paid or Utang, as two halves of one control. It shows only once the order has a Customer, because Utang needs one. */
+function PaidOrUtang({ utang, onChange }: { utang: boolean; onChange: (utang: boolean) => void }) {
   return (
-    <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
-      {ORDER_TYPES.map((o) => (
+    <div role="radiogroup" aria-label="Paid or utang" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
+      {[false, true].map((u) => (
         <button
-          key={o.type}
+          key={String(u)}
           type="button"
           role="radio"
-          aria-checked={value === o.type}
-          disabled={o.type === 'delivery' && !deliveryReady}
-          onClick={() => onChange(o.type)}
-          className={`h-12 rounded-xl border-2 font-semibold ${value === o.type ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-700'} disabled:opacity-50`}
+          aria-checked={utang === u}
+          onClick={() => onChange(u)}
+          className={`h-11 rounded-lg font-semibold ${utang === u ? 'bg-white text-brand-dark shadow-sm' : 'text-slate-700'}`}
         >
-          {o.label}
+          {u ? 'Utang' : 'Paid'}
         </button>
       ))}
     </div>

@@ -27,11 +27,11 @@ The tests use two seams (spec #19, "Testing Decisions").
 - `npm run test:db` signs in to a local Supabase stack through Supabase's API. Start the stack first with `npm run db:start`. If you change a migration, run `npm run db:reset`.
 - `npm run test:all` runs both.
 
-GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). GitHub refuses a merge into `main` until both jobs pass. `test/db/old-phones.test.ts` holds the uploads of the live version, so a migration that breaks old phones fails there.
+GitHub runs the type check and both seams on every pull request and every push to `main` (`.github/workflows/checks.yml`). GitHub refuses a merge into `main` until both jobs pass. `test/db/old-phones.test.ts` holds the uploads of the live version and of the next version, so a migration that breaks old phones fails there.
 
 ## Owner tasks
 
-Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, deletes from an earlier day, the Wipe, the release of a database change, PowerSync, a failed Backup, Rebuild from backup, and a move.
+Every task that only the owner does is in [docs/owner-runbook.md](docs/owner-runbook.md): logins, the Wipe, the release of a database change, the first entry of old utang, PowerSync, a failed Backup, Rebuild from backup, and a move.
 
 ## Deploy
 

@@ -57,19 +57,25 @@ function setFieldsWithChangeTimes(fields: Record<string, string | number | null>
 
 export type CustomerDraft = { name: string; address: string }
 
-/** A Customer needs a name and an address. Says what is missing first, or null when nothing is. */
-export function missingFromCustomer({ name, address }: CustomerDraft): 'Enter a name' | 'Enter an address' | null {
+/** The longest name that the Customer sheet takes. */
+export const CUSTOMER_NAME_MAX = 60
+
+/**
+ * A Customer needs a name. The address is optional, because the paper often has none (#96). Says what is missing, or
+ * null when nothing is.
+ */
+export function missingFromCustomer({ name }: CustomerDraft): 'Enter a name' | null {
   if (!name.trim()) return 'Enter a name'
-  if (!address.trim()) return 'Enter an address'
   return null
 }
 
 /**
  * Adds a Customer (no id) or changes one (with its id) on the phone, online or offline, at the phone time.
+ * A missing address is saved as empty text, never as null, because the old version of the app shows null as a word.
  * The phone writes the Staff member as "created by" and "last changed by" so the row shows it offline.
- * The server sets both from the login when the change uploads. Resolves to the saved name.
+ * The server sets both from the login when the change uploads. Resolves to the Customer's id and saved name.
  */
-export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { id?: string }) => Promise<string> {
+export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { id?: string }) => Promise<{ id: string; name: string }> {
   const db = usePowerSync()
   return useCallback(
     async ({ id, ...draft }) => {
@@ -81,15 +87,16 @@ export function useSaveCustomer(staffId: string): (customer: CustomerDraft & { i
       if (id) {
         const set = setFieldsWithChangeTimes({ name, address }, now)
         await db.execute(`UPDATE customers SET ${set.sql}, last_changed_by = ?, last_changed_at = ? WHERE id = ?`, [...set.params, staffId, now, id])
-      } else {
-        // uuid() makes the ID on the phone, so two offline phones never make the same one.
-        await db.execute(
-          `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
-           VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [name, address, staffId, now, staffId, now, now, now],
-        )
+        return { id, name }
       }
-      return name
+      // uuid() makes the ID on the phone, so two offline phones never make the same one.
+      const { id: newId } = await db.get<{ id: string }>('SELECT uuid() AS id')
+      await db.execute(
+        `INSERT INTO customers (id, name, address, created_by, created_at, last_changed_by, last_changed_at, name_changed_at, address_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId, name, address, staffId, now, staffId, now, now, now],
+      )
+      return { id: newId, name }
     },
     [db, staffId],
   )
@@ -162,7 +169,10 @@ export function isValidQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity > 0
 }
 
-/** The Order types in the order the app shows them, with their labels. */
+/**
+ * The Order types in the order the app shows them, with their labels. The app logs only Walk-in orders (#99), but the
+ * server still takes a Delivery order from an old phone, and the Log book shows it.
+ */
 export const ORDER_TYPES = [
   { type: 'walk-in', label: 'Walk-in' },
   { type: 'delivery', label: 'Delivery' },
@@ -175,30 +185,33 @@ export const typeLabel = (type: OrderType) => ORDER_TYPES.find((t) => t.type ===
 export type OrderPrice = { unitPriceCentavos: number; deliveryFeeCentavos: number; totalCentavos: number }
 
 /**
- * The price of an Order: the Product's price as it is now, plus the Delivery fee per unit for a Delivery order
- * (₱0 for a Walk-in order). The Order saves these, so a later change of price or fee does not change it.
+ * The price of a Walk-in order: the Product's base price as it is now, with no Delivery fee. The Order saves it, so a
+ * later change of price does not change it.
  */
-export function orderPrice({ product, type, quantity, deliveryFeeCentavos }: { product: Product; type: OrderType; quantity: number; deliveryFeeCentavos: number }): OrderPrice {
+export function walkInPrice({ product, quantity }: { product: Product; quantity: number }): OrderPrice {
   const unitPriceCentavos = product.base_price_centavos
-  const fee = type === 'delivery' ? deliveryFeeCentavos : 0
-  return { unitPriceCentavos, deliveryFeeCentavos: fee, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos: fee, quantity }) }
+  return { unitPriceCentavos, deliveryFeeCentavos: 0, totalCentavos: orderTotal({ unitPriceCentavos, deliveryFeeCentavos: 0, quantity }) }
 }
 
-export type NewOrder = { product: Product; type: OrderType; customerId: string | null; quantity: number; deliveryFeeCentavos: number }
+/**
+ * A Walk-in order, the only kind that the Log order sheet logs (#99). `utang` is true if the Customer does not pay at
+ * the time. It still counts in Revenue on the day of the sale, and it adds to the Balance of the Customer.
+ */
+export type NewOrder = { product: Product; customerId: string | null; quantity: number; utang: boolean }
 
-/** What an Order still needs before it can be logged, or null when nothing. A Delivery order needs a saved Customer. */
-export function missingFromOrder({ type, customerId, quantity }: Pick<NewOrder, 'type' | 'customerId' | 'quantity'>): 'Enter a quantity' | 'Choose a customer' | null {
+/** What an Order still needs before it can be logged, or null when nothing. Utang needs a saved Customer. */
+export function missingFromOrder({ customerId, quantity, utang }: Pick<NewOrder, 'customerId' | 'quantity' | 'utang'>): 'Enter a quantity' | 'Choose a customer' | null {
   if (!isValidQuantity(quantity)) return 'Enter a quantity'
-  if (type === 'delivery' && !customerId) return 'Choose a customer'
+  if (utang && !customerId) return 'Choose a customer'
   return null
 }
 
 /**
- * Deletes one Order, Product, Customer, or Expense on the phone: it records who deleted it and when, and uploads later if the
+ * Deletes one Order, Product, Customer, Expense, Delivery count, delivery Utang, Utang payment, or Write-off on the phone: it records who deleted it and when, and uploads later if the
  * phone is offline. An item deleted already stays as it was. The Orders of a Product or Customer leave the phone's
  * figures at once through the queries (useOrdersOfDay), and the server deletes them when the Delete arrives.
  */
-export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'expenses', staffId: string): (id: string) => Promise<void> {
+export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'expenses' | 'delivery_counts' | 'utangs' | 'utang_payments' | 'write_offs', staffId: string): (id: string) => Promise<void> {
   const db = usePowerSync()
   return useCallback(
     async (id) => {
@@ -209,7 +222,7 @@ export function useDeleteRecord(table: 'orders' | 'products' | 'customers' | 'ex
 }
 
 /**
- * Logs an Order on the phone, online or offline, at its orderPrice and the phone time.
+ * Logs a Walk-in order on the phone, online or offline, at its walkInPrice and the phone time.
  * PowerSync puts it in the upload queue, and the upload sends it under the Staff member's login
  * when the phone is online. Resolves to its total.
  */
@@ -219,19 +232,19 @@ export function useLogOrder(staffId: string): (order: NewOrder) => Promise<numbe
     async (order) => {
       const missing = missingFromOrder(order)
       if (missing) throw new Error(missing)
-      const price = orderPrice(order)
+      const price = walkInPrice(order)
       // uuid() makes the ID on the phone, so two offline phones never make the same one.
       await db.execute(
-        `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, logged_by, logged_at)
-         VALUES (uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (id, product_id, customer_id, type, quantity, unit_price_centavos, delivery_fee_centavos, total_centavos, is_utang, logged_by, logged_at)
+         VALUES (uuid(), ?, ?, 'walk-in', ?, ?, ?, ?, ?, ?, ?)`,
         [
           order.product.id,
           order.customerId,
-          order.type,
           order.quantity,
           price.unitPriceCentavos,
           price.deliveryFeeCentavos,
           price.totalCentavos,
+          order.utang ? 1 : 0,
           staffId,
           new Date().toISOString(),
         ],

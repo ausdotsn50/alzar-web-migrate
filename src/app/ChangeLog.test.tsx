@@ -2,7 +2,7 @@ import { PowerSyncContext } from '@powersync/react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
 import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy } from '../test/local-copy'
 import { BEN, MARA, NOW } from '../test/screens'
@@ -10,7 +10,7 @@ import { Tabs } from './Tabs'
 
 // Ticket #32: the Change log page and its More row. The Change log lives on the server. These tests give the screens
 // a reader with the server's rules (newest phone time first, then the newest line; a page starts after the last line
-// shown; a filter keeps one kind). Seam 1 checks the real reader against the database with the same rules.
+// shown; a filter keeps its kinds). Seam 1 checks the real reader against the database with the same rules.
 
 let nextId = 1
 
@@ -26,6 +26,7 @@ function line(at: string, fields: Partial<ChangeLine>): ChangeLine {
     old_value: null,
     new_value: null,
     orders_count: null,
+    business_day: null,
     ...fields,
   }
 }
@@ -38,7 +39,7 @@ function serverLog(lines: ChangeLine[]) {
     const { kind, after, limit } = page
     return [...lines]
       .sort(newestFirst)
-      .filter((l) => kind === 'all' || l.record_kind === kind)
+      .filter((l) => kindsOf(kind)?.includes(l.record_kind) ?? true)
       .filter((l) => !after || newestFirst(l, { ...l, ...after }) > 0)
       .slice(0, limit)
   }
@@ -135,6 +136,156 @@ describe('Change log page', () => {
       'Ana ReyesNew customer | Ben9:00 AM',
       '1 × Round gallon refillOrder deleted | Ben9:00 AM',
     ])
+  })
+
+  it('keeps one line for the Delete or the Restore of a Customer or a Product, with the count of each kind that went with it (#103)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'restore', orders_count: 0, utangs_count: 1, utang_payments_count: 2, write_offs_count: 0 }),
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'delete', orders_count: 3, utangs_count: 1, utang_payments_count: 2, write_offs_count: 1 }),
+      line('2026-12-14T00:30:00+00:00', { record_name: 'Round gallon refill', action: 'delete', orders_count: 0, delivery_counts_count: 4, utangs_count: 0 }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      'Ana ReyesCustomer restored with 1 utang and 2 payments | Ben9:30 AM',
+      'Ana ReyesCustomer deleted with 3 orders, 1 utang, 2 payments, and 1 write-off | Ben9:00 AM',
+      'Round gallon refillProduct deleted with 4 delivery counts | Ben8:30 AM',
+    ])
+  })
+
+  it('names the Business day of an Expense when it is not the day of the change (#97)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'expense', record_name: 'Pay', action: 'create', new_value: '50000', business_day: '2026-12-12' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'expense', record_name: 'Pay', action: 'delete', new_value: '50000', business_day: '2026-12-12' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual(['Pay₱500.00 expense for Dec 12 deleted | Ben9:40 AM', 'Pay₱500.00 expense for Dec 12 logged | Ben9:30 AM'])
+  })
+
+  it('has a line when staff log or Delete a Delivery count, with its amount, and its day when that is not the day of typing (#98)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'delivery_count', record_name: '7 × Slim gallon refill', action: 'create', new_value: '14000', business_day: '2026-12-12' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'delivery_count', record_name: '7 × Slim gallon refill', action: 'delete', new_value: '14000', business_day: '2026-12-12', staff_name: 'Mara' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'expense', record_name: 'Ice', action: 'create', new_value: '2000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '7 × Slim gallon refill₱140.00 delivery count for Dec 12 deleted | Mara9:40 AM',
+      '7 × Slim gallon refill₱140.00 delivery count for Dec 12 logged | Ben9:30 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben9:00 AM',
+      'Ice₱20.00 expense logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Deliveries' }))
+    await waitFor(() => expect(within(page).queryByText('Ice')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
+    expect(log.asked.at(-1)).toEqual({ kind: 'delivery_count', limit: 51 })
+  })
+
+  it('says when there are no changes to deliveries', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([line('2026-12-14T01:00:00+00:00', {})]))
+    await within(page).findByText('Round gallon refill')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Deliveries' }))
+    expect(await within(page).findByText('No changes to deliveries.')).toBeInTheDocument()
+  })
+
+  it('says "No address before" when staff add a first address to a Customer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'customer', record_name: 'Ana Reyes', action: 'edit', field: 'address', old_value: '', new_value: 'Purok 4' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual(['Ana ReyesNo address before | Ben9:00 AM'])
+  })
+
+  it('names the Customer of a walk-in Utang and says that it is Utang, when it is logged and when it is deleted (#99)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const utang = { record_kind: 'order', record_name: '2 × Round gallon refill', new_value: '5600', customer_name: 'Ana Reyes', is_utang: true } as const
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { ...utang, action: 'create' }),
+      line('2026-12-14T01:30:00+00:00', { ...utang, action: 'delete' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'order', record_name: '1 × Round gallon refill', action: 'create', new_value: '2800', customer_name: 'Ana Reyes', is_utang: false }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '2 × Round gallon refillUtang of Ana Reyes deleted | Ben9:30 AM',
+      '2 × Round gallon refillUtang of Ana Reyes logged | Ben9:00 AM',
+      '1 × Round gallon refillOrder logged | Ben8:30 AM',
+    ])
+  })
+
+  it('has a line when staff log or Delete a delivery Utang, with its amount, its Customer, and its day when that is not the day of typing (#100)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const late = { record_kind: 'utang', record_name: '2 × Slim gallon refill', new_value: '4000', customer_name: 'Carlo Mendoza', business_day: '2026-12-12' } as const
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'utang', record_name: '5 × Round gallon refill', action: 'create', new_value: '10000', customer_name: 'Ana Reyes' }),
+      line('2026-12-14T01:30:00+00:00', { ...late, action: 'create' }),
+      line('2026-12-14T01:40:00+00:00', { ...late, action: 'delete', staff_name: 'Mara' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      '2 × Slim gallon refill₱40.00 utang of Carlo Mendoza for Dec 12 deleted | Mara9:40 AM',
+      '2 × Slim gallon refill₱40.00 utang of Carlo Mendoza for Dec 12 logged | Ben9:30 AM',
+      '5 × Round gallon refill₱100.00 utang of Ana Reyes logged | Ben9:00 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    await waitFor(() => expect(within(page).queryByText('110 × Round gallon refill')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
+    expect(log.asked.at(-1)).toEqual({ kind: 'utang', limit: 51 })
+  })
+
+  it('has a line when staff log or Delete an Utang payment or a Write-off, and the Utang filter finds them (#101)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const log = serverLog([
+      line('2026-12-14T01:00:00+00:00', { record_kind: 'utang_payment', record_name: 'Utang payment', action: 'create', new_value: '2000', customer_name: 'Ana Reyes' }),
+      line('2026-12-14T01:30:00+00:00', { record_kind: 'utang_payment', record_name: 'Utang payment', action: 'delete', new_value: '1500', customer_name: 'Ana Reyes', business_day: '2026-12-12', staff_name: 'Mara' }),
+      line('2026-12-14T01:40:00+00:00', { record_kind: 'write_off', record_name: 'Write-off', action: 'create', new_value: '4500', customer_name: 'Carlo Mendoza' }),
+      line('2026-12-14T00:30:00+00:00', { record_kind: 'delivery_count', record_name: '110 × Round gallon refill', action: 'create', new_value: '275000' }),
+    ])
+    const { page } = await openChangeLog(await station(), log)
+    await within(page).findByRole('list', { name: 'Today' })
+    expect(rows(page)).toEqual([
+      'Write-off₱45.00 write-off of Carlo Mendoza logged | Ben9:40 AM',
+      'Utang payment₱15.00 payment of Ana Reyes for Dec 12 deleted | Mara9:30 AM',
+      'Utang payment₱20.00 payment of Ana Reyes logged | Ben9:00 AM',
+      '110 × Round gallon refill₱2,750.00 delivery count logged | Ben8:30 AM',
+    ])
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    await waitFor(() => expect(within(page).queryByText('110 × Round gallon refill')).toBeNull())
+    expect(rows(page)).toHaveLength(3)
+  })
+
+  it('says when there are no changes to utang', async () => {
+    const { page } = await openChangeLog(await station(), serverLog([line('2026-12-14T01:00:00+00:00', {})]))
+    await within(page).findByText('Round gallon refill')
+
+    await userEvent.click(within(page).getByRole('button', { name: 'Utang' }))
+    expect(await within(page).findByText('No changes to utang.')).toBeInTheDocument()
   })
 
   it('loads the newest 50 lines, and the next 50 with Show more', async () => {

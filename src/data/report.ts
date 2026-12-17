@@ -1,9 +1,11 @@
+import { dayFigures, type DayFigures } from './day'
+import type { DeliveryCountLine } from './deliveries'
 import type { ExpenseLine } from './expenses'
-import { summarize, type OrderLine, type TypeTotal } from './sales'
-import { businessDay, storedTime } from './when'
+import type { OrderLine } from './sales'
+import { addDays, businessDay, storedTime } from './when'
 
-// The Sales report (tickets #14 and #18, item 14): Net income, Revenue, and Expenses for a range of Business days, from the Orders and
-// Expenses on the phone.
+// The Sales report (tickets #14 and #18, item 14): Net income, Revenue, and Expenses for a range of Business days, from the Orders,
+// Delivery counts, and Expenses on the phone.
 
 /** A range of Business days, both ends included, as "2026-12-01". */
 export type DayRange = { from: string; to: string }
@@ -20,13 +22,7 @@ export const RANGES = [
 
 export type RangeKey = (typeof RANGES)[number]['key']
 
-const DAY_MS = 86_400_000
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`)
-
-/** The Business day `n` days after `day` (before, for a negative n). */
-export function addDays(day: string, n: number): string {
-  return new Date(asDate(day).getTime() + n * DAY_MS).toISOString().slice(0, 10)
-}
 
 /** The longest Custom range, in days: a year, leap day included. A longer one would make the phone slow. */
 export const LONGEST_RANGE_DAYS = 366
@@ -76,56 +72,66 @@ export function rangeText({ from, to }: DayRange): string {
 /** "Mon, Dec 14", the date of a By day row. */
 export const dayText = (day: string) => rowFormat.format(asDate(day))
 
-export type DayTotals = { day: string; revenueCentavos: number; expensesCentavos: number; netCentavos: number }
+/** The figures of one Business day of the range. */
+export type DayTotals = DayFigures & { day: string }
 
-export type SalesReport = {
-  revenueCentavos: number
-  expensesCentavos: number
-  netCentavos: number
-  walkIn: TypeTotal
-  delivery: TypeTotal
-  /** Units and pesos of each Product sold, most pesos first. */
+/** The figures of the whole range, with By product and By day. */
+export type SalesReport = DayFigures & {
+  /** Units and pesos of each Product sold, both sources added up, most pesos first. */
   byProduct: { productId: string; name: string; units: number; centavos: number }[]
   /** One row for each Business day of the range, newest first, days with nothing sold included. */
   byDay: DayTotals[]
 }
 
-/** The report of a range. Orders and Expenses outside it are left out; the caller leaves out deleted ones. */
-export function salesReport(range: DayRange, orders: OrderLine[], expenses: ExpenseLine[]): SalesReport {
-  const inRange = (loggedAt: string) => {
-    const day = businessDay(storedTime(loggedAt))
-    return day >= range.from && day <= range.to ? day : null
+/**
+ * The report of a range. Orders, Delivery counts, and Expenses outside it are left out; the caller leaves out deleted
+ * ones. An Order counts on the day when staff logged it, and an Expense (#97) and a Delivery count (#98) on their
+ * Business day. The figures of each day and of the range come from dayFigures, as on the Log book (#104).
+ */
+export function salesReport(range: DayRange, orders: OrderLine[], expenses: ExpenseLine[], counts: DeliveryCountLine[]): SalesReport {
+  const inRange = (day: string) => day >= range.from && day <= range.to
+  const days = new Map<string, { orders: OrderLine[]; expenses: ExpenseLine[]; counts: DeliveryCountLine[] }>()
+  const entriesOf = (day: string) => {
+    const entries = days.get(day) ?? { orders: [], expenses: [], counts: [] }
+    days.set(day, entries)
+    return entries
   }
-  const revenueByDay = new Map<string, number>()
-  const expensesByDay = new Map<string, number>()
-  const counted: OrderLine[] = []
+  const counted = { orders: [] as OrderLine[], expenses: [] as ExpenseLine[], counts: [] as DeliveryCountLine[] }
   for (const o of orders) {
-    const day = inRange(o.logged_at)
-    if (!day) continue
-    counted.push(o)
-    revenueByDay.set(day, (revenueByDay.get(day) ?? 0) + o.total_centavos)
+    const day = businessDay(storedTime(o.logged_at))
+    if (!inRange(day)) continue
+    entriesOf(day).orders.push(o)
+    counted.orders.push(o)
   }
-  let expensesCentavos = 0
   for (const e of expenses) {
-    const day = inRange(e.logged_at)
-    if (!day) continue
-    expensesCentavos += e.amount_centavos
-    expensesByDay.set(day, (expensesByDay.get(day) ?? 0) + e.amount_centavos)
+    if (!inRange(e.business_day)) continue
+    entriesOf(e.business_day).expenses.push(e)
+    counted.expenses.push(e)
   }
-  const sales = summarize(counted)
+  for (const c of counts) {
+    if (!inRange(c.business_day)) continue
+    entriesOf(c.business_day).counts.push(c)
+    counted.counts.push(c)
+  }
+
+  const byProduct = new Map<string, SalesReport['byProduct'][number]>()
+  const sold = (productId: string, name: string, units: number, centavos: number) => {
+    const row = byProduct.get(productId) ?? { productId, name, units: 0, centavos: 0 }
+    row.units += units
+    row.centavos += centavos
+    byProduct.set(productId, row)
+  }
+  for (const o of counted.orders) sold(o.product_id, o.product_name, o.quantity, o.total_centavos)
+  for (const c of counted.counts) sold(c.product_id, c.product_name, c.units, c.total_centavos)
+
   const byDay: DayTotals[] = []
   for (let day = range.to; day >= range.from; day = addDays(day, -1)) {
-    const revenue = revenueByDay.get(day) ?? 0
-    const spent = expensesByDay.get(day) ?? 0
-    byDay.push({ day, revenueCentavos: revenue, expensesCentavos: spent, netCentavos: revenue - spent })
+    const entries = days.get(day) ?? { orders: [], expenses: [], counts: [] }
+    byDay.push({ day, ...dayFigures(entries.orders, entries.expenses, entries.counts) })
   }
   return {
-    revenueCentavos: sales.revenueCentavos,
-    expensesCentavos,
-    netCentavos: sales.revenueCentavos - expensesCentavos,
-    walkIn: sales.walkIn,
-    delivery: sales.delivery,
-    byProduct: [...sales.byProduct].sort((a, b) => b.centavos - a.centavos || a.name.localeCompare(b.name)),
+    ...dayFigures(counted.orders, counted.expenses, counted.counts),
+    byProduct: [...byProduct.values()].sort((a, b) => b.centavos - a.centavos || a.name.localeCompare(b.name)),
     byDay,
   }
 }

@@ -45,14 +45,43 @@ describe('Customers', () => {
     expect(data).toEqual({ name: 'Ana Reyes' })
   })
 
-  it('refuses a Customer with a blank name or a blank address', async () => {
+  it('refuses a Customer with a blank name', async () => {
     const mara = await newStaffMember('Mara')
 
-    const { error: noName } = await mara.client.from('customers').insert(customer({ name: '  ' }))
-    const { error: noAddress } = await mara.client.from('customers').insert(customer({ address: '' }))
+    const { error: blank } = await mara.client.from('customers').insert(customer({ name: '  ' }))
+    const { error: empty } = await mara.client.from('customers').insert(customer({ name: '', address: '' }))
 
-    expect(noName?.code).toBe('23514')
-    expect(noAddress?.code).toBe('23514')
+    expect(blank?.code).toBe('23514')
+    expect(empty?.code).toBe('23514')
+  })
+
+  // Ticket #96: the paper often has no address. A missing address is empty text, because the old version shows null as a word.
+  it('accepts a Customer with no address, as empty text', async () => {
+    const mara = await newStaffMember('Mara')
+    const empty = customer({ address: '' })
+    const missing: Partial<ReturnType<typeof customer>> = customer()
+    delete missing.address
+
+    const { error: emptyError } = await mara.client.from('customers').insert(empty)
+    const { error: missingError } = await mara.client.from('customers').insert(missing)
+
+    expect(emptyError).toBeNull()
+    expect(missingError).toBeNull()
+    const { data } = await mara.client.from('customers').select('id, address').in('id', [empty.id, missing.id])
+    expect(data?.map((c) => c.address)).toEqual(['', ''])
+  })
+
+  it('lets staff add a first address to a Customer with none, and clear it again', async () => {
+    const mara = await newStaffMember('Mara')
+    const id = await addCustomer(mara, { address: '' })
+
+    const { error: added } = await mara.client.from('customers').update({ address: 'Purok 4', address_changed_at: '2026-12-14T02:00:00.000Z', last_changed_at: '2026-12-14T02:00:00.000Z' }).eq('id', id)
+    expect(added).toBeNull()
+    expect((await mara.client.from('customers').select('address').eq('id', id).single()).data).toEqual({ address: 'Purok 4' })
+
+    const { error: cleared } = await mara.client.from('customers').update({ address: '', address_changed_at: '2026-12-14T03:00:00.000Z', last_changed_at: '2026-12-14T03:00:00.000Z' }).eq('id', id)
+    expect(cleared).toBeNull()
+    expect((await mara.client.from('customers').select('address').eq('id', id).single()).data).toEqual({ address: '' })
   })
 
   it('lets two Customers share a name', async () => {

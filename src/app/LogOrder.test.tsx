@@ -15,7 +15,7 @@ async function station() {
   return db
 }
 
-/** Opens Register and taps the Round gallon refill tile. */
+/** Opens Walk-in and taps the Round gallon refill tile. */
 async function openLogOrder(db?: Awaited<ReturnType<typeof station>>) {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db ?? (await station()))
   await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
@@ -34,11 +34,11 @@ describe('Log order sheet', () => {
     expect(within(sheet).getByText('₱28.00 each')).toBeInTheDocument()
   })
 
-  it('starts at a quantity of 1 with the total on the Log order button', async () => {
+  it('starts at a quantity of 1 with the total on the Log walk-in button', async () => {
     const sheet = await openLogOrder()
 
     expect(within(sheet).getByLabelText('Quantity')).toHaveValue('1')
-    expect(within(sheet).getByRole('button', { name: 'Log order ₱28.00' })).toBeEnabled()
+    expect(within(sheet).getByRole('button', { name: 'Log walk-in ₱28.00' })).toBeEnabled()
   })
 
   it('has quick buttons 1, 2, 3, 5, and 10 that set the quantity', async () => {
@@ -49,7 +49,7 @@ describe('Log order sheet', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: '10' }))
     expect(within(sheet).getByLabelText('Quantity')).toHaveValue('10')
-    expect(within(sheet).getByRole('button', { name: 'Log order ₱280.00' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Log walk-in ₱280.00' })).toBeInTheDocument()
   })
 
   it('steps the quantity up and down, and never below 1', async () => {
@@ -57,7 +57,7 @@ describe('Log order sheet', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'One more' }))
     await userEvent.click(within(sheet).getByRole('button', { name: 'One more' }))
-    expect(within(sheet).getByRole('button', { name: 'Log order ₱84.00' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Log walk-in ₱84.00' })).toBeInTheDocument()
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'One less' }))
     await userEvent.click(within(sheet).getByRole('button', { name: 'One less' }))
@@ -71,7 +71,7 @@ describe('Log order sheet', () => {
     await userEvent.clear(within(sheet).getByLabelText('Quantity'))
     await userEvent.type(within(sheet).getByLabelText('Quantity'), '12')
 
-    expect(within(sheet).getByRole('button', { name: 'Log order ₱336.00' })).toBeEnabled()
+    expect(within(sheet).getByRole('button', { name: 'Log walk-in ₱336.00' })).toBeEnabled()
   })
 
   it('asks for a quantity when the field is empty', async () => {
@@ -100,11 +100,13 @@ describe('Log order sheet', () => {
     expect(within(sheet).getByLabelText('Quantity')).toHaveValue('3')
   })
 
-  it('shows a Walk-in order with no customer', async () => {
+  it('logs only a Walk-in order: no choice of type, no Delivery fee line, and no customer at the start (#99)', async () => {
     const sheet = await openLogOrder()
 
-    expect(within(sheet).getByText('Walk-in')).toBeInTheDocument()
     expect(within(sheet).getByText('No customer')).toBeInTheDocument()
+    expect(within(sheet).queryByRole('radiogroup', { name: 'Type' })).not.toBeInTheDocument()
+    expect(within(sheet).queryByText(/delivery/i)).not.toBeInTheDocument()
+    expect(within(sheet).queryByRole('radiogroup', { name: 'Paid or utang' })).not.toBeInTheDocument()
   })
 })
 
@@ -116,7 +118,7 @@ describe('Logging an Order', () => {
     const sheet = await openLogOrder(db)
 
     await userEvent.click(within(sheet).getByRole('button', { name: '2' }))
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Log order ₱56.00' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Log walk-in ₱56.00' }))
     await screen.findByText('Order logged | ₱56.00')
 
     const queued = await db.getNextCrudTransaction()
@@ -131,6 +133,7 @@ describe('Logging an Order', () => {
       unit_price_centavos: 2800,
       delivery_fee_centavos: 0,
       total_centavos: 5600,
+      is_utang: 0,
       logged_by: MARA,
       logged_at: '2026-12-14T01:23:45.678Z',
     })
@@ -140,17 +143,17 @@ describe('Logging an Order', () => {
     const sheet = await openLogOrder()
 
     await userEvent.click(within(sheet).getByRole('button', { name: '3' }))
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Log order ₱84.00' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Log walk-in ₱84.00' }))
 
     expect(await screen.findByText('Order logged | ₱84.00')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('logs one Order when the Staff member taps Log order twice fast', async () => {
+  it('logs one Order when the Staff member taps Log walk-in twice fast', async () => {
     const db = await station()
     const sheet = await openLogOrder(db)
 
-    await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Log order ₱28.00' }))
+    await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Log walk-in ₱28.00' }))
 
     await screen.findByText('Order logged | ₱28.00')
     expect((await db.getNextCrudTransaction())?.crud).toHaveLength(1)

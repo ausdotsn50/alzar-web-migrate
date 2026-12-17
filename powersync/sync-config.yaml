@@ -23,6 +23,24 @@ streams:
   expenses:
     auto_subscribe: true
     query: SELECT * FROM expenses WHERE deleted_at IS NULL
+  # The units of one Product delivered on one Business day (#98).
+  delivery_counts:
+    auto_subscribe: true
+    query: SELECT * FROM delivery_counts WHERE deleted_at IS NULL
+  # Units that a Customer did not pay for, delivered on one Business day (#100). Every phone holds them all, because a
+  # Balance needs every entry.
+  utangs:
+    auto_subscribe: true
+    query: SELECT * FROM utangs WHERE deleted_at IS NULL
+  # Money that a Customer paid against their Balance (#101). Every phone holds them all, because a Balance needs every
+  # entry.
+  utang_payments:
+    auto_subscribe: true
+    query: SELECT * FROM utang_payments WHERE deleted_at IS NULL
+  # The whole Balance of a Customer who will not pay, written off (#101).
+  write_offs:
+    auto_subscribe: true
+    query: SELECT * FROM write_offs WHERE deleted_at IS NULL
   # A Staff member's own messages about Orders that joined a Delete (#30), until they tap OK.
   order_notices:
     auto_subscribe: true

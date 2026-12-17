@@ -14,12 +14,12 @@ async function stationWithProducts() {
   return db
 }
 
-describe('Register', () => {
+describe('Walk-in', () => {
   it('greets the Staff member by name and says what to do', async () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online />, await stationWithProducts())
 
     expect(await screen.findByRole('heading', { name: 'Hi, Mara' })).toBeInTheDocument()
-    expect(screen.getByText('Log an order below')).toBeInTheDocument()
+    expect(screen.getByText('Log a walk-in sale')).toBeInTheDocument()
   })
 
   it('shows a tile with the name and price of each Product', async () => {
@@ -43,12 +43,12 @@ describe('Register', () => {
 })
 
 describe('Tabs', () => {
-  it('opens on Register and shows the five tabs in order', async () => {
+  it('opens on Walk-in and shows the five tabs in order', async () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online />, await stationWithProducts())
 
     const tabs = within(screen.getByRole('navigation')).getAllByRole('button')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Register', 'Today', 'Products', 'Customers', 'More'])
-    expect(screen.getByRole('button', { name: 'Register' })).toHaveAttribute('aria-current', 'page')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Walk-in', 'Log book', 'Products', 'Customers', 'More'])
+    expect(screen.getByRole('button', { name: 'Walk-in' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('moves to another tab when the Staff member taps it', async () => {
@@ -84,11 +84,11 @@ describe('Sync status', () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
 
     await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱28.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱28.00' }))
     expect(await screen.findByText('1 change waits on this phone. It syncs when you are back online.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Slim gallon refill/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log order ₱25.00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱25.00' }))
     expect(await screen.findByText('2 changes wait on this phone. They sync when you are back online.')).toBeInTheDocument()
   })
 

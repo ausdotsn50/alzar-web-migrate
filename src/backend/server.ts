@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ChangeLine, ChangeLogReader } from '../data/changeLog'
+import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
 import { RestoreRefused, type DeletedItem } from '../data/deleted'
 import type { Server } from '../data/server'
 
-const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, field, old_value, new_value, orders_count'
+const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, field, old_value, new_value, orders_count, business_day, customer_name, is_utang, delivery_counts_count, utangs_count, utang_payments_count, write_offs_count'
 
 /**
  * Reads the Change log from Supabase: newest phone time first, and the newest line first among lines with the same
@@ -12,7 +12,8 @@ const COLUMNS = 'id, changed_at, staff_name, record_kind, record_name, action, f
 export function readChangeLogWith(client: SupabaseClient): ChangeLogReader {
   return async ({ kind, after, limit }) => {
     let query = client.from('change_log').select(COLUMNS).order('changed_at', { ascending: false }).order('id', { ascending: false }).limit(limit)
-    if (kind !== 'all') query = query.eq('record_kind', kind)
+    const kinds = kindsOf(kind)
+    if (kinds) query = query.in('record_kind', kinds)
     if (after) query = query.or(`changed_at.lt."${after.changed_at}",and(changed_at.eq."${after.changed_at}",id.lt.${after.id})`)
     const { data, error } = await query
     if (error) throw error
@@ -20,10 +21,13 @@ export function readChangeLogWith(client: SupabaseClient): ChangeLogReader {
   }
 }
 
-/** The deleted items of the last 30 days, newest Delete first. */
+/**
+ * The deleted items of the last 30 days, newest Delete first, with the entries of the Log book (#102). The live version
+ * asks with no argument and gets only the kinds it knows.
+ */
 export function readDeletedWith(client: SupabaseClient): Server['readDeleted'] {
   return async () => {
-    const { data, error } = await client.rpc('deleted_items')
+    const { data, error } = await client.rpc('deleted_items', { with_entries: true })
     if (error) throw error
     return data as DeletedItem[]
   }
