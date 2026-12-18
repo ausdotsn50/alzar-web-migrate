@@ -41,8 +41,8 @@ export function useDeliveryCountsOfDays(from: string, to: string): Rows<Delivery
 }
 
 /** The Delivery counts that count on one Business day, newest first. */
-export function useDeliveryCountsOfDay(day: string): DeliveryCountLine[] {
-  return useDeliveryCountsOfDays(day, day).rows
+export function useDeliveryCountsOfDay(day: string): Rows<DeliveryCountLine> {
+  return useDeliveryCountsOfDays(day, day)
 }
 
 /** "110 × Round gallon refill", the units and the Product that name a Delivery count. */

@@ -4,12 +4,14 @@ import { deliveryCountHeadline, type DeliveryCountLine } from '../data/deliverie
 import { peso, signedPeso } from '../data/money'
 import { useToday, type OrderLine } from '../data/sales'
 import { useDeleteRecord } from '../data/station'
+import { useSwitch } from '../data/switch'
 import { useNewUtangOfDay, useOldUtangPaidOfDay, type UtangEntry } from '../data/utang'
 import { addDays, businessDay, clockTime, hourText, loggedForDayText, storedTime } from '../data/when'
 import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
+import { fadedWhile, Spinner } from '../ui/Spinner'
 import { useToast } from '../ui/Toast'
 import { DeliveryUtangSheet } from './DeliveryUtangSheet'
 import { FixedRecordSheet } from './FixedRecordSheet'
@@ -18,17 +20,27 @@ import { LogDeliveryUtangSheet } from './LogDeliveryUtangSheet'
 import { LogExpenseSheet } from './LogExpenseSheet'
 import { LogPaymentSheet } from './LogPaymentSheet'
 import { OrderSheet, orderHeadline } from './OrderSheet'
+import { SwitchTools } from './SwitchTools'
 import { TypeDot } from './TypeTile'
 import { UtangMoneySheet } from './UtangMoneySheet'
 
 /**
  * The Log book tab (#95, variant C of the prototype): one page for each day, in the order of the paper. It opens on
  * today. If midnight passes while it is open, the page keeps its day, and only the name of the day changes.
+ *
+ * A tap on an arrow changes the whole page in one step, name included, once the rows of the new day load (#120). If
+ * that takes more than about 1 second, the new name shows with a spinner, and the figures and lists fade until then.
  */
 export function LogBook({ staffId }: { staffId: string }) {
   const today = useToday()
-  const [day, setDay] = useState(today)
-  const { figures, walkIns, deliveries, deliveryCounts, expenses } = useDay(day)
+  // The day asked for with the arrows, and the day the page shows, which follows once its rows are ready.
+  const [wanted, setWanted] = useState(today)
+  const asked = useDay(wanted)
+  const page = useSwitch(wanted, asked.ready, asked)
+  const day = page.key
+  const { figures, walkIns, deliveries, deliveryCounts, expenses } = page.value
+  // The day that the day bar names. Add puts an entry under it.
+  const named = page.late ? wanted : day
   const newUtang = useNewUtangOfDay(day)
   const oldUtangPaid = useOldUtangPaidOfDay(day)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
@@ -36,10 +48,11 @@ export function LogBook({ staffId }: { staffId: string }) {
   const [openCountId, setOpenCountId] = useState<string | null>(null)
   const [openUtangId, setOpenUtangId] = useState<string | null>(null)
   const [openPaid, setOpenPaid] = useState<UtangEntry | null>(null)
-  const [logging, setLogging] = useState(false)
-  const [loggingDelivered, setLoggingDelivered] = useState(false)
-  const [loggingUtang, setLoggingUtang] = useState(false)
-  const [loggingPayment, setLoggingPayment] = useState(false)
+  // The day of an open Add sheet, kept from the tap, so a page that changes under the sheet does not move the entry.
+  const [logging, setLogging] = useState<string | null>(null)
+  const [loggingDelivered, setLoggingDelivered] = useState<string | null>(null)
+  const [loggingUtang, setLoggingUtang] = useState<string | null>(null)
+  const [loggingPayment, setLoggingPayment] = useState<string | null>(null)
   const deleteExpense = useDeleteRecord('expenses', staffId)
   const deleteCount = useDeleteRecord('delivery_counts', staffId)
   const { show, toast } = useToast()
@@ -51,72 +64,83 @@ export function LogBook({ staffId }: { staffId: string }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <DayBar name={dayName(day, today)} canGoAfter={day < today} onBefore={() => setDay(addDays(day, -1))} onAfter={() => setDay(addDays(day, 1))} />
-        <NetIncomeCard label={isToday ? 'Net income today' : 'Net income of the day'} figures={figures} />
+        <DayBar
+          name={dayName(named, today)}
+          loading={page.late}
+          canGoAfter={wanted < today}
+          onBefore={() => setWanted((d) => addDays(d, -1))}
+          onAfter={() => setWanted((d) => (d < today ? addDays(d, 1) : d))}
+        />
+        <SwitchTools lastSwitchMs={page.lastSwitchMs} />
+        <div aria-busy={page.late} className={fadedWhile(page.late)}>
+          <NetIncomeCard label={isToday ? 'Net income today' : 'Net income of the day'} figures={figures} />
+        </div>
       </div>
 
-      {/* A Delivery count goes under the day of the page, so Add shows on every day (#98). */}
-      <Part
-        id="delivered"
-        title="Delivered"
-        total={peso(figures.delivered.centavos)}
-        add={{ label: 'Add delivery count', onClick: () => setLoggingDelivered(true) }}
-        note="Type the day's total from the paper."
-      >
-        <DeliveredRows day={day} counts={deliveryCounts} orders={deliveries} onOpenCount={setOpenCountId} onOpenOrder={setOpenOrderId} />
-      </Part>
+      <div aria-busy={page.late} className={`flex flex-col gap-8 ${fadedWhile(page.late)}`}>
+        {/* A Delivery count goes under the day of the page, so Add shows on every day (#98). */}
+        <Part
+          id="delivered"
+          title="Delivered"
+          total={peso(figures.delivered.centavos)}
+          add={{ label: 'Add delivery count', onClick: () => setLoggingDelivered(named) }}
+          note="Type the day's total from the paper."
+        >
+          <DeliveredRows day={day} counts={deliveryCounts} orders={deliveries} onOpenCount={setOpenCountId} onOpenOrder={setOpenOrderId} />
+        </Part>
 
-      {/* An Expense goes under the day of the page, so Add shows on every day (#97). */}
-      <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={{ label: 'Add expense', onClick: () => setLogging(true) }}>
-        {expenses.length === 0 ? (
-          <EmptyNote>No expenses typed yet.</EmptyNote>
-        ) : (
-          <ItemList label="Expenses">
-            {expenses.map((e) => (
-              <AmountRow
-                key={e.id}
-                headline={e.title}
-                detail={e.logged_by_name ? `by ${e.logged_by_name}` : ''}
-                amount={peso(e.amount_centavos)}
-                meta={clockTime(storedTime(e.logged_at))}
-                onOpen={() => setOpenExpenseId(e.id)}
-              />
-            ))}
-          </ItemList>
-        )}
-      </Part>
+        {/* An Expense goes under the day of the page, so Add shows on every day (#97). */}
+        <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={{ label: 'Add expense', onClick: () => setLogging(named) }}>
+          {expenses.length === 0 ? (
+            <EmptyNote>No expenses typed yet.</EmptyNote>
+          ) : (
+            <ItemList label="Expenses">
+              {expenses.map((e) => (
+                <AmountRow
+                  key={e.id}
+                  headline={e.title}
+                  detail={e.logged_by_name ? `by ${e.logged_by_name}` : ''}
+                  amount={peso(e.amount_centavos)}
+                  meta={clockTime(storedTime(e.logged_at))}
+                  onOpen={() => setOpenExpenseId(e.id)}
+                />
+              ))}
+            </ItemList>
+          )}
+        </Part>
 
-      {/* A delivery Utang goes under the day of the page, so Add shows on every day (#100). */}
-      <Part
-        id="new-utang"
-        title="New utang"
-        add={{ label: 'Add utang', onClick: () => setLoggingUtang(true) }}
-        note="These units already count in Revenue. Net income stays the same."
-      >
-        <NewUtangRows entries={newUtang} onOpenOrder={setOpenOrderId} onOpenUtang={setOpenUtangId} />
-      </Part>
+        {/* A delivery Utang goes under the day of the page, so Add shows on every day (#100). */}
+        <Part
+          id="new-utang"
+          title="New utang"
+          add={{ label: 'Add utang', onClick: () => setLoggingUtang(named) }}
+          note="These units already count in Revenue. Net income stays the same."
+        >
+          <NewUtangRows entries={newUtang} onOpenOrder={setOpenOrderId} onOpenUtang={setOpenUtangId} />
+        </Part>
 
-      {/* An Utang payment goes under the day of the page, so Add shows on every day (#101). Write-offs show here too. */}
-      <Part
-        id="old-utang-paid"
-        title="Old utang paid"
-        add={{ label: 'Add payment', onClick: () => setLoggingPayment(true) }}
-        note="Lowers what the customer owes. Net income stays the same."
-      >
-        <OldUtangPaidRows entries={oldUtangPaid} onOpen={setOpenPaid} />
-      </Part>
+        {/* An Utang payment goes under the day of the page, so Add shows on every day (#101). Write-offs show here too. */}
+        <Part
+          id="old-utang-paid"
+          title="Old utang paid"
+          add={{ label: 'Add payment', onClick: () => setLoggingPayment(named) }}
+          note="Lowers what the customer owes. Net income stays the same."
+        >
+          <OldUtangPaidRows entries={oldUtangPaid} onOpen={setOpenPaid} />
+        </Part>
 
-      <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
-        <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
-      </Part>
+        <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
+          <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
+        </Part>
+      </div>
 
       {loggingDelivered && (
         <LogDeliveredSheet
           staffId={staffId}
-          day={day}
-          onClose={() => setLoggingDelivered(false)}
+          day={loggingDelivered}
+          onClose={() => setLoggingDelivered(null)}
           onLogged={({ units, centavos }) => {
-            setLoggingDelivered(false)
+            setLoggingDelivered(null)
             show(`${units} delivered | ${peso(centavos)}`)
           }}
         />
@@ -124,10 +148,10 @@ export function LogBook({ staffId }: { staffId: string }) {
       {loggingUtang && (
         <LogDeliveryUtangSheet
           staffId={staffId}
-          day={day}
-          onClose={() => setLoggingUtang(false)}
+          day={loggingUtang}
+          onClose={() => setLoggingUtang(null)}
           onLogged={(total) => {
-            setLoggingUtang(false)
+            setLoggingUtang(null)
             show(`Utang logged | ${peso(total)}`)
           }}
         />
@@ -135,10 +159,10 @@ export function LogBook({ staffId }: { staffId: string }) {
       {loggingPayment && (
         <LogPaymentSheet
           staffId={staffId}
-          day={day}
-          onClose={() => setLoggingPayment(false)}
+          day={loggingPayment}
+          onClose={() => setLoggingPayment(null)}
           onLogged={(paid) => {
-            setLoggingPayment(false)
+            setLoggingPayment(null)
             show(`Payment logged | ${peso(paid)}`)
           }}
         />
@@ -188,10 +212,10 @@ export function LogBook({ staffId }: { staffId: string }) {
       {logging && (
         <LogExpenseSheet
           staffId={staffId}
-          day={day}
-          onClose={() => setLogging(false)}
+          day={logging}
+          onClose={() => setLogging(null)}
           onLogged={(amount) => {
-            setLogging(false)
+            setLogging(null)
             show(`Expense logged | ${peso(amount)}`)
           }}
         />
@@ -229,15 +253,18 @@ export function LogBook({ staffId }: { staffId: string }) {
   )
 }
 
-/** The name of the day between the arrows to the day before and the day after. */
-function DayBar({ name, canGoAfter, onBefore, onAfter }: { name: string; canGoAfter: boolean; onBefore: () => void; onAfter: () => void }) {
+/** The name of the day between the arrows to the day before and the day after, with a spinner while it loads. */
+function DayBar({ name, loading, canGoAfter, onBefore, onAfter }: { name: string; loading: boolean; canGoAfter: boolean; onBefore: () => void; onAfter: () => void }) {
   const arrow = 'grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-brand active:bg-brand-soft disabled:text-slate-300'
   return (
     <div className="flex items-center gap-2 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
       <button type="button" aria-label="Day before" onClick={onBefore} className={arrow}>
         <Icon name="back" />
       </button>
-      <h2 className="min-w-0 flex-1 text-center font-bold text-brand-dark">{name}</h2>
+      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+        <h2 className="min-w-0 text-center font-bold text-brand-dark">{name}</h2>
+        {loading && <Spinner label="Loading the day" />}
+      </div>
       <button type="button" aria-label="Day after" disabled={!canGoAfter} onClick={onAfter} className={arrow}>
         <Icon name="chevron" />
       </button>

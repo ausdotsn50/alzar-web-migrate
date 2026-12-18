@@ -1,0 +1,65 @@
+// A change of day in the Log book, or of range in the Sales report, in one step (#120). The page reads several queries.
+// When their values change, each query keeps its old rows until its new rows load, and they load at different times.
+// So the page keeps what it showed, name included, until all of them are ready, then changes in one step.
+import { useEffect, useRef, useState } from 'react'
+import { useSlowSwitchMs } from './preview'
+
+/** How long a switch can wait before the page shows that it is loading. Under 1 second, the result is the feedback. */
+export const LATE_MS = 1000
+
+export type Switch<V> = {
+  /** The key of what the page shows: the key asked for once its rows are ready, else the last key that was ready. */
+  key: string
+  /** What the page shows, which belongs to `key`. */
+  value: V
+  /** True when the rows of the key asked for are all ready, so `key` is that key. */
+  ready: boolean
+  /** True when the page has waited more than LATE_MS for the rows of the key asked for. */
+  late: boolean
+  /** How long the last switch took, in milliseconds, from the change of key until the page showed it. Null before one. */
+  lastSwitchMs: number | null
+}
+
+/**
+ * The page of `key`, such as a Business day, once `ready` is true for it. `value` is what the page shows for the key,
+ * worked out from the rows of its queries, and `ready` is true when all of them answer for the key. Each change of key
+ * counts, so after fast taps the page goes straight to the last key. On a preview link, the slow switch adds a wait.
+ */
+export function useSwitch<V>(key: string, ready: boolean, value: V): Switch<V> {
+  const slowMs = useSlowSwitchMs()
+  const [slowPassedFor, setSlowPassedFor] = useState(key)
+  useEffect(() => {
+    if (!slowMs) {
+      setSlowPassedFor(key)
+      return
+    }
+    const timer = window.setTimeout(() => setSlowPassedFor(key), slowMs)
+    return () => window.clearTimeout(timer)
+  }, [key, slowMs])
+  const settled = ready && (!slowMs || slowPassedFor === key)
+
+  // What the page showed last. Rows that are ready answer for their key, so a render that React drops does no harm.
+  const shown = useRef({ key, value })
+  if (settled) shown.current = { key, value }
+
+  const waiting = !settled
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    setLate(false)
+    if (!waiting) return
+    const timer = window.setTimeout(() => setLate(true), LATE_MS)
+    return () => window.clearTimeout(timer)
+  }, [waiting])
+
+  // The time of a switch runs from the first render of the new key until the page shows it.
+  const started = useRef<{ key: string; at: number; done: boolean }>({ key, at: 0, done: true })
+  if (started.current.key !== key) started.current = { key, at: performance.now(), done: false }
+  const [lastSwitchMs, setLastSwitchMs] = useState<number | null>(null)
+  useEffect(() => {
+    if (!settled || started.current.done) return
+    started.current.done = true
+    setLastSwitchMs(Math.round(performance.now() - started.current.at))
+  }, [settled, key])
+
+  return { key: shown.current.key, value: shown.current.value, ready: settled, late: late && waiting, lastSwitchMs }
+}

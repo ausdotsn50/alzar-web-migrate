@@ -17,8 +17,8 @@ export type ExpenseLine = { id: string; title: string; amount_centavos: number; 
 const DAY = "COALESCE(e.business_day, date(e.logged_at, '+8 hours'))"
 
 /** The Expenses of one Business day that are not deleted, newest first. */
-export function useExpensesOfDay(day: string): ExpenseLine[] {
-  return useExpensesOfDays(day, day).rows
+export function useExpensesOfDay(day: string): Rows<ExpenseLine> {
+  return useExpensesOfDays(day, day)
 }
 
 /** The Expenses that are not deleted, of the Business days from `from` to `to`, both included, newest first. */

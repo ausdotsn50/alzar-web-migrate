@@ -136,7 +136,7 @@ describe('The day of the page (#97)', () => {
     await openLogBook(db, { online: false })
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Sat, Dec 12' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sat, Dec 12' })).toBeInTheDocument()
 
     await userEvent.click(within(expenses()).getByRole('button', { name: 'Add expense' }))
     const sheet = await screen.findByRole('dialog', { name: 'Log expense' })

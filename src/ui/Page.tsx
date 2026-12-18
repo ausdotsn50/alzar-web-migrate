@@ -6,7 +6,7 @@ import { Icon } from './Icon'
  * A full page over a tab, such as the Change log: a white header with Back, the title, and a gray line under it.
  * Back and Escape close it. The tab bar stays in view under it, as in the prototype, and a tap on another tab leaves it.
  */
-export function Page({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children: ReactNode }) {
+export function Page({ title, subtitle, onBack, children }: { title: string; subtitle: ReactNode; onBack: () => void; children: ReactNode }) {
   const titleId = useId()
   useOverlay()
   useEffect(() => {
@@ -27,7 +27,7 @@ export function Page({ title, subtitle, onBack, children }: { title: string; sub
             <h2 id={titleId} className="text-xl leading-tight font-bold break-words text-brand-dark">
               {title}
             </h2>
-            <p className="text-sm leading-snug text-slate-600">{subtitle}</p>
+            <div className="text-sm leading-snug text-slate-600">{subtitle}</div>
           </div>
         </div>
       </header>

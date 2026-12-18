@@ -111,7 +111,7 @@ describe('The day of the page', () => {
   it('opens on today, names its day, and turns off the arrow to the day after', async () => {
     await openLogBook(await station(ORDERS))
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Day after' })).toBeDisabled()
   })
 
@@ -119,15 +119,15 @@ describe('The day of the page', () => {
     await openLogBook(await station(ORDERS))
 
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Day after' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Sat, Dec 12' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sat, Dec 12' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Day after' }))
     await userEvent.click(screen.getByRole('button', { name: 'Day after' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Day after' })).toBeDisabled()
   })
 
@@ -138,7 +138,101 @@ describe('The day of the page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Products' }))
     await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
+  })
+})
+
+/**
+ * Records what the page shows at every change of the screen, as "day name | Net income | first expense", until stop.
+ * A part that shows rows of another day than the day name shows up as a mixed line.
+ */
+function recordPage() {
+  const seen = new Set<string>()
+  const note = () => {
+    const name = screen.queryByRole('button', { name: 'Day before' })?.parentElement?.querySelector('h2')?.textContent
+    const net = screen.queryByRole('region', { name: /^Net income/ })?.querySelector('p.text-4xl')?.textContent
+    const expenses = screen.queryByRole('region', { name: 'Expenses' })
+    const first = expenses && (within(expenses).queryAllByRole('listitem')[0]?.textContent ?? 'none')
+    seen.add(`${name} | ${net} | ${first?.match(/^[A-Za-z ]+?(?=by |₱|$)/)?.[0].trim() ?? first}`)
+  }
+  const watch = new MutationObserver(note)
+  watch.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+  note()
+  return {
+    stop: () => {
+      watch.disconnect()
+      return [...seen]
+    },
+  }
+}
+
+describe('A change of day in one step (#120)', () => {
+  it('shows the day name, Net income, and the parts of one day at all times', async () => {
+    await openLogBook(await station(ORDERS, EXPENSES))
+    await expectFigures({ net: '−₱22.00', revenue: '₱208.00', expenses: '₱230.00' })
+
+    const page = recordPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
+    await expectFigures({ net: '−₱48.00', revenue: '₱252.00', expenses: '₱300.00' })
+    await screen.findByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })
+
+    expect(page.stop()).toEqual(['Today, Dec 14 | −₱22.00 | Electricity', 'Yesterday, Dec 13 | −₱48.00 | Water bill'])
+  })
+  describe('with the slow switch of the preview on', () => {
+    afterEach(() => localStorage.clear())
+
+    async function openSlow() {
+      await openLogBook(await station(ORDERS, EXPENSES))
+      await expectFigures({ net: '−₱22.00', revenue: '₱208.00', expenses: '₱230.00' })
+      await userEvent.click(screen.getByRole('button', { name: 'Slow switch (3 s): Off' }))
+      expect(screen.getByRole('button', { name: 'Slow switch (3 s): On' })).toBeInTheDocument()
+    }
+    const dayName = () => screen.getByRole('button', { name: 'Day before' }).parentElement!.querySelector('h2')!.textContent
+    const busy = (el: HTMLElement) => el.closest('[aria-busy]')!.getAttribute('aria-busy')
+
+    /** Taps Add expense and expects its sheet for the day that the day bar names at the tap. */
+    async function addExpenseForNamedDay() {
+      const named = dayName()
+      await userEvent.click(within(part('Expenses')).getByRole('button', { name: 'Add expense' }))
+      expect(within(await screen.findByRole('dialog', { name: 'Log expense' })).getByText(`For ${named}`)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    }
+
+    it('goes straight to the last day of fast taps, with no stop on the days between', { timeout: 15000 }, async () => {
+      await openSlow()
+
+      const page = recordPage()
+      for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
+      expect(await screen.findByRole('heading', { level: 2, name: 'Fri, Dec 11' }, { timeout: 5000 })).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the day' })).not.toBeInTheDocument(), { timeout: 5000 })
+      await expectFigures({ net: '₱0.00', revenue: '₱0.00', expenses: '₱0.00' })
+
+      expect(new Set(page.stop().map((line) => line.split(' | ')[0]))).toEqual(new Set(['Today, Dec 14', 'Fri, Dec 11']))
+    })
+
+    it('keeps the old day for up to 1 second, then names the new day with a spinner and fades the figures until its rows arrive', { timeout: 15000 }, async () => {
+      await openSlow()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
+      expect(dayName()).toBe('Today, Dec 14')
+      expect(screen.queryByRole('status', { name: 'Loading the day' })).not.toBeInTheDocument()
+      expect(busy(netIncome())).toBe('false')
+      // Add opens for the day on the screen, before and after the spinner shows.
+      await addExpenseForNamedDay()
+
+      expect(await screen.findByRole('status', { name: 'Loading the day' }, { timeout: 2500 })).toBeInTheDocument()
+      expect(dayName()).toBe('Yesterday, Dec 13')
+      expect(busy(netIncome())).toBe('true')
+      expect(busy(part('Walk-in orders'))).toBe('true')
+      expect(netIncome()).toHaveTextContent('−₱22.00')
+      await addExpenseForNamedDay()
+
+      await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the day' })).not.toBeInTheDocument(), { timeout: 5000 })
+      expect(busy(netIncome())).toBe('false')
+      expect(busy(part('Walk-in orders'))).toBe('false')
+      await expectFigures({ net: '−₱48.00', revenue: '₱252.00', expenses: '₱300.00' })
+      expect(screen.getByText(/^Preview only \| Last switch: \d+ ms$/)).toBeInTheDocument()
+    })
   })
 })
 
@@ -155,7 +249,7 @@ describe('Net income', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
 
-    expect(screen.getByRole('region', { name: 'Net income of the day' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Net income of the day' })).toBeInTheDocument()
     await expectFigures({ net: '−₱48.00', revenue: '₱252.00', expenses: '₱300.00' })
   })
 
@@ -347,7 +441,7 @@ describe('Delete on any day', () => {
     await userEvent.click(within(question).getByRole('button', { name: 'Delete order' }))
 
     expect(await screen.findByText('Deleted 9 × Round gallon refill')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })).toBeInTheDocument()
     await expectFigures({ net: '−₱300.00', revenue: '₱0.00', expenses: '₱300.00' })
     expect(within(part('Walk-in orders')).getByText('No walk-in orders.')).toBeInTheDocument()
     const queued = await db.getNextCrudTransaction()
@@ -387,7 +481,7 @@ describe('Midnight', () => {
     fireEvent.focus(window)
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Yesterday, Dec 14' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Net income of the day' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Net income of the day' })).toBeInTheDocument()
     await expectFigures({ net: '−₱22.00', revenue: '₱208.00', expenses: '₱230.00' })
     expect(screen.getByRole('button', { name: 'Day after' })).toBeEnabled()
 
@@ -397,7 +491,7 @@ describe('Midnight', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Day after' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Today, Dec 15' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Today, Dec 15' })).toBeInTheDocument()
     await expectFigures({ net: '₱0.00', revenue: '₱0.00', expenses: '₱0.00' })
   })
 })

@@ -167,6 +167,7 @@ describe('The Delivery utang sheet in the Log book', () => {
     const db = await station()
     await openLogBook(db)
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
+    await screen.findByRole('heading', { level: 2, name: 'Yesterday, Dec 13' })
 
     const sheet = await openSheet()
     expect(within(sheet).getByText('For Yesterday, Dec 13 | already in the delivered units')).toBeInTheDocument()

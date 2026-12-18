@@ -1,5 +1,6 @@
 // The figures of one Business day (#95), worked out from the phone's copy, so they show offline and change at once
 // after a Delete. The Log book, the strip on the Walk-in tab, the Sales report, and its Excel file use this module (#104).
+import { useMemo } from 'react'
 import { type DeliveryCountLine, useDeliveryCountsOfDay } from './deliveries'
 import { type ExpenseLine, useExpensesOfDay } from './expenses'
 import { type OrderLine, useOrdersOfDay } from './sales'
@@ -49,6 +50,8 @@ export type Day = {
   deliveryCounts: DeliveryCountLine[]
   /** Expenses, newest first. */
   expenses: ExpenseLine[]
+  /** False while one of its queries still holds the rows of another day, or after an error (rowsOf). */
+  ready: boolean
 }
 
 /**
@@ -56,16 +59,22 @@ export type Day = {
  * by Philippine time. An Expense (#97) and a Delivery count (#98) belong to their Business day.
  */
 export function useDay(day: string): Day {
-  const orders = useOrdersOfDay(day)
-  const expenses = useExpensesOfDay(day)
-  const deliveryCounts = useDeliveryCountsOfDay(day)
-  return {
-    figures: dayFigures(orders, expenses, deliveryCounts),
-    walkIns: orders.filter((o) => o.type === 'walk-in'),
-    deliveries: orders.filter((o) => o.type === 'delivery'),
-    deliveryCounts,
-    expenses,
-  }
+  const { rows: orders, ready: ordersReady } = useOrdersOfDay(day)
+  const { rows: expenses, ready: expensesReady } = useExpensesOfDay(day)
+  const { rows: deliveryCounts, ready: countsReady } = useDeliveryCountsOfDay(day)
+  // Until all three load, some can still hold the rows of the day before (#120).
+  const ready = ordersReady && expensesReady && countsReady
+  return useMemo(
+    () => ({
+      figures: dayFigures(orders, expenses, deliveryCounts),
+      walkIns: orders.filter((o) => o.type === 'walk-in'),
+      deliveries: orders.filter((o) => o.type === 'delivery'),
+      deliveryCounts,
+      expenses,
+      ready,
+    }),
+    [orders, expenses, deliveryCounts, ready],
+  )
 }
 
 const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
