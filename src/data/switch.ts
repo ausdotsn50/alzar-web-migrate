@@ -5,14 +5,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useSlowSwitchMs } from './preview'
 
 /** How long a switch can wait before the page shows that it is loading. Under 1 second, the result is the feedback. */
-export const LATE_MS = 1000
+const LATE_MS = 1000
 
 export type Switch<V> = {
-  /** The key of what the page shows: the key asked for once its rows are ready, else the last key that was ready. */
+  /** The key of what the page shows: the key asked for once its queries answered, else the last key that showed. */
   key: string
   /** What the page shows, which belongs to `key`. */
   value: V
-  /** True when the rows of the key asked for are all ready, so `key` is that key. */
+  /** True when the queries answered for the key asked for, so `key` is that key. */
   ready: boolean
   /** True when the page has waited more than LATE_MS for the rows of the key asked for. */
   late: boolean
@@ -21,11 +21,12 @@ export type Switch<V> = {
 }
 
 /**
- * The page of `key`, such as a Business day, once `ready` is true for it. `value` is what the page shows for the key,
- * worked out from the rows of its queries, and `ready` is true when all of them answer for the key. Each change of key
+ * The page of `key`, such as a Business day, once `answered` is true for it. `value` is what the page shows for the key,
+ * worked out from the rows of its queries, and `answered` is true when all of them answered for the key (Rows). After
+ * an error the page stops waiting, as before #120, so the spinner never turns without end. Each change of key
  * counts, so after fast taps the page goes straight to the last key. On a preview link, the slow switch adds a wait.
  */
-export function useSwitch<V>(key: string, ready: boolean, value: V): Switch<V> {
+export function useSwitch<V>(key: string, answered: boolean, value: V): Switch<V> {
   const slowMs = useSlowSwitchMs()
   const [slowPassedFor, setSlowPassedFor] = useState(key)
   useEffect(() => {
@@ -36,7 +37,7 @@ export function useSwitch<V>(key: string, ready: boolean, value: V): Switch<V> {
     const timer = window.setTimeout(() => setSlowPassedFor(key), slowMs)
     return () => window.clearTimeout(timer)
   }, [key, slowMs])
-  const settled = ready && (!slowMs || slowPassedFor === key)
+  const settled = answered && (!slowMs || slowPassedFor === key)
 
   // What the page showed last. Rows that are ready answer for their key, so a render that React drops does no harm.
   const shown = useRef({ key, value })

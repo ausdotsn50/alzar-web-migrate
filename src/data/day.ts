@@ -1,8 +1,8 @@
 // The figures of one Business day (#95), worked out from the phone's copy, so they show offline and change at once
 // after a Delete. The Log book, the strip on the Walk-in tab, the Sales report, and its Excel file use this module (#104).
 import { useMemo } from 'react'
-import { type DeliveryCountLine, useDeliveryCountsOfDay } from './deliveries'
-import { type ExpenseLine, useExpensesOfDay } from './expenses'
+import { type DeliveryCountLine, useDeliveryCountsOfDays } from './deliveries'
+import { type ExpenseLine, useExpensesOfDays } from './expenses'
 import { type OrderLine, useOrdersOfDay } from './sales'
 import { addDays, dayLabel } from './when'
 
@@ -52,6 +52,8 @@ export type Day = {
   expenses: ExpenseLine[]
   /** False while one of its queries still holds the rows of another day, or after an error (rowsOf). */
   ready: boolean
+  /** True once all of its queries answered for the day, an error included, so the Log book can stop waiting. */
+  answered: boolean
 }
 
 /**
@@ -59,11 +61,16 @@ export type Day = {
  * by Philippine time. An Expense (#97) and a Delivery count (#98) belong to their Business day.
  */
 export function useDay(day: string): Day {
-  const { rows: orders, ready: ordersReady } = useOrdersOfDay(day)
-  const { rows: expenses, ready: expensesReady } = useExpensesOfDay(day)
-  const { rows: deliveryCounts, ready: countsReady } = useDeliveryCountsOfDay(day)
+  const ordersOfDay = useOrdersOfDay(day)
+  const expensesOfDay = useExpensesOfDays(day, day)
+  const countsOfDay = useDeliveryCountsOfDays(day, day)
+  const orders = ordersOfDay.rows
+  const expenses = expensesOfDay.rows
+  const deliveryCounts = countsOfDay.rows
   // Until all three load, some can still hold the rows of the day before (#120).
-  const ready = ordersReady && expensesReady && countsReady
+  const all = [ordersOfDay, expensesOfDay, countsOfDay]
+  const ready = all.every((r) => r.ready)
+  const answered = all.every((r) => r.answered)
   return useMemo(
     () => ({
       figures: dayFigures(orders, expenses, deliveryCounts),
@@ -72,8 +79,9 @@ export function useDay(day: string): Day {
       deliveryCounts,
       expenses,
       ready,
+      answered,
     }),
-    [orders, expenses, deliveryCounts, ready],
+    [orders, expenses, deliveryCounts, ready, answered],
   )
 }
 

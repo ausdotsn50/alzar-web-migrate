@@ -349,7 +349,7 @@ describe('A change of range in one step (#120)', () => {
     const seen = new Set<string>()
     const note = () => {
       const name = within(page).getByRole('heading', { name: 'Sales report' }).nextElementSibling?.textContent
-      const net = within(page).getByRole('region', { name: 'Net income' }).querySelector('p.text-4xl')?.textContent
+      const net = within(page).getByRole('region', { name: 'Net income' }).textContent?.match(/^Net income(.*?)Revenue/)?.[1]
       seen.add(`${name} | ${net}`)
     }
     const watch = new MutationObserver(note)

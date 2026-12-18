@@ -14,7 +14,7 @@ import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { Page } from '../ui/Page'
 import { Notice } from '../ui/Screen'
 import { SectionHeading } from '../ui/Section'
-import { fadedWhile, Spinner } from '../ui/Spinner'
+import { Fading, Spinner } from '../ui/Spinner'
 import { SwitchTools } from './SwitchTools'
 import { TypeTile } from './TypeTile'
 
@@ -32,17 +32,22 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
   // The range asked for with the chips and the dates. The page shows it once its rows are ready.
   const { from, to } = rangeOf(key, today, custom)
   const { start, end } = daysRange(from, to)
-  const { rows: askedOrders, ready: ordersReady } = useOrdersBetween(start, end)
-  const { rows: askedExpenses, ready: expensesReady } = useExpensesOfDays(from, to)
-  const { rows: askedCounts, ready: countsReady } = useDeliveryCountsOfDays(from, to)
-  // Until all three load, they can still hold the old range, so the page and Export wait for them.
+  const ordersOfRange = useOrdersBetween(start, end)
+  const expensesOfRange = useExpensesOfDays(from, to)
+  const countsOfRange = useDeliveryCountsOfDays(from, to)
+  const askedOrders = ordersOfRange.rows
+  const askedExpenses = expensesOfRange.rows
+  const askedCounts = countsOfRange.rows
+  // Until all three load, they can still hold the old range, so the page and Export wait for them. After an error the
+  // page stops waiting, but Export stays off, so a file never misses rows.
+  const all = [ordersOfRange, expensesOfRange, countsOfRange]
   const askedPage = useMemo(
     () => ({ range: { from, to }, orders: askedOrders, expenses: askedExpenses, counts: askedCounts, report: salesReport({ from, to }, askedOrders, askedExpenses, askedCounts) }),
     [from, to, askedOrders, askedExpenses, askedCounts],
   )
-  const page = useSwitch(`${from}/${to}`, ordersReady && expensesReady && countsReady, askedPage)
+  const page = useSwitch(`${from}/${to}`, all.every((r) => r.answered), askedPage)
   const { range, orders, expenses, counts, report } = page.value
-  const ready = page.ready
+  const ready = page.ready && all.every((r) => r.ready)
   const chips = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const [barHeight, setBarHeight] = useState(0)
@@ -122,7 +127,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
             </div>
           )}
           <SwitchTools lastSwitchMs={page.lastSwitchMs} />
-          <div aria-busy={page.late} className={`flex flex-col gap-2 ${fadedWhile(page.late)}`}>
+          <Fading late={page.late} className="flex flex-col gap-2">
             <section aria-label="Net income" className="rounded-2xl bg-brand-dark p-4 text-white shadow-sm">
               <p className="text-sm text-white">Net income</p>
               <p className="mt-1 text-4xl font-bold tabular-nums">{signedPeso(report.netCentavos)}</p>
@@ -141,10 +146,10 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
               <TypeTile type="walk-in" total={report.walkIn} />
               <TypeTile type="delivery" total={report.delivered} />
             </div>
-          </div>
+          </Fading>
         </div>
 
-        <div aria-busy={page.late} className={`flex flex-col gap-8 ${fadedWhile(page.late)}`}>
+        <Fading late={page.late} className="flex flex-col gap-8">
           <section aria-labelledby="report-by-product" className="flex flex-col gap-3">
             <SectionHeading id="report-by-product">By product</SectionHeading>
             {report.byProduct.length === 0 ? (
@@ -175,7 +180,7 @@ export function SalesReport({ onBack }: { onBack: () => void }) {
               ))}
             </ItemList>
           </section>
-        </div>
+        </Fading>
       </div>
 
       {/* A space as tall as the export bar keeps By day clear of it, whatever the bar shows. */}

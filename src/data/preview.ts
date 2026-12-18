@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 const LIVE_HOST = 'alzar-wrs.ausdotsn50.workers.dev'
 
 /** True on a preview link and on this computer. False at the live address and at any other address. */
-export function isPreviewHost(hostname: string): boolean {
+function isPreviewHost(hostname: string): boolean {
   return hostname.endsWith(`-${LIVE_HOST}`) || hostname === 'localhost' || hostname === '127.0.0.1'
 }
 

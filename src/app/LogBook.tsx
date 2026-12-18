@@ -11,7 +11,7 @@ import { plural } from '../data/words'
 import { Icon } from '../ui/Icon'
 import { AmountRow, EmptyNote, ItemList } from '../ui/List'
 import { SectionHeading } from '../ui/Section'
-import { fadedWhile, Spinner } from '../ui/Spinner'
+import { Fading, Spinner } from '../ui/Spinner'
 import { useToast } from '../ui/Toast'
 import { DeliveryUtangSheet } from './DeliveryUtangSheet'
 import { FixedRecordSheet } from './FixedRecordSheet'
@@ -36,7 +36,7 @@ export function LogBook({ staffId }: { staffId: string }) {
   // The day asked for with the arrows, and the day the page shows, which follows once its rows are ready.
   const [wanted, setWanted] = useState(today)
   const asked = useDay(wanted)
-  const page = useSwitch(wanted, asked.ready, asked)
+  const page = useSwitch(wanted, asked.answered, asked)
   const day = page.key
   const { figures, walkIns, deliveries, deliveryCounts, expenses } = page.value
   // The day that the day bar names. Add puts an entry under it.
@@ -49,10 +49,10 @@ export function LogBook({ staffId }: { staffId: string }) {
   const [openUtangId, setOpenUtangId] = useState<string | null>(null)
   const [openPaid, setOpenPaid] = useState<UtangEntry | null>(null)
   // The day of an open Add sheet, kept from the tap, so a page that changes under the sheet does not move the entry.
-  const [logging, setLogging] = useState<string | null>(null)
-  const [loggingDelivered, setLoggingDelivered] = useState<string | null>(null)
-  const [loggingUtang, setLoggingUtang] = useState<string | null>(null)
-  const [loggingPayment, setLoggingPayment] = useState<string | null>(null)
+  const [addingExpenseFor, setAddingExpenseFor] = useState<string | null>(null)
+  const [addingDeliveredFor, setAddingDeliveredFor] = useState<string | null>(null)
+  const [addingUtangFor, setAddingUtangFor] = useState<string | null>(null)
+  const [addingPaymentFor, setAddingPaymentFor] = useState<string | null>(null)
   const deleteExpense = useDeleteRecord('expenses', staffId)
   const deleteCount = useDeleteRecord('delivery_counts', staffId)
   const { show, toast } = useToast()
@@ -72,25 +72,25 @@ export function LogBook({ staffId }: { staffId: string }) {
           onAfter={() => setWanted((d) => (d < today ? addDays(d, 1) : d))}
         />
         <SwitchTools lastSwitchMs={page.lastSwitchMs} />
-        <div aria-busy={page.late} className={fadedWhile(page.late)}>
+        <Fading late={page.late}>
           <NetIncomeCard label={isToday ? 'Net income today' : 'Net income of the day'} figures={figures} />
-        </div>
+        </Fading>
       </div>
 
-      <div aria-busy={page.late} className={`flex flex-col gap-8 ${fadedWhile(page.late)}`}>
+      <Fading late={page.late} className="flex flex-col gap-8">
         {/* A Delivery count goes under the day of the page, so Add shows on every day (#98). */}
         <Part
           id="delivered"
           title="Delivered"
           total={peso(figures.delivered.centavos)}
-          add={{ label: 'Add delivery count', onClick: () => setLoggingDelivered(named) }}
+          add={{ label: 'Add delivery count', onClick: () => setAddingDeliveredFor(named) }}
           note="Type the day's total from the paper."
         >
           <DeliveredRows day={day} counts={deliveryCounts} orders={deliveries} onOpenCount={setOpenCountId} onOpenOrder={setOpenOrderId} />
         </Part>
 
         {/* An Expense goes under the day of the page, so Add shows on every day (#97). */}
-        <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={{ label: 'Add expense', onClick: () => setLogging(named) }}>
+        <Part id="expenses" title="Expenses" total={peso(figures.expensesCentavos)} add={{ label: 'Add expense', onClick: () => setAddingExpenseFor(named) }}>
           {expenses.length === 0 ? (
             <EmptyNote>No expenses typed yet.</EmptyNote>
           ) : (
@@ -113,7 +113,7 @@ export function LogBook({ staffId }: { staffId: string }) {
         <Part
           id="new-utang"
           title="New utang"
-          add={{ label: 'Add utang', onClick: () => setLoggingUtang(named) }}
+          add={{ label: 'Add utang', onClick: () => setAddingUtangFor(named) }}
           note="These units already count in Revenue. Net income stays the same."
         >
           <NewUtangRows entries={newUtang} onOpenOrder={setOpenOrderId} onOpenUtang={setOpenUtangId} />
@@ -123,7 +123,7 @@ export function LogBook({ staffId }: { staffId: string }) {
         <Part
           id="old-utang-paid"
           title="Old utang paid"
-          add={{ label: 'Add payment', onClick: () => setLoggingPayment(named) }}
+          add={{ label: 'Add payment', onClick: () => setAddingPaymentFor(named) }}
           note="Lowers what the customer owes. Net income stays the same."
         >
           <OldUtangPaidRows entries={oldUtangPaid} onOpen={setOpenPaid} />
@@ -132,37 +132,37 @@ export function LogBook({ staffId }: { staffId: string }) {
         <Part id="walk-ins" title="Walk-in orders" total={peso(figures.walkIn.centavos)}>
           <WalkInsByHour orders={walkIns} onOpen={setOpenOrderId} />
         </Part>
-      </div>
+      </Fading>
 
-      {loggingDelivered && (
+      {addingDeliveredFor && (
         <LogDeliveredSheet
           staffId={staffId}
-          day={loggingDelivered}
-          onClose={() => setLoggingDelivered(null)}
+          day={addingDeliveredFor}
+          onClose={() => setAddingDeliveredFor(null)}
           onLogged={({ units, centavos }) => {
-            setLoggingDelivered(null)
+            setAddingDeliveredFor(null)
             show(`${units} delivered | ${peso(centavos)}`)
           }}
         />
       )}
-      {loggingUtang && (
+      {addingUtangFor && (
         <LogDeliveryUtangSheet
           staffId={staffId}
-          day={loggingUtang}
-          onClose={() => setLoggingUtang(null)}
+          day={addingUtangFor}
+          onClose={() => setAddingUtangFor(null)}
           onLogged={(total) => {
-            setLoggingUtang(null)
+            setAddingUtangFor(null)
             show(`Utang logged | ${peso(total)}`)
           }}
         />
       )}
-      {loggingPayment && (
+      {addingPaymentFor && (
         <LogPaymentSheet
           staffId={staffId}
-          day={loggingPayment}
-          onClose={() => setLoggingPayment(null)}
+          day={addingPaymentFor}
+          onClose={() => setAddingPaymentFor(null)}
           onLogged={(paid) => {
-            setLoggingPayment(null)
+            setAddingPaymentFor(null)
             show(`Payment logged | ${peso(paid)}`)
           }}
         />
@@ -209,13 +209,13 @@ export function LogBook({ staffId }: { staffId: string }) {
           }}
         />
       )}
-      {logging && (
+      {addingExpenseFor && (
         <LogExpenseSheet
           staffId={staffId}
-          day={logging}
-          onClose={() => setLogging(null)}
+          day={addingExpenseFor}
+          onClose={() => setAddingExpenseFor(null)}
           onLogged={(amount) => {
-            setLogging(null)
+            setAddingExpenseFor(null)
             show(`Expense logged | ${peso(amount)}`)
           }}
         />

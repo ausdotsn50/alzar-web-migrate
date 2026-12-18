@@ -142,6 +142,9 @@ describe('The day of the page', () => {
   })
 })
 
+/** The name of the day in the day bar: the level 2 heading that names a day. */
+const shownDayName = () => screen.queryAllByRole('heading', { level: 2 }).find((h) => /^(Today|Yesterday|[A-Z][a-z]{2}), [A-Z][a-z]{2} \d+$/.test(h.textContent!))?.textContent
+
 /**
  * Records what the page shows at every change of the screen, as "day name | Net income | first expense", until stop.
  * A part that shows rows of another day than the day name shows up as a mixed line.
@@ -149,8 +152,8 @@ describe('The day of the page', () => {
 function recordPage() {
   const seen = new Set<string>()
   const note = () => {
-    const name = screen.queryByRole('button', { name: 'Day before' })?.parentElement?.querySelector('h2')?.textContent
-    const net = screen.queryByRole('region', { name: /^Net income/ })?.querySelector('p.text-4xl')?.textContent
+    const name = shownDayName()
+    const net = screen.queryByRole('region', { name: /^Net income/ })?.textContent?.match(/^Net income(?: today| of the day)(.*?)Revenue/)?.[1]
     const expenses = screen.queryByRole('region', { name: 'Expenses' })
     const first = expenses && (within(expenses).queryAllByRole('listitem')[0]?.textContent ?? 'none')
     seen.add(`${name} | ${net} | ${first?.match(/^[A-Za-z ]+?(?=by |₱|$)/)?.[0].trim() ?? first}`)
@@ -187,7 +190,7 @@ describe('A change of day in one step (#120)', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Slow switch (3 s): Off' }))
       expect(screen.getByRole('button', { name: 'Slow switch (3 s): On' })).toBeInTheDocument()
     }
-    const dayName = () => screen.getByRole('button', { name: 'Day before' }).parentElement!.querySelector('h2')!.textContent
+    const dayName = shownDayName
     const busy = (el: HTMLElement) => el.closest('[aria-busy]')!.getAttribute('aria-busy')
 
     /** Taps Add expense and expects its sheet for the day that the day bar names at the tap. */
