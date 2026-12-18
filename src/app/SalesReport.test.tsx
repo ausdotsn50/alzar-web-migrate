@@ -154,7 +154,7 @@ describe('Sales report', () => {
     const page = await openReport()
 
     expect(within(page).getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(page).getByText('Dec 1 to Dec 14, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 1 to Dec 14, 2026')).toBeInTheDocument()
     // Revenue ₱56 + ₱28 + ₱25 + ₱99 + ₱50 = ₱258. Expenses ₱15 + ₱2,850 = ₱2,865.
     await expectCard(page, 'Net income−₱2,607.00Revenue₱258.00Expenses₱2,865.00')
     expect(within(page).getByRole('region', { name: 'Walk-in' })).toHaveTextContent('Walk-in₱159.006 units')
@@ -167,15 +167,15 @@ describe('Sales report', () => {
     const page = await openReport()
 
     await choose(page, 'Today')
-    expect(within(page).getByText('Dec 14, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 14, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income₱69.00Revenue₱84.00Expenses₱15.00')
 
     await choose(page, 'Yesterday')
-    expect(within(page).getByText('Dec 13, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 13, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income₱25.00Revenue₱25.00Expenses₱0.00')
 
     await choose(page, 'Last month')
-    expect(within(page).getByText('Nov 1 to Nov 30, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Nov 1 to Nov 30, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income₱305.00Revenue₱305.00Expenses₱0.00')
   })
 
@@ -213,7 +213,7 @@ describe('Sales report', () => {
 
     // The Delivery order of Dec 9: 3 units, ₱99.00.
     await choose(page, 'Last week')
-    expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱99.003 units')
+    await vi.waitFor(() => expect(within(page).getByRole('region', { name: 'Delivery' })).toHaveTextContent('Delivery₱99.003 units'))
     await choose(page, 'Custom')
     fireEvent.change(within(page).getByLabelText('From'), { target: { value: '2026-12-10' } })
     await expectCard(page, 'Revenue₱109.00')
@@ -237,7 +237,7 @@ describe('Sales report', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
     // Dec 13: ₱25.00 and ₱50.00 of walk-ins, ₱66.00 delivered, and Pay of ₱500.00.
-    const logBook = screen.getByRole('region', { name: 'Net income of the day' })
+    const logBook = await screen.findByRole('region', { name: 'Net income of the day' })
     await vi.waitFor(() => expect(logBook).toHaveTextContent('Net income of the day−₱359.00Revenue₱141.00Expenses₱500.00'))
 
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
@@ -261,11 +261,11 @@ describe('Sales report', () => {
     const page = await openReport()
 
     await choose(page, 'This week')
-    expect(within(page).getByText('Dec 14, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 14, 2026')).toBeInTheDocument()
     await expectCard(page, 'Revenue₱84.00')
 
     await choose(page, 'Last week')
-    expect(within(page).getByText('Dec 7 to Dec 13, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 7 to Dec 13, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income−₱2,726.00Revenue₱124.00Expenses₱2,850.00')
   })
 
@@ -273,13 +273,13 @@ describe('Sales report', () => {
     vi.setSystemTime(new Date('2027-01-03T04:00:00.000Z')) // Sunday 3 January 2027, noon in Manila
     const page = await openReport()
 
-    expect(within(page).getByText('Jan 1 to Jan 3, 2027')).toBeInTheDocument()
+    expect(await within(page).findByText('Jan 1 to Jan 3, 2027')).toBeInTheDocument()
     await choose(page, 'This week')
-    expect(within(page).getByText('Dec 28, 2026 to Jan 3, 2027')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 28, 2026 to Jan 3, 2027')).toBeInTheDocument()
     await choose(page, 'Last week')
-    expect(within(page).getByText('Dec 21 to Dec 27, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 21 to Dec 27, 2026')).toBeInTheDocument()
     await choose(page, 'Last month')
-    expect(within(page).getByText('Dec 1 to Dec 31, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 1 to Dec 31, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income−₱2,607.00Revenue₱258.00Expenses₱2,865.00')
   })
 
@@ -313,7 +313,7 @@ describe('Sales report', () => {
     fireEvent.change(to, { target: { value: '2026-12-20' } })
 
     expect(to).toHaveValue('2026-12-14')
-    expect(within(page).getByText('Dec 12 to Dec 14, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 12 to Dec 14, 2026')).toBeInTheDocument()
     await expectCard(page, 'Net income−₱2,756.00Revenue₱109.00Expenses₱2,865.00')
   })
 
@@ -322,7 +322,7 @@ describe('Sales report', () => {
     await choose(page, 'Custom')
     fireEvent.change(within(page).getByLabelText('From'), { target: { value: '2020-01-01' } })
 
-    expect(within(page).getByText('Dec 14, 2025 to Dec 14, 2026')).toBeInTheDocument()
+    expect(await within(page).findByText('Dec 14, 2025 to Dec 14, 2026')).toBeInTheDocument()
     expect(within(page).getByText('A range covers 366 days at most, so it starts on Dec 14, 2025.')).toBeInTheDocument()
     expect(within(within(page).getByRole('list', { name: 'By day' })).getAllByRole('listitem')).toHaveLength(366)
 
@@ -338,6 +338,69 @@ describe('Sales report', () => {
 
     expect(await within(page).findByText('Nothing sold in this range.')).toBeInTheDocument()
     await expectCard(page, 'Net income₱0.00')
+  })
+})
+
+describe('A change of range in one step (#120)', () => {
+  afterEach(() => localStorage.clear())
+
+  /** Records "range name | Net income" at every change of the screen, until stop. */
+  function recordRange(page: HTMLElement) {
+    const seen = new Set<string>()
+    const note = () => {
+      const name = within(page).getByRole('heading', { name: 'Sales report' }).nextElementSibling?.textContent
+      const net = within(page).getByRole('region', { name: 'Net income' }).textContent?.match(/^Net income(.*?)Revenue/)?.[1]
+      seen.add(`${name} | ${net}`)
+    }
+    const watch = new MutationObserver(note)
+    watch.observe(page, { subtree: true, childList: true, characterData: true, attributes: true })
+    note()
+    return {
+      stop: () => {
+        watch.disconnect()
+        return [...seen]
+      },
+    }
+  }
+
+  it('shows the range name and the figures of one range at all times', async () => {
+    const page = await openReport()
+    await choose(page, 'Today')
+    await expectCard(page, 'Net income₱69.00')
+    await within(page).findByText('Dec 14, 2026')
+
+    // The rows of today hold nothing of last week, so a name that comes before the rows shows ₱0.00.
+    const shown = recordRange(page)
+    await choose(page, 'Last week')
+    await expectCard(page, 'Net income−₱2,726.00')
+    await within(page).findByText('Dec 7 to Dec 13, 2026')
+
+    expect(shown.stop()).toEqual(['Dec 14, 2026 | ₱69.00', 'Dec 7 to Dec 13, 2026 | −₱2,726.00'])
+  })
+
+  it('with the slow switch of the preview on, names the new range with a spinner after 1 second and fades the figures until its rows arrive', { timeout: 15000 }, async () => {
+    const page = await openReport()
+    await expectCard(page, 'Net income−₱2,607.00')
+    await userEvent.click(within(page).getByRole('button', { name: 'Slow switch (3 s): Off' }))
+    const name = () => within(page).getByRole('heading', { name: 'Sales report' }).nextElementSibling!.textContent
+    const busy = () => within(page).getByRole('region', { name: 'Net income' }).closest('[aria-busy]')!.getAttribute('aria-busy')
+    const button = within(page).getByRole('button', { name: 'Export to Excel file' })
+
+    await choose(page, 'Today')
+    expect(name()).toBe('Dec 1 to Dec 14, 2026')
+    expect(busy()).toBe('false')
+    expect(button).toBeDisabled()
+
+    expect(await within(page).findByRole('status', { name: 'Loading the range' }, { timeout: 2500 })).toBeInTheDocument()
+    expect(name()).toBe('Dec 14, 2026')
+    expect(busy()).toBe('true')
+    expect(within(page).getByRole('list', { name: 'By day' }).closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+    expect(button).toBeDisabled()
+
+    await vi.waitFor(() => expect(within(page).queryByRole('status', { name: 'Loading the range' })).not.toBeInTheDocument(), { timeout: 5000 })
+    expect(busy()).toBe('false')
+    await expectCard(page, 'Net income₱69.00')
+    expect(button).toBeEnabled()
   })
 })
 

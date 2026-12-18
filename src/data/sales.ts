@@ -29,9 +29,9 @@ export type OrderLine = {
  * deleted. So the effect of a Delete shows at once, even offline, and also after the Delete syncs and the row leaves
  * the phone. Newest first.
  */
-export function useOrdersOfDay(day: string): OrderLine[] {
+export function useOrdersOfDay(day: string): Rows<OrderLine> {
   const { start, end } = businessDayRange(day)
-  return useOrdersBetween(start, end).rows
+  return useOrdersBetween(start, end)
 }
 
 /** The columns of an OrderLine, and the rule for the Orders that count. Each query adds its own conditions. */
