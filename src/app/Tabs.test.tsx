@@ -186,23 +186,23 @@ describe('A change of tab in one step (#122)', () => {
       await showsAll(WALK_IN)
       setSlowSwitch(true)
     }
-    const spinner = () => screen.queryByRole('status', { name: 'Loading the tab' })
+    const blocks = () => screen.queryByRole('status', { name: 'Loading the tab' })
 
-    it('marks the new tab at once, and after 1 second names it with a spinner until its rows arrive', { timeout: 15000 }, async () => {
+    it('marks the new tab at once, and after 1 second shows blocks in its place until its rows arrive', { timeout: 15000 }, async () => {
       await openSlow()
 
       await tapTab('Products')
       expect(tabBar().getByRole('button', { name: 'Products' })).toHaveAttribute('aria-current', 'page')
       expect(heading()).toBe('Hi, Mara')
       expect(screen.getByRole('button', { name: /^Today ₱/ })).toBeInTheDocument()
-      expect(spinner()).not.toBeInTheDocument()
+      expect(blocks()).not.toBeInTheDocument()
 
       expect(await screen.findByRole('status', { name: 'Loading the tab' }, { timeout: 2500 })).toBeInTheDocument()
       expect(shown()).toBe('Products | ')
 
       expect(await screen.findByRole('button', { name: 'Edit Round gallon refill' }, { timeout: 5000 })).toBeInTheDocument()
       expect(heading()).toBe('Products')
-      expect(spinner()).not.toBeInTheDocument()
+      expect(blocks()).not.toBeInTheDocument()
     })
 
     it('goes straight to the last tab of fast taps', { timeout: 15000 }, async () => {

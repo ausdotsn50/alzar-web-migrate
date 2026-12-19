@@ -3,17 +3,17 @@ import { useSignOutWhenUnused } from '../data/account'
 import { useStaffName, useWaitingChanges } from '../data/station'
 import { useSwitch } from '../data/switch'
 import { Icon, Logo, type IconName } from '../ui/Icon'
-import { Spinner } from '../ui/Spinner'
 import { Customers } from './Customers'
 import { LogBook } from './LogBook'
 import { More } from './More'
 import { Products } from './Products'
 import { OrderNotices } from './OrderNotices'
+import { TabPlaceholder } from './TabPlaceholder'
 import { UpdateBanner, useBannerShows } from './Updates'
 import { WalkIn } from './WalkIn'
 import { WhenReady } from './WhenReady'
 
-type Tab = 'walk-in' | 'log-book' | 'products' | 'customers' | 'more'
+export type Tab = 'walk-in' | 'log-book' | 'products' | 'customers' | 'more'
 
 /** The tabs in order. Walk-in greets the Staff member. Other tabs name the tab and say what it holds. */
 const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: string | null) => { title: string; subtitle: string } }[] = [
@@ -30,7 +30,7 @@ const TABS: { key: Tab; label: string; icon: IconName; heading: (staffName: stri
  *
  * A tap marks the new tab in the tab bar at once. The old tab stays on the screen while the new one loads out of sight,
  * then the header and the content change in one step (#122). If that takes more than about 1 second, the header names
- * the new tab, and a spinner shows until its rows arrive.
+ * the new tab, and gray blocks in the shape of its content show until its rows arrive.
  */
 export function Tabs({ staffId, online }: { staffId: string; online: boolean }) {
   // The tab asked for in the tab bar, and the tab that the screen shows, which follows once its rows are ready.
@@ -78,11 +78,7 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
           80 px more while the update banner shows: 73 px for the banner and 8 px of space. */}
       <main aria-busy={!page.ready} className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+176px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
         <OrderNotices staffId={staffId} />
-        {page.late && (
-          <div className="flex justify-center py-8">
-            <Spinner label="Loading the tab" />
-          </div>
-        )}
+        {page.late && <TabPlaceholder tab={wanted} />}
         {/* The key keeps a tab that loaded out of sight, with its rows, when it comes into view. */}
         {TABS.filter(({ key }) => key === tab || key === wanted).map(({ key }) => (
           <div key={key} hidden={key !== tab || page.late || !ready[key]}>
