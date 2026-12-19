@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { signInWith } from '../backend/auth'
 import { UpdateContext, type Update } from '../data/update'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { MARA } from '../test/screens'
+import { MARA, openTab } from '../test/screens'
 import { Shell } from './Shell'
 
 const signIn = signInWith(createClient('https://test.supabase.co', 'sb_publishable_test', { auth: { persistSession: false, autoRefreshToken: false } }))
@@ -51,7 +51,7 @@ describe('New version ready', () => {
 
   it('waits while a sheet is open, so it never covers a half-entered Order', async () => {
     const app = await openApp(fakeUpdate())
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+    await openTab('More')
     await userEvent.click(await screen.findByRole('button', { name: /^Delivery fee/ }))
     expect(screen.getByRole('dialog', { name: 'Delivery fee' })).toBeInTheDocument()
 
@@ -110,7 +110,7 @@ describe('Update needed', () => {
 describe('Version', () => {
   it('shows at the bottom of More', async () => {
     await openApp(fakeUpdate())
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }))
+    await openTab('More')
     expect(await screen.findByText('Version 2026.12.14-2')).toBeInTheDocument()
   })
 })

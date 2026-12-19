@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, listedNames, MARA, NOW, UUID } from '../test/screens'
+import { BEN, listedNames, MARA, NOW, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 const ANA = '1c2d3e4f-0000-4000-8000-000000000001'
@@ -29,7 +29,7 @@ async function station(customers: SavedCustomer[] = []) {
 /** Opens the Customers tab. */
 async function openCustomers(db: Awaited<ReturnType<typeof station>>) {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+  await openTab('Customers')
 }
 
 function rows() {

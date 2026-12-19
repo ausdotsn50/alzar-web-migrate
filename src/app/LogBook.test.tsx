@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA } from '../test/screens'
+import { BEN, MARA, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #95: the Log book, one page for each day. NOW is Monday 14 December 2026, 9:00 PM in Manila (UTC+8).
@@ -72,7 +72,7 @@ const EXPENSES: LoggedExpense[] = [
 
 async function openLogBook(db: Station, { online = true } = {}) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  await openTab('Log book')
   return screen.findByRole('heading', { level: 2, name: /^Today, / })
 }
 
@@ -135,8 +135,8 @@ describe('The day of the page', () => {
     await openLogBook(await station(ORDERS))
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Products' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Products')
+    await openTab('Log book')
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Today, Dec 14' })).toBeInTheDocument()
   })

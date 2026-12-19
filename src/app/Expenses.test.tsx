@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW, UUID } from '../test/screens'
+import { BEN, MARA, NOW, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #31: Expenses, now in the Expenses part of the Log book (#95). NOW is Monday 14 December 2026, 10:00 AM in Manila.
@@ -51,7 +51,7 @@ type Station = Awaited<ReturnType<typeof station>>
 /** Opens the Log book at today, offline or online, and waits for the Expenses of today. */
 async function openLogBook(db: Station, { online = true } = {}) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  await openTab('Log book')
   return screen.findByRole('region', { name: 'Expenses' })
 }
 

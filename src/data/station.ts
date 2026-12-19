@@ -1,7 +1,8 @@
 // The one module through which screens read and write the phone's local copy of the Station's data.
-import { usePowerSync, useQuery } from '@powersync/react'
+import { usePowerSync } from '@powersync/react'
 import { useCallback } from 'react'
 import { MAX_PESO_CENTAVOS } from './money'
+import { useQuery } from './query'
 
 export type Product = { id: string; name: string; base_price_centavos: number }
 

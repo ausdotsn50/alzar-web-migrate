@@ -36,7 +36,7 @@ export function setSlowSwitch(on: boolean) {
   for (const listener of listeners) listener()
 }
 
-/** The extra wait of a switch of day or range, in milliseconds: 0 unless the slow switch is on, on a preview link. */
+/** The extra wait of a switch of day, range, or tab, in milliseconds: 0 unless the slow switch is on, on a preview link. */
 export function useSlowSwitchMs(): number {
   const on = useSyncExternalStore(
     (listener) => {

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA } from '../test/screens'
+import { BEN, MARA, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #99: walk-in Utang, "Who owes", and the page of a Customer. NOW is Monday 14 December 2026, 9:00 PM in Manila.
@@ -223,7 +223,7 @@ describe('Walk-in utang in the Log book', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Log as utang ₱56.00' }))
     await screen.findByText('Utang logged | ₱56.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Net income today' })).toHaveTextContent('₱56.00Revenue₱56.00Expenses₱0.00'))
     const newUtang = part('New utang')
@@ -235,7 +235,7 @@ describe('Walk-in utang in the Log book', () => {
 
   it('shows only the Utang of the day, and a plain line when there is none', async () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station(UTANG))
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     expect(await within(part('New utang')).findByText('No new utang.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
@@ -248,7 +248,7 @@ describe('Walk-in utang in the Log book', () => {
   it('opens the order of an Utang, and its Delete says that the balance goes down', async () => {
     const db = await station(UTANG)
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
 
     await userEvent.click(await within(part('New utang')).findByRole('button', { name: /^Ana Reyes/ }))
@@ -266,7 +266,7 @@ describe('Walk-in utang in the Log book', () => {
 describe('Who owes', () => {
   async function openCustomers(db: Station) {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-    await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+    await openTab('Customers')
   }
 
   const whoOwes = () => screen.queryByRole('region', { name: 'Who owes' })
@@ -331,7 +331,7 @@ const listedCustomers = () => screen.getAllByRole('button', { name: /^Edit / }).
 describe('The page of a Customer', () => {
   async function openAna(db: Station) {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-    await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+    await openTab('Customers')
     await userEvent.click(await screen.findByRole('button', { name: /^Ana Reyes Last utang/ }))
     return screen.getByRole('dialog', { name: 'Ana Reyes' })
   }

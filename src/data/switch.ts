@@ -1,15 +1,16 @@
-// A change of day in the Log book, or of range in the Sales report, in one step (#120). The page reads several queries.
-// When their values change, each query keeps its old rows until its new rows load, and they load at different times.
-// So the page keeps what it showed, name included, until all of them are ready, then changes in one step.
+// A change of day in the Log book, of range in the Sales report (#120), or of tab (#122), in one step. The page reads
+// several queries. When their values change, each query keeps its old rows until its new rows load, and they load at
+// different times. The queries of a new tab start with no rows. So the page keeps what it showed, name included, until
+// all of them are ready, then changes in one step.
 import { useEffect, useRef, useState } from 'react'
 import { useSlowSwitchMs } from './preview'
 
 /** How long a switch can wait before the page shows that it is loading. Under 1 second, the result is the feedback. */
 const LATE_MS = 1000
 
-export type Switch<V> = {
+export type Switch<V, K extends string = string> = {
   /** The key of what the page shows: the key asked for once its queries answered, else the last key that showed. */
-  key: string
+  key: K
   /** What the page shows, which belongs to `key`. */
   value: V
   /** True when the queries answered for the key asked for, so `key` is that key. */
@@ -21,12 +22,12 @@ export type Switch<V> = {
 }
 
 /**
- * The page of `key`, such as a Business day, once `answered` is true for it. `value` is what the page shows for the key,
- * worked out from the rows of its queries, and `answered` is true when all of them answered for the key (Rows). After
+ * The page of `key`, such as a Business day or a tab, once `answered` is true for it. `value` is what the page shows for
+ * the key, worked out from the rows of its queries, and `answered` is true when all of them answered for the key (Rows). After
  * an error the page stops waiting, as before #120, so the spinner never turns without end. Each change of key
  * counts, so after fast taps the page goes straight to the last key. On a preview link, the slow switch adds a wait.
  */
-export function useSwitch<V>(key: string, answered: boolean, value: V): Switch<V> {
+export function useSwitch<V, K extends string = string>(key: K, answered: boolean, value: V): Switch<V, K> {
   const slowMs = useSlowSwitchMs()
   const [slowPassedFor, setSlowPassedFor] = useState(key)
   useEffect(() => {
@@ -53,7 +54,7 @@ export function useSwitch<V>(key: string, answered: boolean, value: V): Switch<V
   }, [waiting])
 
   // The time of a switch runs from the first render of the new key until the page shows it.
-  const started = useRef<{ key: string; at: number; done: boolean }>({ key, at: 0, done: true })
+  const started = useRef<{ key: K; at: number; done: boolean }>({ key, at: 0, done: true })
   if (started.current.key !== key) started.current = { key, at: performance.now(), done: false }
   const [lastSwitchMs, setLastSwitchMs] = useState<number | null>(null)
   useEffect(() => {

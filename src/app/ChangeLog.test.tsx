@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { kindsOf, type ChangeLine, type ChangeLogReader } from '../data/changeLog'
 import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW } from '../test/screens'
+import { BEN, MARA, NOW, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #32: the Change log page and its More row. The Change log lives on the server. These tests give the screens
@@ -70,7 +70,7 @@ function screens(db: Station, log: Log, online: boolean) {
 
 async function openMore(db: Station, log: Log, online = true) {
   const view = render(screens(db, log, online))
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await openTab('More')
   return { setOnline: (now: boolean) => view.rerender(screens(db, log, now)) }
 }
 

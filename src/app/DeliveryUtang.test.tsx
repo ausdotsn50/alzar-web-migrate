@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, UUID } from '../test/screens'
+import { BEN, MARA, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #100: the delivery Utang. The owners copy the customers who did not pay for a delivery. It adds to the
@@ -67,7 +67,7 @@ async function queued(db: Station): Promise<CrudEntry[]> {
 
 async function openLogBook(db: Station) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  await openTab('Log book')
   await screen.findByRole('heading', { level: 2, name: /^Today, / })
 }
 
@@ -92,7 +92,7 @@ async function chooseCustomer(sheet: HTMLElement, search: string, name: string) 
 }
 
 async function openWhoOwes() {
-  await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+  await openTab('Customers')
   return screen.findByRole('list', { name: 'Who owes' })
 }
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changePasswordWith, signOutWith } from '../backend/auth'
 import { AccountContext, LAST_USE, type Account } from '../data/account'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA } from '../test/screens'
+import { BEN, MARA, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -45,7 +45,7 @@ function openApp(db: Station, account: Account, online = true) {
 
 async function openMore(db: Station, account: Account, online = true) {
   openApp(db, account, online)
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await openTab('More')
   return screen.findByRole('region', { name: 'Account' })
 }
 

@@ -1,7 +1,8 @@
 // Expenses on the phone (#31): money the Station spent. They read and write only the phone's copy, so they work offline.
-import { usePowerSync, useQuery } from '@powersync/react'
+import { usePowerSync } from '@powersync/react'
 import { useCallback } from 'react'
 import { MAX_PESO_CENTAVOS } from './money'
+import { useQuery } from './query'
 import { rowsOf, type Rows } from './rows'
 
 /**

@@ -1,7 +1,8 @@
 // Delivery counts on the phone (#98): the units of one Product that employees delivered on one Business day, typed
 // from the paper. They read and write only the phone's copy, so they work offline and change at once after a Delete.
-import { usePowerSync, useQuery } from '@powersync/react'
+import { usePowerSync } from '@powersync/react'
 import { useCallback } from 'react'
+import { useQuery } from './query'
 import { rowsOf, type Rows } from './rows'
 import { useProducts, type Product } from './station'
 import { addDays, daysRange } from './when'
