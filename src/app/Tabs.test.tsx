@@ -230,6 +230,23 @@ describe('A change of tab in one step (#122)', () => {
       expect(titles.stop()).toEqual(['Hi, Mara', 'Customers'])
     })
 
+    it('opens the old tab fresh on a tap back after the blocks took its place', { timeout: 15000 }, async () => {
+      renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await busyStation())
+      await showsAll(WALK_IN)
+      await tapTab('Log book')
+      await userEvent.click(await screen.findByRole('button', { name: 'Day before' }))
+      expect(await screen.findByRole('heading', { name: /^Yesterday, / })).toBeInTheDocument()
+      setSlowSwitch(true)
+
+      await tapTab('Products')
+      await screen.findByRole('status', { name: 'Loading the tab' }, { timeout: 2500 })
+      await tapTab('Log book')
+
+      expect(await screen.findByRole('heading', { name: /^Today, / }, { timeout: 5000 })).toBeInTheDocument()
+      expect(heading()).toBe('Log book')
+      expect(blocks()).not.toBeInTheDocument()
+    })
+
     it('keeps the tab on the screen when staff tap back on it before the other one shows', async () => {
       await openSlow()
 

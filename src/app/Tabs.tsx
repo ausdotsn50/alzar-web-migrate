@@ -81,8 +81,9 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
       <main aria-busy={!page.ready} className={`px-safe flex-1 pt-4 ${banner ? 'pb-[calc(env(safe-area-inset-bottom)+176px)]' : 'pb-[calc(env(safe-area-inset-bottom)+96px)]'}`}>
         <OrderNotices staffId={staffId} />
         {page.late && <TabPlaceholder tab={wanted} />}
-        {/* The key keeps a tab that loaded out of sight, with its rows, when it comes into view. */}
-        {TABS.filter(({ key }) => key === tab || key === wanted).map(({ key }) => (
+        {/* The key keeps a tab that loaded out of sight, with its rows, when it comes into view. The old tab closes when
+            the blocks take its place, so a tap back on it opens it fresh. */}
+        {TABS.filter(({ key }) => key === wanted || (key === tab && !page.late)).map(({ key }) => (
           <div key={key} hidden={key !== tab || page.late || !ready[key]}>
             <WhenReady onReady={(isReady) => reportReady(key, isReady)}>{content[key]()}</WhenReady>
           </div>
