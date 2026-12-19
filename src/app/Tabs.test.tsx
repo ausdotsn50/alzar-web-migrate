@@ -142,7 +142,8 @@ describe('A change of tab in one step (#122)', () => {
   })
 
   it('goes to the top when the new tab shows, and on a tap on the tab that shows', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    // New versions of Chrome return a Promise here. React must not take it for the cleanup of an effect.
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((() => Promise.resolve()) as unknown as typeof window.scrollTo)
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await busyStation())
     await showsAll(WALK_IN)
     scrollTo.mockClear()

@@ -39,7 +39,9 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
   const reportReady = useCallback((key: Tab, isReady: boolean) => setReady((r) => ({ ...r, [key]: isReady })), [])
   const page = useSwitch(wanted, ready[wanted] === true, null)
   const tab = page.key
-  useLayoutEffect(() => window.scrollTo(0, 0), [tab])
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
   const name = useStaffName(staffId)
   useSignOutWhenUnused(online)
   const banner = useBannerShows()
