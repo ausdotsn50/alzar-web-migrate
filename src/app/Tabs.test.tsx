@@ -205,6 +205,21 @@ describe('A change of tab in one step (#122)', () => {
       expect(blocks()).not.toBeInTheDocument()
     })
 
+    it('goes to the top when the blocks take the place of the old tab, and not again when the rows arrive', { timeout: 15000 }, async () => {
+      await openSlow()
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+
+      await tapTab('Products')
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      await screen.findByRole('status', { name: 'Loading the tab' }, { timeout: 2500 })
+      expect(scrollTo.mock.calls).toEqual([[0, 0]])
+
+      await screen.findByRole('button', { name: 'Edit Round gallon refill' }, { timeout: 5000 })
+      expect(scrollTo.mock.calls).toEqual([[0, 0]])
+      scrollTo.mockRestore()
+    })
+
     it('goes straight to the last tab of fast taps', { timeout: 15000 }, async () => {
       await openSlow()
 

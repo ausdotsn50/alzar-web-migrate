@@ -39,18 +39,20 @@ export function Tabs({ staffId, online }: { staffId: string; online: boolean }) 
   const reportReady = useCallback((key: Tab, isReady: boolean) => setReady((r) => ({ ...r, [key]: isReady })), [])
   const page = useSwitch(wanted, ready[wanted] === true, null)
   const tab = page.key
+  // The tab that the header names: the old tab, then the new one, as blocks if it is late or with its rows.
+  const named = page.late ? wanted : tab
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [tab])
+  }, [named])
   const name = useStaffName(staffId)
   useSignOutWhenUnused(online)
   const banner = useBannerShows()
 
-  const { title, subtitle } = TABS.find((t) => t.key === (page.late ? wanted : tab))!.heading(name)
+  const { title, subtitle } = TABS.find((t) => t.key === named)!.heading(name)
   const openTab = (t: Tab) => {
     setWanted(t)
-    // A tap on the tab that shows goes back to its top. A new tab starts at the top when it comes into view.
-    if (t === tab) window.scrollTo(0, 0)
+    // A tap on the tab that shows goes back to its top. A new tab, or its blocks, starts at the top when it comes into view.
+    if (t === named) window.scrollTo(0, 0)
   }
   const content: Record<Tab, () => ReactNode> = {
     'walk-in': () => <WalkIn staffId={staffId} onOpenLogBook={() => openTab('log-book')} />,
