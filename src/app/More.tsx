@@ -16,6 +16,9 @@ import { DeletedItems } from './DeletedItems'
 import { DeliveryFeeSheet } from './DeliveryFeeSheet'
 import { SalesReport } from './SalesReport'
 
+/** Keeps the gray line of a row while the server answers, so the rows under it do not move (#122). */
+const KEEP_LINE = '\u00a0'
+
 /**
  * The More tab: variant MA on the prototype branch, a short menu in two groups, Station and Account.
  * The Change log and Deleted items rows say something under their name only online, because both read the server.
@@ -41,8 +44,8 @@ export function More({ staffId, online }: { staffId: string; online: boolean }) 
           <MenuGroup title="Station">
             <MenuRow icon="report" name="Sales report" detail="Revenue, expenses, and net income" onClick={() => setPage('report')} />
             {fee && <MenuRow icon="truck" name="Delivery fee" detail={`${peso(fee.centavos)} for each unit`} onClick={() => setSheet('fee')} />}
-            <MenuRow icon="log" name="Change log" detail={online ? lastChangeText(lastChange) : undefined} onClick={() => setPage('log')} />
-            <MenuRow icon="restore" name="Deleted items" detail={online ? deletedText(deleted) : undefined} onClick={() => setPage('deleted')} />
+            <MenuRow icon="log" name="Change log" detail={online ? (lastChangeText(lastChange) ?? KEEP_LINE) : undefined} onClick={() => setPage('log')} />
+            <MenuRow icon="restore" name="Deleted items" detail={online ? (deletedText(deleted) ?? KEEP_LINE) : undefined} onClick={() => setPage('deleted')} />
           </MenuGroup>
           <MenuGroup title="Account">
             <MenuRow icon="key" name="Change password" detail="For your login only" onClick={() => setSheet('password')} />

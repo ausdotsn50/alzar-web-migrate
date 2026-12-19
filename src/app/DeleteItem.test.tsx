@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW } from '../test/screens'
+import { BEN, MARA, NOW, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #29: delete a Customer or a Product, with its Orders.
@@ -42,9 +42,9 @@ async function station() {
 
 type Station = Awaited<ReturnType<typeof station>>
 
-async function openTab(db: Station, tab: 'Products' | 'Customers', { online = true } = {}) {
+async function openAppAt(db: Station, tab: 'Products' | 'Customers', { online = true } = {}) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
-  await userEvent.click(screen.getByRole('button', { name: tab }))
+  await openTab(tab)
 }
 
 async function askToDelete(name: string) {
@@ -64,7 +64,7 @@ afterEach(() => {
 describe('Delete a Product', () => {
   it('asks first, naming how many Orders go with it and what they are worth, and keeps it on Cancel', async () => {
     const db = await station()
-    await openTab(db, 'Products')
+    await openAppAt(db, 'Products')
 
     const question = await askToDelete('Round gallon refill')
     expect(within(question).getByText('This also deletes its 3 orders, worth ₱117.00. They stop counting in Revenue.')).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('Delete a Product', () => {
   })
 
   it('says so when the Product has no Orders', async () => {
-    await openTab(await station(), 'Products')
+    await openAppAt(await station(), 'Products')
 
     const question = await askToDelete('Slim gallon refill')
     expect(within(question).getByText('It has no orders.')).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('Delete a Product', () => {
   })
 
   it('has no Delete in the edit sheet', async () => {
-    await openTab(await station(), 'Products')
+    await openAppAt(await station(), 'Products')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Round gallon refill' }))
     const sheet = await screen.findByRole('dialog')
@@ -94,7 +94,7 @@ describe('Delete a Product', () => {
 
   it('deletes it offline: it leaves the list and Walk-in, its Orders leave the Log book at once, and only the Product’s Delete waits to upload', async () => {
     const db = await station()
-    await openTab(db, 'Products', { online: false })
+    await openAppAt(db, 'Products', { online: false })
 
     const question = await askToDelete('Round gallon refill')
     await userEvent.click(within(question).getByRole('button', { name: 'Delete product and 3 orders' }))
@@ -105,9 +105,9 @@ describe('Delete a Product', () => {
     expect(queued?.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'products', id: ROUND, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
+    await openTab('Walk-in')
     expect(screen.queryByRole('button', { name: /Round gallon refill/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     expect(await screen.findByText('No walk-in orders.')).toBeInTheDocument()
     expect(screen.getByText('No deliveries typed yet.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Net income today' })).getAllByText('₱0.00')).toHaveLength(3)
@@ -117,11 +117,11 @@ describe('Delete a Product', () => {
 describe('Two Deletes offline', () => {
   it('does not count an Order that already left Revenue with a deleted Customer', async () => {
     const db = await station()
-    await openTab(db, 'Customers', { online: false })
+    await openAppAt(db, 'Customers', { online: false })
     await userEvent.click(within(await askToDelete('Ana Reyes')).getByRole('button', { name: 'Delete customer and 1 order' }))
     await screen.findByText('Deleted Ana Reyes')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Products' }))
+    await openTab('Products')
     const question = await askToDelete('Round gallon refill')
     expect(within(question).getByText('This also deletes its 2 orders, worth ₱84.00. They stop counting in Revenue.')).toBeInTheDocument()
   })
@@ -129,7 +129,7 @@ describe('Two Deletes offline', () => {
 
 describe('Delete a Customer', () => {
   it('asks first, naming how many Orders go with the Customer, what they are worth, and how many are from today', async () => {
-    await openTab(await station(), 'Customers')
+    await openAppAt(await station(), 'Customers')
 
     const question = await askToDelete('Ana Reyes')
     expect(within(question).getByText('This also deletes this customer’s 1 order, worth ₱33.00. It stops counting in Revenue. It is from today.')).toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('Delete a Customer', () => {
   })
 
   it('says so when the Customer has no Orders', async () => {
-    await openTab(await station(), 'Customers')
+    await openAppAt(await station(), 'Customers')
 
     const question = await askToDelete('Jose Cruz')
     expect(within(question).getByText('This customer has no orders.')).toBeInTheDocument()
@@ -148,7 +148,7 @@ describe('Delete a Customer', () => {
 
   it('deletes the Customer offline, and the Customer’s Orders leave the Log book at once', async () => {
     const db = await station()
-    await openTab(db, 'Customers', { online: false })
+    await openAppAt(db, 'Customers', { online: false })
 
     const question = await askToDelete('Ana Reyes')
     await userEvent.click(within(question).getByRole('button', { name: 'Delete customer and 1 order' }))
@@ -159,7 +159,7 @@ describe('Delete a Customer', () => {
     expect(queued!.crud).toHaveLength(1)
     expect(queued!.crud[0]).toMatchObject({ op: 'PATCH', table: 'customers', id: ANA, opData: { deleted_at: NOW.toISOString(), deleted_by: MARA } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     const card = await screen.findByRole('region', { name: 'Net income today' })
     expect(await within(card).findAllByText('₱56.00')).toHaveLength(2)
   })
@@ -196,7 +196,7 @@ async function stationWithEntries() {
 
 describe('Delete a Customer with utang', () => {
   it('names the Balance and every kind of entry that goes', async () => {
-    await openTab(await stationWithEntries(), 'Customers')
+    await openAppAt(await stationWithEntries(), 'Customers')
 
     const question = await askToDelete('Ana Reyes')
     expect(within(question).getByText('This also deletes this customer’s 1 order, worth ₱33.00. It stops counting in Revenue. It is from today.')).toBeInTheDocument()
@@ -207,7 +207,7 @@ describe('Delete a Customer with utang', () => {
   })
 
   it('says when the Customer paid too much', async () => {
-    await openTab(await stationWithEntries(), 'Customers')
+    await openAppAt(await stationWithEntries(), 'Customers')
 
     const question = await askToDelete('Jose Cruz')
     expect(within(question).getByText('This also deletes their 1 payment.')).toBeInTheDocument()
@@ -218,7 +218,7 @@ describe('Delete a Customer with utang', () => {
 
 describe('Delete a Product with utang', () => {
   it('names its Delivery counts, and how much Utang goes', async () => {
-    await openTab(await stationWithEntries(), 'Products')
+    await openAppAt(await stationWithEntries(), 'Products')
 
     const question = await askToDelete('Round gallon refill')
     expect(within(question).getByText('This also deletes its 3 orders and 1 delivery count, worth ₱183.00. They stop counting in Revenue.')).toBeInTheDocument()
@@ -229,12 +229,12 @@ describe('Delete a Product with utang', () => {
 
   it('deletes it offline, and the Customer who paid ₱40.00 of ₱100.00 shows as overpaid by ₱40.00 at once', async () => {
     const db = await stationWithEntries()
-    await openTab(db, 'Products', { online: false })
+    await openAppAt(db, 'Products', { online: false })
 
     await userEvent.click(within(await askToDelete('Round gallon refill')).getByRole('button', { name: 'Delete product and 5 entries' }))
     await screen.findByText('Deleted Round gallon refill')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+    await openTab('Customers')
     await userEvent.click(await screen.findByRole('button', { name: /^Ana Reyes Last/ }))
     const page = screen.getByRole('dialog', { name: 'Ana Reyes' })
     await waitFor(() => expect(within(page).getByRole('region', { name: 'Balance' })).toHaveTextContent('Overpaid₱40.00'))

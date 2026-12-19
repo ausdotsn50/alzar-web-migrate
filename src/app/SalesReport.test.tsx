@@ -5,7 +5,7 @@ import { read, utils } from 'xlsx'
 import { peso, signedPeso } from '../data/money'
 import { dayText } from '../data/report'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA } from '../test/screens'
+import { BEN, MARA, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #35: the Sales report, from the Orders and Expenses on the phone.
@@ -108,7 +108,7 @@ async function station(more: Spent[] = [], counts: Count[] = [], sales: Logged[]
 
 async function openReport(more: Spent[] = [], counts: Count[] = [], sales: Logged[] = []) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station(more, counts, sales))
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await openTab('More')
   await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
   const page = screen.getByRole('dialog', { name: 'Sales report' })
   // The figures fill in once the Orders load from the phone's copy: each check of the card waits for them.
@@ -197,7 +197,7 @@ describe('Sales report', () => {
   it('leaves out at once the Delivery counts of a Product deleted on this phone (#98)', async () => {
     const db = await station([], COUNTS)
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await openTab('More')
     await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
     const page = screen.getByRole('dialog', { name: 'Sales report' })
     await expectCard(page, 'Revenue₱774.00')
@@ -234,13 +234,13 @@ describe('Sales report', () => {
 
   it('shows the same figures as the Log book page of the day (#104)', async () => {
     renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, await station([LATE_PAY], COUNTS, [UTANG_SALE]))
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     await userEvent.click(screen.getByRole('button', { name: 'Day before' }))
     // Dec 13: ₱25.00 and ₱50.00 of walk-ins, ₱66.00 delivered, and Pay of ₱500.00.
     const logBook = await screen.findByRole('region', { name: 'Net income of the day' })
     await vi.waitFor(() => expect(logBook).toHaveTextContent('Net income of the day−₱359.00Revenue₱141.00Expenses₱500.00'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await openTab('More')
     await userEvent.click(screen.getByRole('button', { name: 'Sales report Revenue, expenses, and net income' }))
     const page = screen.getByRole('dialog', { name: 'Sales report' })
     await choose(page, 'Yesterday')

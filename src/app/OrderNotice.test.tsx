@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW } from '../test/screens'
+import { BEN, MARA, NOW, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #30: the message for the Staff member whose offline Order joined a Delete when it arrived.
@@ -68,7 +68,7 @@ describe('An Order that joined a Delete', () => {
     ).toBeInTheDocument()
     expect(within(message).getByText('To bring it back, restore Round gallon refill from More, then Deleted items.')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Products' }))
+    await openTab('Products')
     expect(screen.getByRole('status', { name: 'An order left Revenue' })).toBeInTheDocument()
 
     await userEvent.click(within(message).getByRole('button', { name: 'OK' }))

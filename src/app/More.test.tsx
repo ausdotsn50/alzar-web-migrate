@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW } from '../test/screens'
+import { BEN, MARA, NOW, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 async function station() {
@@ -17,7 +18,7 @@ type Station = Awaited<ReturnType<typeof station>>
 
 async function openMore(db: Station) {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await openTab('More')
 }
 
 async function openFeeSheet(db: Station) {
@@ -37,6 +38,27 @@ describe('More tab', () => {
     const group = await screen.findByRole('region', { name: 'Station' })
     expect(within(group).getByRole('heading', { name: 'Station' })).toBeInTheDocument()
     expect(await within(group).findByRole('button', { name: 'Delivery fee ₱5.00 for each unit' })).toBeInTheDocument()
+  })
+
+  it('keeps the line under Change log and Deleted items while the server answers, so the rows do not move (#122)', async () => {
+    let answer!: () => void
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    const server: Server = { readChangeLog: () => asked.then(() => []), readDeleted: () => asked.then(() => []), restore: async () => 0 }
+    renderWithLocalCopy(
+      <ServerContext.Provider value={server}>
+        <Tabs staffId={MARA} online />
+      </ServerContext.Provider>,
+      await station(),
+    )
+    await openTab('More')
+    const changeLog = screen.getByRole('button', { name: /^Change log/ })
+    const deleted = screen.getByRole('button', { name: /^Deleted items/ })
+    expect(changeLog.textContent).toBe('Change log \u00a0')
+    expect(deleted.textContent).toBe('Deleted items \u00a0')
+
+    answer()
+    await waitFor(() => expect(changeLog.textContent).toBe('Change log No changes yet'))
+    expect(deleted.textContent).toBe('Deleted items Nothing deleted')
   })
 })
 

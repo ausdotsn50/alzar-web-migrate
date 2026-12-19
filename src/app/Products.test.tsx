@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, listedNames, MARA, NOW, UUID } from '../test/screens'
+import { BEN, listedNames, MARA, NOW, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 const ROUND = '0b9a7c55-1d1e-4c39-8f1e-2f1b0c7d9e01'
@@ -29,19 +29,19 @@ async function station(products: SavedProduct[] = []) {
 
 type Station = Awaited<ReturnType<typeof station>>
 
-async function openTab(db: Station, tab: 'Products' | 'Walk-in') {
+async function openAppAt(db: Station, tab: 'Products' | 'Walk-in') {
   renderWithLocalCopy(<Tabs staffId={MARA} online />, db)
-  await userEvent.click(screen.getByRole('button', { name: tab }))
+  await openTab(tab)
 }
 
 async function openEdit(db: Station, name: string) {
-  await openTab(db, 'Products')
+  await openAppAt(db, 'Products')
   await userEvent.click(await screen.findByRole('button', { name: `Edit ${name}` }))
   return screen.getByRole('dialog', { name: 'Edit product' })
 }
 
 async function openNew(db: Station) {
-  await openTab(db, 'Products')
+  await openAppAt(db, 'Products')
   await userEvent.click(screen.getByRole('button', { name: 'New product' }))
   return screen.getByRole('dialog', { name: 'New product' })
 }
@@ -54,7 +54,7 @@ describe('Products tab', () => {
   it('lists the Products A to Z, each with its price and the last change', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    await openTab(
+    await openAppAt(
       await station([
         { id: SLIM, name: 'Slim gallon refill', centavos: 2500, changedBy: MARA, changedAt: '2026-12-14T00:30:00.000Z' },
         { id: ROUND, name: 'Round gallon refill', centavos: 2800, changedBy: BEN, changedAt: '2026-12-11T03:00:00.000Z' },
@@ -70,7 +70,7 @@ describe('Products tab', () => {
   })
 
   it('finds Products by a part of the name, in any case', async () => {
-    await openTab(
+    await openAppAt(
       await station([
         { id: ROUND, name: 'Round gallon refill', centavos: 2800 },
         { id: SLIM, name: 'Slim gallon refill', centavos: 2500 },
@@ -85,7 +85,7 @@ describe('Products tab', () => {
   })
 
   it('says so when no Product matches the search', async () => {
-    await openTab(await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }]), 'Products')
+    await openAppAt(await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }]), 'Products')
     await screen.findByText('Round gallon refill')
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search products' }), 'ice')
@@ -94,7 +94,7 @@ describe('Products tab', () => {
   })
 
   it('says so when no Product is saved yet', async () => {
-    await openTab(await station(), 'Products')
+    await openAppAt(await station(), 'Products')
 
     expect(await screen.findByText('No products yet. Add one with New product.')).toBeInTheDocument()
   })
@@ -165,7 +165,7 @@ describe('New product', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add product' }))
     await screen.findByText('Added Round gallon refill | ₱28.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
+    await openTab('Walk-in')
 
     const tile = await screen.findByRole('button', { name: /Round gallon refill/ })
     expect(within(tile).getByText('₱28.00')).toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('Edit product', () => {
     await userEvent.type(within(sheet).getByLabelText('Price'), '30')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }))
     await screen.findByText('Saved Round gallon | ₱30.00')
-    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
+    await openTab('Walk-in')
 
     const tile = await screen.findByRole('button', { name: /Round gallon/ })
     expect(within(tile).getByText('Round gallon')).toBeInTheDocument()
@@ -240,19 +240,19 @@ describe('Edit product', () => {
 
   it('keeps the saved unit price of an Order logged before the change, and logs the next Order at the new price', async () => {
     const db = await station([{ id: ROUND, name: 'Round gallon refill', centavos: 2800 }])
-    await openTab(db, 'Walk-in')
+    await openAppAt(db, 'Walk-in')
     await userEvent.click(await screen.findByRole('button', { name: /Round gallon refill/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱28.00' }))
     await screen.findByText('Order logged | ₱28.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Products' }))
+    await openTab('Products')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Round gallon refill' }))
     await userEvent.clear(screen.getByLabelText('Price'))
     await userEvent.type(screen.getByLabelText('Price'), '30')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await screen.findByText('Saved Round gallon refill | ₱30.00')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }))
+    await openTab('Walk-in')
     await waitFor(() => expect(within(screen.getByRole('button', { name: /Round gallon refill/ })).getByText('₱30.00')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: /Round gallon refill/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Log walk-in ₱30.00' }))

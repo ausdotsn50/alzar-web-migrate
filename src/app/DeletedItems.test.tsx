@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RestoreRefused, type DeletedItem } from '../data/deleted'
 import { ServerContext, type Server } from '../data/server'
 import { markSynced, openLocalCopy } from '../test/local-copy'
-import { BEN, MARA, NOW } from '../test/screens'
+import { BEN, MARA, NOW, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #33: Deleted items and Restore. Deleted items live on the server, not on the phone. These tests give the
@@ -66,7 +66,7 @@ function screens(db: Station, server: Server, online: boolean) {
 async function openDeletedItems(server: Server, online = true) {
   const db = await station()
   const view = render(screens(db, server, online))
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await openTab('More')
   await userEvent.click(screen.getByRole('button', { name: /^Deleted items/ }))
   return { page: screen.getByRole('dialog', { name: 'Deleted items' }), setOnline: (now: boolean) => view.rerender(screens(db, server, now)) }
 }
@@ -80,7 +80,7 @@ describe('Deleted items row on More', () => {
     const { server } = fakeServer([deleted({ kind: 'customer', name: 'Ana Reyes' }), deleted({ kind: 'expense', name: 'Snacks' })])
     const db = await station()
     const view = render(screens(db, server, true))
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await openTab('More')
 
     expect(await screen.findByRole('button', { name: 'Deleted items 2 items | kept 30 days' })).toBeInTheDocument()
 

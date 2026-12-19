@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, UUID } from '../test/screens'
+import { BEN, MARA, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #98: the Delivery count. The owners type the delivered units of a day into one sheet, as the paper shows them.
@@ -65,7 +65,7 @@ const PAST: Count[] = [
 
 async function openLogBook(db: Station, { online = true } = {}) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={online} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  await openTab('Log book')
   await screen.findByRole('heading', { level: 2, name: /^Today, / })
 }
 

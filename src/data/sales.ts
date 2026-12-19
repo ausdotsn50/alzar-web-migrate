@@ -1,6 +1,6 @@
 // Orders on the phone, worked out from the phone's copy, so they show offline and change at once after a Delete.
-import { useQuery } from '@powersync/react'
 import { useEffect, useState } from 'react'
+import { useQuery } from './query'
 import { rowsOf, type Rows } from './rows'
 import type { OrderType } from './station'
 import { businessDay, businessDayRange } from './when'

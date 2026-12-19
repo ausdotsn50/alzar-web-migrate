@@ -2,10 +2,11 @@
 // and change at once after a Delete. "Who owes", the page of a Customer, and the New utang part of the Log book use
 // this module. It holds walk-in Utang (#99), delivery Utang (#100), Utang payments, and Write-offs (#101). The payment
 // sheet and the Write-off use it too.
-import { usePowerSync, useQuery } from '@powersync/react'
+import { usePowerSync } from '@powersync/react'
 import { useCallback, useMemo } from 'react'
 import { deliveredPrice, MAX_UNITS } from './deliveries'
 import { peso } from './money'
+import { useQuery } from './query'
 import type { Product } from './station'
 import { businessDay, storedTime } from './when'
 

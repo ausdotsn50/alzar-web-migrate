@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markSynced, openLocalCopy, renderWithLocalCopy } from '../test/local-copy'
-import { BEN, MARA, UUID } from '../test/screens'
+import { BEN, MARA, UUID, openTab } from '../test/screens'
 import { Tabs } from './Tabs'
 
 // Ticket #101: the Utang payment and the Write-off. A Customer pays any part of the Balance, and the owners log it
@@ -73,7 +73,7 @@ async function queued(db: Station): Promise<CrudEntry[]> {
 
 async function openLogBook(db: Station) {
   renderWithLocalCopy(<Tabs staffId={MARA} online={false} />, db)
-  await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+  await openTab('Log book')
   await screen.findByRole('heading', { level: 2, name: /^Today, / })
 }
 
@@ -91,7 +91,7 @@ async function openPaymentSheet() {
 }
 
 async function openWhoOwes() {
-  await userEvent.click(screen.getByRole('button', { name: 'Customers' }))
+  await openTab('Customers')
   return screen.findByRole('list', { name: 'Who owes' })
 }
 
@@ -278,7 +278,7 @@ describe('A Write-off on the page of a Customer', () => {
     ])
 
     await userEvent.click(within(page).getByRole('button', { name: 'Back' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Log book' }))
+    await openTab('Log book')
     expect(rows(await within(part('Old utang paid')).findByRole('list'))).toEqual(['Ana Reyes Write-off ₱45.00'])
     await expectFigures('₱200.00Revenue₱200.00Expenses₱0.00')
   })
