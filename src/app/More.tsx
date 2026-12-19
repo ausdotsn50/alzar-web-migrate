@@ -16,7 +16,7 @@ import { DeletedItems } from './DeletedItems'
 import { DeliveryFeeSheet } from './DeliveryFeeSheet'
 import { SalesReport } from './SalesReport'
 
-/** Keeps the gray line of a row while the server answers, so the rows under it do not move (#122). */
+/** Keeps the space of the gray line of a row until the server answers, also after a failed read, so the rows under it do not move (#122). */
 const KEEP_LINE = '\u00a0'
 
 /**
